@@ -1,0 +1,2637 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SYMPHONY-SVTS v2.2 — Final Architecture Design</title>
+  <meta name="description"
+    content="Final architecture for SYMPHONY-SVTS: a lean, open-source-first framework for graph-driven deterministic test generation using networkx, pytest-playwright, Jinja2, and Hypothesis.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500;700&display=swap"
+    rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+  <style>
+    :root {
+      --bg-0: #060b14;
+      --bg-1: #0d1526;
+      --bg-2: #121e36;
+      --bg-card: #15213d;
+      --bg-card-hover: #1a2a4a;
+      --border-dim: #1e2f50;
+      --border-mid: #263a60;
+      --border-bright: #3b5285;
+      --text-0: #f0f4ff;
+      --text-1: #b8c8e8;
+      --text-2: #7c94c0;
+      --text-3: #4a6090;
+      --blue: #4fc3f7;
+      --indigo: #818cf8;
+      --violet: #a78bfa;
+      --emerald: #34d399;
+      --amber: #fbbf24;
+      --rose: #f87171;
+      --cyan: #22d3ee;
+      --teal: #2dd4bf;
+      --grad-blue: linear-gradient(135deg, #4fc3f7, #818cf8);
+      --grad-em: linear-gradient(135deg, #34d399, #22d3ee);
+      --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+      --shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.4);
+      --shadow-md: 0 8px 24px rgba(0, 0, 0, 0.5);
+    }
+
+    *,
+    *::before,
+    *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html {
+      scroll-behavior: smooth;
+    }
+
+    body {
+      background: var(--bg-0);
+      color: var(--text-0);
+      font-family: var(--font-sans);
+      line-height: 1.65;
+      overflow-x: hidden;
+    }
+
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background:
+        radial-gradient(ellipse 80% 50% at 20% 10%, rgba(79, 195, 247, 0.06) 0%, transparent 60%),
+        radial-gradient(ellipse 60% 40% at 80% 80%, rgba(129, 140, 248, 0.05) 0%, transparent 60%),
+        radial-gradient(ellipse 50% 60% at 50% 50%, rgba(52, 211, 153, 0.03) 0%, transparent 70%);
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    .container {
+      max-width: 1400px;
+      margin: 0 auto;
+      padding: 0 2rem;
+      position: relative;
+      z-index: 1;
+    }
+
+    /* ─── NAV ─── */
+    .sticky-nav {
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      background: rgba(6, 11, 20, 0.92);
+      backdrop-filter: blur(16px);
+      border-bottom: 1px solid var(--border-dim);
+      padding: 0.75rem 0;
+    }
+
+    .nav-inner {
+      max-width: 1400px;
+      margin: 0 auto;
+      padding: 0 2rem;
+      display: flex;
+      align-items: center;
+      gap: 1.5rem;
+      flex-wrap: wrap;
+    }
+
+    .nav-logo {
+      font-weight: 800;
+      font-size: 0.9rem;
+      background: var(--grad-blue);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+      white-space: nowrap;
+    }
+
+    .nav-links {
+      display: flex;
+      gap: 0.25rem;
+      list-style: none;
+      flex-wrap: wrap;
+    }
+
+    .nav-links a {
+      display: block;
+      padding: 0.3rem 0.75rem;
+      font-size: 0.8rem;
+      font-weight: 500;
+      color: var(--text-2);
+      text-decoration: none;
+      border-radius: 0.35rem;
+      transition: all 0.2s;
+    }
+
+    .nav-links a:hover {
+      color: var(--text-0);
+      background: var(--bg-2);
+    }
+
+    /* ─── HERO ─── */
+    .hero {
+      padding: 5rem 0 4rem;
+      border-bottom: 1px solid var(--border-dim);
+      position: relative;
+    }
+
+    .hero::after {
+      content: '';
+      position: absolute;
+      bottom: -1px;
+      left: 0;
+      width: 100%;
+      height: 1px;
+      background: linear-gradient(to right, transparent, var(--blue), var(--indigo), transparent);
+    }
+
+    .hero-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+      padding: 0.35rem 1rem;
+      border-radius: 9999px;
+      font-size: 0.75rem;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      background: rgba(79, 195, 247, 0.1);
+      color: var(--blue);
+      border: 1px solid rgba(79, 195, 247, 0.3);
+      margin-bottom: 1.5rem;
+    }
+
+    .hero-pill::before {
+      content: '';
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--blue);
+      box-shadow: 0 0 8px var(--blue);
+      animation: pulse 2s ease-in-out infinite;
+    }
+
+    @keyframes pulse {
+
+      0%,
+      100% {
+        opacity: 1;
+        transform: scale(1);
+      }
+
+      50% {
+        opacity: 0.5;
+        transform: scale(0.8);
+      }
+    }
+
+    .hero-title {
+      font-size: clamp(2.5rem, 5vw, 4.5rem);
+      font-weight: 900;
+      letter-spacing: -0.04em;
+      line-height: 1.1;
+      background: var(--grad-blue);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+      margin-bottom: 0.5rem;
+    }
+
+    .hero-sub {
+      font-size: clamp(1rem, 2vw, 1.25rem);
+      color: var(--text-1);
+      margin-bottom: 2rem;
+      max-width: 900px;
+    }
+
+    .hero-quote {
+      position: relative;
+      background: linear-gradient(135deg, rgba(21, 33, 61, 0.9), rgba(18, 30, 54, 0.9));
+      border: 1px solid var(--border-mid);
+      border-left: 4px solid var(--indigo);
+      border-radius: 0 0.75rem 0.75rem 0;
+      padding: 1.5rem 2rem;
+      max-width: 900px;
+      box-shadow: var(--shadow-md);
+    }
+
+    .hero-quote::before {
+      content: '"';
+      position: absolute;
+      top: -0.5rem;
+      left: 1.5rem;
+      font-size: 5rem;
+      line-height: 1;
+      color: var(--indigo);
+      opacity: 0.3;
+      font-family: Georgia, serif;
+    }
+
+    .hero-quote p {
+      font-size: 1rem;
+      font-style: italic;
+      color: #cdd8f0;
+      line-height: 1.8;
+    }
+
+    .hero-quote cite {
+      display: block;
+      margin-top: 0.75rem;
+      font-size: 0.8rem;
+      font-style: normal;
+      font-weight: 600;
+      color: var(--blue);
+    }
+
+    .source-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.75rem;
+      margin-top: 2rem;
+    }
+
+    .source-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+      padding: 0.3rem 0.85rem;
+      border-radius: 0.4rem;
+      font-size: 0.75rem;
+      font-weight: 600;
+      border: 1px solid;
+      text-decoration: none;
+      transition: all 0.2s;
+    }
+
+    .source-chip:hover {
+      opacity: 0.8;
+      transform: translateY(-1px);
+    }
+
+    .chip-blue {
+      background: rgba(79, 195, 247, 0.08);
+      color: var(--blue);
+      border-color: rgba(79, 195, 247, 0.3);
+    }
+
+    .chip-indig {
+      background: rgba(129, 140, 248, 0.08);
+      color: var(--indigo);
+      border-color: rgba(129, 140, 248, 0.3);
+    }
+
+    .chip-em {
+      background: rgba(52, 211, 153, 0.08);
+      color: var(--emerald);
+      border-color: rgba(52, 211, 153, 0.3);
+    }
+
+    .chip-amber {
+      background: rgba(251, 191, 36, 0.08);
+      color: var(--amber);
+      border-color: rgba(251, 191, 36, 0.3);
+    }
+
+    /* ─── SECTION ─── */
+    .section {
+      padding: 4rem 0 2rem;
+    }
+
+    .section-header {
+      display: flex;
+      align-items: flex-start;
+      gap: 1rem;
+      margin-bottom: 2.5rem;
+    }
+
+    .section-num {
+      flex-shrink: 0;
+      width: 2.5rem;
+      height: 2.5rem;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 800;
+      font-size: 1rem;
+      margin-top: 0.1rem;
+    }
+
+    .num-blue {
+      background: rgba(79, 195, 247, 0.15);
+      color: var(--blue);
+      border: 2px solid rgba(79, 195, 247, 0.4);
+    }
+
+    .num-indig {
+      background: rgba(129, 140, 248, 0.15);
+      color: var(--indigo);
+      border: 2px solid rgba(129, 140, 248, 0.4);
+    }
+
+    .num-em {
+      background: rgba(52, 211, 153, 0.15);
+      color: var(--emerald);
+      border: 2px solid rgba(52, 211, 153, 0.4);
+    }
+
+    .num-amber {
+      background: rgba(251, 191, 36, 0.15);
+      color: var(--amber);
+      border: 2px solid rgba(251, 191, 36, 0.4);
+    }
+
+    .num-rose {
+      background: rgba(248, 113, 113, 0.15);
+      color: var(--rose);
+      border: 2px solid rgba(248, 113, 113, 0.4);
+    }
+
+    .num-violet {
+      background: rgba(167, 139, 250, 0.15);
+      color: var(--violet);
+      border: 2px solid rgba(167, 139, 250, 0.4);
+    }
+
+    .num-cyan {
+      background: rgba(34, 211, 238, 0.15);
+      color: var(--cyan);
+      border: 2px solid rgba(34, 211, 238, 0.4);
+    }
+
+    .section-heading {
+      font-size: 1.9rem;
+      font-weight: 800;
+      letter-spacing: -0.025em;
+      color: var(--text-0);
+      line-height: 1.2;
+    }
+
+    .section-desc {
+      font-size: 0.95rem;
+      color: var(--text-2);
+      margin-top: 0.4rem;
+    }
+
+    /* ─── CARD ─── */
+    .card {
+      background: var(--bg-card);
+      border: 1px solid var(--border-dim);
+      border-radius: 1rem;
+      padding: 2rem;
+      box-shadow: var(--shadow-sm);
+      transition: border-color 0.2s, box-shadow 0.2s;
+    }
+
+    .card:hover {
+      border-color: var(--border-mid);
+      box-shadow: var(--shadow-md);
+    }
+
+    .card-title {
+      font-size: 1.1rem;
+      font-weight: 700;
+      margin-bottom: 0.75rem;
+      display: flex;
+      align-items: center;
+      gap: 0.6rem;
+    }
+
+    .card-title .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(420px, 1fr));
+      gap: 1.5rem;
+    }
+
+    .grid-3 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+      gap: 1.5rem;
+    }
+
+    .grid-4 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+      gap: 1.25rem;
+    }
+
+    /* ─── DIAGRAM ─── */
+    .diagram-wrap {
+      background: #090f1f;
+      border: 1px solid var(--border-dim);
+      border-radius: 0.75rem;
+      padding: 1.5rem 1rem;
+      margin: 1.5rem 0;
+      overflow-x: auto;
+    }
+
+    .diagram-wrap .mermaid {
+      display: flex;
+      justify-content: center;
+    }
+
+    /* ─── CODE ─── */
+    pre {
+      background: #04070f;
+      border: 1px solid var(--border-dim);
+      border-radius: 0.6rem;
+      padding: 1.25rem 1.5rem;
+      overflow-x: auto;
+      font-family: var(--font-mono);
+      font-size: 0.82rem;
+      line-height: 1.7;
+      color: #c9d8f0;
+    }
+
+    .kw {
+      color: var(--rose);
+      font-weight: 600;
+    }
+
+    .fn {
+      color: var(--blue);
+    }
+
+    .str {
+      color: var(--emerald);
+    }
+
+    .cm {
+      color: var(--text-3);
+      font-style: italic;
+    }
+
+    .vr {
+      color: var(--amber);
+    }
+
+    .op {
+      color: var(--indigo);
+      font-weight: 600;
+    }
+
+    .tp {
+      color: var(--violet);
+    }
+
+    .num {
+      color: var(--cyan);
+    }
+
+    /* ─── TOPOLOGY CARDS ─── */
+    .topo-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 1rem;
+    }
+
+    .topo-card {
+      background: var(--bg-2);
+      border: 1px solid var(--border-dim);
+      border-radius: 0.75rem;
+      padding: 1.25rem;
+      position: relative;
+      overflow: hidden;
+      transition: transform 0.2s, border-color 0.2s, box-shadow 0.2s;
+    }
+
+    .topo-card:hover {
+      transform: translateY(-3px);
+      border-color: var(--border-bright);
+      box-shadow: var(--shadow-md);
+    }
+
+    .topo-card::before {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 3px;
+      height: 100%;
+    }
+
+    .tc-1p::before {
+      background: var(--blue);
+    }
+
+    .tc-2p::before {
+      background: var(--indigo);
+    }
+
+    .tc-3p::before {
+      background: var(--violet);
+    }
+
+    .tc-2i::before {
+      background: var(--emerald);
+    }
+
+    .tc-ip::before {
+      background: var(--amber);
+    }
+
+    .tc-pi::before {
+      background: var(--rose);
+    }
+
+    .topo-badge {
+      font-family: var(--font-mono);
+      font-size: 0.75rem;
+      font-weight: 700;
+      padding: 0.2rem 0.5rem;
+      border-radius: 0.3rem;
+      display: inline-block;
+      margin-bottom: 0.6rem;
+    }
+
+    .topo-title {
+      font-size: 0.9rem;
+      font-weight: 700;
+      margin-bottom: 0.5rem;
+    }
+
+    .topo-desc {
+      font-size: 0.8rem;
+      color: var(--text-2);
+      line-height: 1.5;
+    }
+
+    .topo-fol {
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      color: var(--text-3);
+      margin-top: 0.6rem;
+      padding-top: 0.6rem;
+      border-top: 1px solid var(--border-dim);
+    }
+
+    /* ─── LAYER STACK ─── */
+    .layer {
+      border: 1px solid var(--border-dim);
+      padding: 1.25rem 1.75rem;
+      display: flex;
+      align-items: center;
+      gap: 1.25rem;
+      transition: background 0.2s;
+    }
+
+    .layer:first-child {
+      border-radius: 0.75rem 0.75rem 0 0;
+    }
+
+    .layer:last-child {
+      border-radius: 0 0 0.75rem 0.75rem;
+    }
+
+    .layer:not(:first-child) {
+      border-top: none;
+    }
+
+    .layer:hover {
+      background: var(--bg-card-hover);
+    }
+
+    .layer-num {
+      flex-shrink: 0;
+      width: 2rem;
+      height: 2rem;
+      border-radius: 0.4rem;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 800;
+      font-size: 0.85rem;
+    }
+
+    .layer-body {
+      flex: 1;
+    }
+
+    .layer-name {
+      font-weight: 700;
+      font-size: 0.95rem;
+    }
+
+    .layer-sub {
+      font-size: 0.8rem;
+      color: var(--text-2);
+      margin-top: 0.2rem;
+    }
+
+    .layer-arrow {
+      display: flex;
+      justify-content: center;
+      color: var(--text-3);
+      font-size: 1.5rem;
+      margin: 0;
+      line-height: 1;
+    }
+
+    /* ─── FLOW STEPS ─── */
+    .flow-steps {
+      display: flex;
+      flex-direction: column;
+      gap: 0;
+      position: relative;
+    }
+
+    .flow-steps::before {
+      content: '';
+      position: absolute;
+      left: 1.3rem;
+      top: 2rem;
+      bottom: 2rem;
+      width: 2px;
+      background: linear-gradient(to bottom, var(--blue), var(--indigo), var(--emerald));
+      border-radius: 1px;
+    }
+
+    .flow-step {
+      display: flex;
+      gap: 1.5rem;
+      padding: 1.25rem 0;
+      position: relative;
+    }
+
+    .step-num {
+      flex-shrink: 0;
+      width: 2.6rem;
+      height: 2.6rem;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 800;
+      font-size: 0.9rem;
+      position: relative;
+      z-index: 2;
+      border: 2px solid;
+    }
+
+    .step-body {
+      flex: 1;
+      padding-top: 0.3rem;
+    }
+
+    .step-title {
+      font-weight: 700;
+      font-size: 1rem;
+      margin-bottom: 0.4rem;
+    }
+
+    .step-desc {
+      font-size: 0.875rem;
+      color: var(--text-2);
+      line-height: 1.6;
+    }
+
+    /* ─── TABLES ─── */
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.875rem;
+    }
+
+    th {
+      background: rgba(79, 195, 247, 0.08);
+      color: var(--blue);
+      font-weight: 600;
+      padding: 0.85rem 1.1rem;
+      text-align: left;
+      border-bottom: 1px solid var(--border-mid);
+    }
+
+    td {
+      padding: 0.85rem 1.1rem;
+      border-bottom: 1px solid var(--border-dim);
+      color: var(--text-1);
+    }
+
+    tr:hover td {
+      background: rgba(255, 255, 255, 0.02);
+    }
+
+    .tag {
+      display: inline-block;
+      padding: 0.15rem 0.5rem;
+      border-radius: 0.3rem;
+      font-size: 0.72rem;
+      font-weight: 600;
+      font-family: var(--font-mono);
+    }
+
+    /* ─── PILLS ─── */
+    .pill-grid {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.6rem;
+    }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+      padding: 0.35rem 0.9rem;
+      border-radius: 9999px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      border: 1px solid;
+      transition: transform 0.15s;
+    }
+
+    .pill:hover {
+      transform: translateY(-1px);
+    }
+
+    .pill-blue {
+      background: rgba(79, 195, 247, 0.1);
+      color: var(--blue);
+      border-color: rgba(79, 195, 247, 0.3);
+    }
+
+    .pill-indig {
+      background: rgba(129, 140, 248, 0.1);
+      color: var(--indigo);
+      border-color: rgba(129, 140, 248, 0.3);
+    }
+
+    .pill-em {
+      background: rgba(52, 211, 153, 0.1);
+      color: var(--emerald);
+      border-color: rgba(52, 211, 153, 0.3);
+    }
+
+    .pill-amber {
+      background: rgba(251, 191, 36, 0.1);
+      color: var(--amber);
+      border-color: rgba(251, 191, 36, 0.3);
+    }
+
+    .pill-rose {
+      background: rgba(248, 113, 113, 0.1);
+      color: var(--rose);
+      border-color: rgba(248, 113, 113, 0.3);
+    }
+
+    .pill-violet {
+      background: rgba(167, 139, 250, 0.1);
+      color: var(--violet);
+      border-color: rgba(167, 139, 250, 0.3);
+    }
+
+    .pill-cyan {
+      background: rgba(34, 211, 238, 0.1);
+      color: var(--cyan);
+      border-color: rgba(34, 211, 238, 0.3);
+    }
+
+    /* ─── CHECKLIST ─── */
+    .checklist {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 0.75rem;
+    }
+
+    .checklist li {
+      display: flex;
+      align-items: flex-start;
+      gap: 0.75rem;
+    }
+
+    .checklist .ck {
+      color: var(--emerald);
+      font-weight: 700;
+      flex-shrink: 0;
+      margin-top: 0.1rem;
+    }
+
+    /* ─── CRITIQUE BOX ─── */
+    .critique-box {
+      background: rgba(248, 113, 113, 0.06);
+      border: 1px solid rgba(248, 113, 113, 0.25);
+      border-left: 4px solid var(--rose);
+      border-radius: 0 0.75rem 0.75rem 0;
+      padding: 1.5rem 2rem;
+    }
+
+    .fix-box {
+      background: rgba(52, 211, 153, 0.06);
+      border: 1px solid rgba(52, 211, 153, 0.25);
+      border-left: 4px solid var(--emerald);
+      border-radius: 0 0.75rem 0.75rem 0;
+      padding: 1.5rem 2rem;
+    }
+
+    .highlight-box {
+      background: rgba(79, 195, 247, 0.06);
+      border: 1px solid rgba(79, 195, 247, 0.2);
+      border-radius: 0.6rem;
+      padding: 1rem 1.25rem;
+    }
+
+    .phase-box {
+      background: rgba(167, 139, 250, 0.06);
+      border: 1px solid rgba(167, 139, 250, 0.25);
+      border-left: 4px solid var(--violet);
+      border-radius: 0 0.75rem 0.75rem 0;
+      padding: 1.5rem 2rem;
+    }
+
+    /* ─── DIVIDER ─── */
+    .divider {
+      border: none;
+      height: 1px;
+      background: linear-gradient(to right, transparent, var(--border-mid), transparent);
+      margin: 3rem 0;
+    }
+
+    /* ─── FOOTER ─── */
+    footer {
+      border-top: 1px solid var(--border-dim);
+      padding: 3rem 0 2rem;
+      text-align: center;
+      color: var(--text-3);
+      font-size: 0.85rem;
+    }
+
+    footer a {
+      color: var(--blue);
+      text-decoration: none;
+    }
+
+    footer a:hover {
+      text-decoration: underline;
+    }
+
+    /* ─── UTILITY ─── */
+    .mb-1 {
+      margin-bottom: 0.5rem;
+    }
+
+    .mb-2 {
+      margin-bottom: 1rem;
+    }
+
+    .mb-3 {
+      margin-bottom: 1.5rem;
+    }
+
+    .mb-4 {
+      margin-bottom: 2rem;
+    }
+
+    .mt-2 {
+      margin-top: 1rem;
+    }
+
+    .mt-3 {
+      margin-top: 1.5rem;
+    }
+
+    .text-blue {
+      color: var(--blue);
+    }
+
+    .text-indig {
+      color: var(--indigo);
+    }
+
+    .text-em {
+      color: var(--emerald);
+    }
+
+    .text-amber {
+      color: var(--amber);
+    }
+
+    .text-rose {
+      color: var(--rose);
+    }
+
+    .text-violet {
+      color: var(--violet);
+    }
+
+    .text-cyan {
+      color: var(--cyan);
+    }
+
+    .text-muted {
+      color: var(--text-2);
+    }
+
+    .text-sm {
+      font-size: 0.875rem;
+    }
+
+    .text-xs {
+      font-size: 0.8rem;
+    }
+
+    .fw-7 {
+      font-weight: 700;
+    }
+
+    .info-label {
+      font-size: 0.72rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--text-3);
+      margin-bottom: 0.4rem;
+    }
+
+    .strikethrough {
+      text-decoration: line-through;
+      opacity: 0.5;
+    }
+
+    .tree {
+      font-family: var(--font-mono);
+      font-size: 0.82rem;
+      line-height: 1.6;
+      color: var(--text-2);
+    }
+
+    .tree .dir {
+      color: var(--blue);
+      font-weight: 600;
+    }
+
+    .tree .file {
+      color: var(--text-1);
+    }
+
+    .tree .gen {
+      color: var(--emerald);
+      font-style: italic;
+    }
+
+    .tree .note {
+      color: var(--text-3);
+      font-style: italic;
+    }
+  </style>
+</head>
+
+<body>
+
+  <!-- ═══════════ STICKY NAV ═══════════ -->
+  <nav class="sticky-nav" role="navigation" aria-label="Section navigation">
+    <div class="nav-inner">
+      <span class="nav-logo">SYMPHONY-SVTS v2.2</span>
+      <ul class="nav-links" role="list">
+        <li><a href="#changelog">Changelog</a></li>
+        <li><a href="#critique">Critiques</a></li>
+        <li><a href="#overview">Overview</a></li>
+        <li><a href="#architecture">Architecture</a></li>
+        <li><a href="#oss">Open-Source Map</a></li>
+        <li><a href="#svts">SVTS Engine</a></li>
+        <li><a href="#data-gen">Data Gen</a></li>
+        <li><a href="#gcl">GCL</a></li>
+        <li><a href="#quickstart">Quick Start</a></li>
+        <li><a href="#workflow">Workflow</a></li>
+        <li><a href="#code-gen">Code Gen</a></li>
+        <li><a href="#coverage">Coverage</a></li>
+        <li><a href="#phases">Phases</a></li>
+      </ul>
+    </div>
+  </nav>
+
+  <!-- ═══════════ HERO ═══════════ -->
+  <section class="hero">
+    <div class="container">
+      <div class="hero-pill">Architecture v2.2 — Final Revision</div>
+      <h1 class="hero-title">SYMPHONY-SVTS</h1>
+      <p class="hero-sub">
+        Graph-Harness — A lean, open-source-first framework for capturing software requirements as a Knowledge Graph
+        and generating deterministic automated tests via Symbolically Verifiable Topology Synthesis
+      </p>
+
+      <blockquote class="hero-quote">
+        <p>
+          "To make questions verifiable, Symbolically Verifiable Topology Synthesis (SVTS) samples
+          reasoning topologies on the KG and executes the corresponding first-order logic queries,
+          yielding topology skeletons with correct and complete answer sets."
+        </p>
+        <cite>— Evolve on Graph (EoG), arXiv 2610.35598 · Sun et al., 2026</cite>
+      </blockquote>
+
+      <div class="source-row">
+        <a href="https://arxiv.org/abs/2610.35598" class="source-chip chip-blue" target="_blank" rel="noopener">
+          📄 arXiv: EoG / SVTS (2610.35598)
+        </a>
+        <a href="https://github.com/Szy5/EoG" class="source-chip chip-indig" target="_blank" rel="noopener">
+          ⚡ EoG Reference Impl
+        </a>
+        <a href="https://www.youtube.com/watch?v=XlX6bkbAbD4" class="source-chip chip-amber" target="_blank"
+          rel="noopener">
+          🎥 EoG Video Walkthrough 1
+        </a>
+        <a href="https://www.youtube.com/watch?v=yXd93a1MLLA" class="source-chip chip-amber" target="_blank"
+          rel="noopener">
+          🎥 EoG Video Walkthrough 2
+        </a>
+        <span class="source-chip chip-em">🧪 Graph-Driven Playwright Framework (ref-doc)</span>
+        <span class="source-chip chip-indig">🔷 SVTS Specification V2 (ref-doc)</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- ═══════════════════════════════════════════════════════════
+       §0  CHANGELOG — v2.1 → v2.2
+  ═══════════════════════════════════════════════════════════ -->
+  <section class="section" id="changelog">
+    <div class="container">
+      <div class="section-header">
+        <div class="section-num num-cyan">Δ</div>
+        <div>
+          <h2 class="section-heading">Changelog — v2.1 → v2.2 (What This Revision Fixes)</h2>
+          <p class="section-desc">16 findings from second-pass critique, 13 addressed in this revision</p>
+        </div>
+      </div>
+
+      <div class="grid-2 mb-3">
+        <div class="critique-box">
+          <div class="fw-7 text-rose mb-2" style="font-size:1rem;">🔴 3 Critical Fixes</div>
+          <ul class="checklist text-sm" style="color:var(--text-2)">
+            <li><span class="ck" style="color:var(--rose)">→</span> <span><strong>pyDatalog removed</strong> — last
+                PyPI release was 2019, unmaintained. Replaced with direct <code>networkx</code> set operations for all 6
+                topology patterns. Zero additional dependency. (§4)</span></li>
+            <li><span class="ck" style="color:var(--rose)">→</span> <span><strong>Dynamic Data Gen
+                  specified</strong> — added full §5 covering SVTS Spec V2 §9: constraint propagation, bound resolution,
+                boundary value synthesis from edge attributes. (§5)</span></li>
+            <li><span class="ck" style="color:var(--rose)">→</span> <span><strong>Runtime adaptation added</strong> —
+                SVTS Spec V2 §9.3's "symbolic reference chains" mapped to pytest fixture dependency injection for
+                runtime variable passing between steps. (§5)</span></li>
+          </ul>
+        </div>
+        <div class="fix-box">
+          <div class="fw-7 text-em mb-2" style="font-size:1rem;">🟡 10 Important Fixes</div>
+          <ul class="checklist text-sm">
+            <li><span class="ck">✓</span> <span>Test-suite minimization via <code>nx.min_edge_cover()</code> (§8)</span></li>
+            <li><span class="ck">✓</span> <span>GCL mapped explicitly to concrete components (§6)</span></li>
+            <li><span class="ck">✓</span> <span>Fault remediation clarified as post-failure diagnostic (§6)</span></li>
+            <li><span class="ck">✓</span> <span>Mathematical state vector assertions with computed oracles (§7)</span></li>
+            <li><span class="ck">✓</span> <span>Second quantitative domain example (banking limits) added (§9)</span></li>
+            <li><span class="ck">✓</span> <span><code>click</code> CLI removed — replaced with <code>conftest.py</code>
+                pytest plugin (§9)</span></li>
+            <li><span class="ck">✓</span> <span>Project layout tree diagram added (§9)</span></li>
+            <li><span class="ck">✓</span> <span>2i (intersection) pattern shown explicitly in YAML (§4)</span></li>
+            <li><span class="ck">✓</span> <span>DAG cycle validation via <code>nx.is_directed_acyclic_graph()</code>
+                added (§7)</span></li>
+            <li><span class="ck">✓</span> <span>Hypothesis moved to Phase 2 — static boundary gen for MVP (§11)</span></li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <hr class="divider">
+
+  <!-- ═══════════════════════════════════════════════════════════
+       §0b  SELF-CRITIQUE HISTORY — v2.0 → v2.1 → v2.2
+  ═══════════════════════════════════════════════════════════ -->
+  <section class="section" id="critique">
+    <div class="container">
+      <div class="section-header">
+        <div class="section-num num-rose">!</div>
+        <div>
+          <h2 class="section-heading">Self-Critique History — Every Problem We Found</h2>
+          <p class="section-desc">Two complete audit passes before the final design</p>
+        </div>
+      </div>
+
+      <div class="card mb-3">
+        <div class="card-title mb-2"><span class="dot" style="background:var(--rose)"></span><span
+            class="text-rose">Pass 1 (v2.0 → v2.1): Over-Engineering Audit</span></div>
+        <ul class="checklist text-sm" style="color:var(--text-2)">
+          <li><span class="ck" style="color:var(--rose)">✗</span> <span>Custom FOL Query Compiler + Symbolic Solver →
+              replaced with library calls</span></li>
+          <li><span class="ck" style="color:var(--rose)">✗</span> <span>Custom Event-Sourced Ledger →
+              <code>playwright trace.zip</code> + <code>pytest-json-report</code></span></li>
+          <li><span class="ck" style="color:var(--rose)">✗</span> <span>Python AST Compiler for code gen → Jinja2
+              templates</span></li>
+          <li><span class="ck" style="color:var(--rose)">✗</span> <span>REST API endpoints → just run pytest</span>
+          </li>
+          <li><span class="ck" style="color:var(--rose)">✗</span> <span>Custom Constraint Propagator → boundary gen
+              from edge attributes</span></li>
+          <li><span class="ck" style="color:var(--rose)">✗</span> <span>Neo4j → <code>networkx</code>
+              in-memory</span></li>
+          <li><span class="ck" style="color:var(--rose)">✗</span> <span>6-layer architecture → 3 layers</span></li>
+        </ul>
+      </div>
+
+      <div class="card">
+        <div class="card-title mb-2"><span class="dot" style="background:var(--amber)"></span><span
+            class="text-amber">Pass 2 (v2.1 → v2.2): Gap Analysis + Dependency Audit</span></div>
+        <ul class="checklist text-sm" style="color:var(--text-2)">
+          <li><span class="ck" style="color:var(--amber)">✗</span> <span><strong>pyDatalog unmaintained</strong>
+              (last release 2019) — replaced with <code>networkx</code> set operations</span></li>
+          <li><span class="ck" style="color:var(--amber)">✗</span> <span><strong>SVTS Spec §9 Dynamic Data Gen</strong>
+              — constraint propagation, bound resolution, feasibility verification were missing</span></li>
+          <li><span class="ck" style="color:var(--amber)">✗</span> <span><strong>SVTS Spec §9.3 Runtime
+                Adaptation</strong> — no mechanism for runtime variable substitution between steps</span></li>
+          <li><span class="ck" style="color:var(--amber)">✗</span> <span><strong>SVTS Spec §10 Test-Suite
+                Minimization</strong> — no reduction algorithm</span></li>
+          <li><span class="ck" style="color:var(--amber)">✗</span> <span><strong>GCL mapping hand-wavy</strong> — flow
+              conservation, temporal deadlines, fault remediation not concretely mapped</span></li>
+          <li><span class="ck" style="color:var(--amber)">✗</span> <span><strong>Mathematical state vector
+                assertions</strong> missing — only URL/text shown, not numerical invariants</span></li>
+          <li><span class="ck" style="color:var(--amber)">✗</span> <span><strong>No quantitative domain
+                example</strong> — only UI-flow shown, not financial/mathematical schemas</span></li>
+          <li><span class="ck" style="color:var(--amber)">✗</span> <span><strong><code>click</code> CLI
+                unnecessary</strong> — replaced with <code>conftest.py</code> pytest plugin</span></li>
+          <li><span class="ck" style="color:var(--amber)">✗</span> <span><strong>Hypothesis adds MVP
+                complexity</strong> — deferred to Phase 2</span></li>
+          <li><span class="ck" style="color:var(--amber)">✗</span> <span><strong><code>all_simple_paths()</code> API
+                wrong</strong> — fixed to use correct <code>(G, source, target, cutoff)</code> signature</span></li>
+          <li><span class="ck" style="color:var(--amber)">✗</span> <span><strong>No cycle validation</strong> — added
+              <code>nx.is_directed_acyclic_graph()</code> check</span></li>
+          <li><span class="ck" style="color:var(--amber)">✗</span> <span><strong>No project layout</strong> — added
+              directory tree</span></li>
+          <li><span class="ck" style="color:var(--amber)">✗</span> <span><strong>YouTube refs missing</strong> — added
+              to source chips</span></li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <hr class="divider">
+
+  <!-- ═══════════════════════════════════════════════════════════
+       §1  SYSTEM OVERVIEW
+  ═══════════════════════════════════════════════════════════ -->
+  <section class="section" id="overview">
+    <div class="container">
+      <div class="section-header">
+        <div class="section-num num-blue">1</div>
+        <div>
+          <h2 class="section-heading">System Overview — What This Framework Actually Does</h2>
+          <p class="section-desc">Input: a YAML requirement graph. Output: runnable pytest + playwright tests with
+            mathematically complete oracles.</p>
+        </div>
+      </div>
+
+      <div class="card mb-3">
+        <div class="info-label mb-2">The One-Sentence Pitch</div>
+        <p style="font-size:1.1rem; color:var(--text-0); line-height:1.7;">
+          You write a <strong>YAML schema</strong> describing your app's states, actions, and invariants.
+          The framework builds a <strong>networkx graph</strong>, samples <strong>topology patterns</strong> (1p→pi)
+          from the EoG paper,
+          executes <strong>set-theoretic graph queries</strong> to get ground-truth answer sets,
+          and renders <strong>Jinja2 templates</strong> into runnable <code>pytest</code> + <code>playwright</code>
+          tests
+          with boundary data computed from edge constraints.
+          <span style="color:var(--emerald); font-weight:700;">No LLM. No custom engines. ~200 lines of glue
+            code.</span>
+        </p>
+      </div>
+
+      <div class="grid-2 mb-3">
+        <div class="card">
+          <div class="card-title">
+            <span class="dot" style="background:var(--blue)"></span>
+            <span class="text-blue">What You Write (User Owns)</span>
+          </div>
+          <ul class="checklist text-sm" style="color:var(--text-2)">
+            <li><span class="ck">📄</span> <span><code>spec.yaml</code> — nodes (states, actors, elements) + edges
+                (actions, transitions) + invariants + constraints</span></li>
+            <li><span class="ck">📄</span> <span><code>conftest.py</code> — your existing playwright fixtures (base
+                URL, auth helpers) + <code>--spec</code> flag</span></li>
+          </ul>
+          <p class="text-xs text-muted mt-2" style="font-weight:600;">Total user config: 1 YAML file + existing
+            conftest. That's it.</p>
+        </div>
+        <div class="card">
+          <div class="card-title">
+            <span class="dot" style="background:var(--emerald)"></span>
+            <span class="text-em">What Framework Generates (You Don't Touch)</span>
+          </div>
+          <ul class="checklist text-sm" style="color:var(--text-2)">
+            <li><span class="ck">🧪</span> <span><code>tests/test_svts_*.py</code> — parametrized pytest functions per
+                topology skeleton</span></li>
+            <li><span class="ck">📦</span> <span><code>pages/*.py</code> — Page Object Model classes with locator
+                bindings</span></li>
+            <li><span class="ck">📊</span> <span><code>coverage_report.json</code> — node/edge/topology/invariant
+                coverage metrics</span></li>
+            <li><span class="ck">🔍</span> <span>Playwright <code>trace.zip</code> + <code>pytest-json-report</code>
+                for full audit trail</span></li>
+          </ul>
+          <p class="text-xs text-muted mt-2" style="font-weight:600;">Regenerated on every <code>spec.yaml</code>
+            change in &lt;5 seconds.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <hr class="divider">
+
+  <!-- ═══════════════════════════════════════════════════════════
+       §2  REVISED ARCHITECTURE — 3 LAYERS
+  ═══════════════════════════════════════════════════════════ -->
+  <section class="section" id="architecture">
+    <div class="container">
+      <div class="section-header">
+        <div class="section-num num-indig">2</div>
+        <div>
+          <h2 class="section-heading">Architecture — 3 Layers (as ref-doc specified)</h2>
+          <p class="section-desc">Strictly decoupled. No extra abstraction layers.</p>
+        </div>
+      </div>
+
+      <!-- Layer stack -->
+      <div class="mb-4">
+        <div class="layer"
+          style="background:rgba(79,195,247,0.06); border-color: rgba(79,195,247,0.25); border-radius: 0.75rem 0.75rem 0 0;">
+          <div class="layer-num" style="background:rgba(79,195,247,0.15); color:var(--blue);">3</div>
+          <div class="layer-body">
+            <div class="layer-name text-blue">Layer 3 — pytest + playwright Execution</div>
+            <div class="layer-sub">pytest-playwright fixtures · Page Object Models · Boundary data ·
+              Playwright trace.zip audit</div>
+          </div>
+          <div class="pill-grid" style="flex-shrink:0;">
+            <span class="pill pill-blue">pytest-playwright</span>
+            <span class="pill pill-blue">pytest-json-report</span>
+          </div>
+        </div>
+        <div class="layer-arrow">↕</div>
+        <div class="layer" style="background:rgba(129,140,248,0.06); border-color: rgba(129,140,248,0.25);">
+          <div class="layer-num" style="background:rgba(129,140,248,0.15); color:var(--indigo);">2</div>
+          <div class="layer-body">
+            <div class="layer-name text-indig">Layer 2 — Domain Schema + Code Gen</div>
+            <div class="layer-sub">pydantic models for schema validation · Jinja2 templates for pytest/POM code gen ·
+              YAML domain config</div>
+          </div>
+          <div class="pill-grid" style="flex-shrink:0;">
+            <span class="pill pill-indig">pydantic v2</span>
+            <span class="pill pill-indig">Jinja2</span>
+            <span class="pill pill-indig">PyYAML</span>
+          </div>
+        </div>
+        <div class="layer-arrow">↕</div>
+        <div class="layer"
+          style="background:rgba(52,211,153,0.06); border-color: rgba(52,211,153,0.25); border-radius: 0 0 0.75rem 0.75rem;">
+          <div class="layer-num" style="background:rgba(52,211,153,0.15); color:var(--emerald);">1</div>
+          <div class="layer-body">
+            <div class="layer-name text-em">Layer 1 — Graph Engine + SVTS Solver</div>
+            <div class="layer-sub">networkx.DiGraph for KG storage + all graph algorithms · Set-theoretic FOL
+              implementation · topology sampling</div>
+          </div>
+          <div class="pill-grid" style="flex-shrink:0;">
+            <span class="pill pill-em">networkx (only)</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Data flow diagram -->
+      <div class="diagram-wrap">
+        <div class="mermaid">
+flowchart LR
+    classDef user fill:#1a0d44,stroke:#818cf8,color:#ccd4ff
+    classDef l1   fill:#0d2a1a,stroke:#34d399,color:#c0f4d4
+    classDef l2   fill:#0d1a2a,stroke:#818cf8,color:#ccd4ff
+    classDef l3   fill:#1a1a08,stroke:#fbbf24,color:#fde68a
+    classDef out  fill:#06111e,stroke:#94a3b8,color:#94a3b8
+
+    YAML["📄 spec.yaml<br/><b>WHY & WHAT</b><br/><small>Pure business semantics</small>"]:::user
+
+    subgraph L1["Layer 1: Graph Engine (Reasoning)"]
+      NX["networkx.DiGraph<br/><small>Build KG from YAML</small>"]:::l1
+      VAL["DAG Validation<br/><small>is_directed_acyclic_graph()</small>"]:::l1
+      SVTS["SVTS Sampler<br/><small>all_simple_paths()<br/>set intersections</small>"]:::l1
+      NX --> VAL --> SVTS
+    end
+
+    subgraph L2["Layer 2: Domain Schema & Behavior Binding"]
+      REG["Behavior Registry<br/><b>THE HOW</b><br/><small>Node & Relation Handlers<br/>(Config or Code)</small>"]:::l2
+      J2["Jinja2 Compiler<br/><small>Compiles Why+What with How</small>"]:::l2
+      REG --> J2
+    end
+
+    subgraph L3["Layer 3: Execution Adapters (Playwright Kernel)"]
+      PW["pytest-playwright<br/><small>Aria Snapshots & page.request</small>"]:::l3
+      FIX["pytest fixtures<br/><small>Runtime state chain</small>"]:::l3
+    end
+
+    YAML --> NX
+    SVTS -->|"skeletons + A*"| J2
+    J2 -->|"executable tests"| PW
+    SVTS -->|"constraints"| FIX
+    FIX -->|"boundary data"| PW
+
+    PASS["✅ Pass<br/><small>Requirement verified</small>"]:::out
+    FAIL["❌ Fail<br/><small>KG edge ID + trace.zip</small>"]:::out
+    PW -->|Match| PASS
+    PW -->|Mismatch| FAIL
+        </div>
+      </div>
+
+      <!-- Key Principle: Why & What vs How -->
+      <div class="grid-2 mt-3">
+        <div class="card" style="border-left: 4px solid var(--blue);">
+          <div class="card-title text-blue">
+            <span class="dot" style="background:var(--blue)"></span>
+            Requirements Graph: Pure "Why & What"
+          </div>
+          <p class="text-sm text-muted mb-2">
+            The Requirements Knowledge Graph defines <strong>business semantics only</strong>. It is free of DOM selectors, CSS, XPath, or driver-specific code.
+          </p>
+          <ul class="checklist text-sm" style="color:var(--text-1)">
+            <li><span class="ck">🔹</span> <strong>Why:</strong> Business motivation, security barriers (<code>BLOCKED_BY</code>), policy limits (<code>FLOW_CONSERVATION</code>).</li>
+            <li><span class="ck">🔹</span> <strong>What:</strong> Domain entities (<code>Actor</code>, <code>LimitLayer</code>), target states (<code>ViewState</code>, <code>Endpoint</code>), constraints.</li>
+            <li><span class="ck">🔹</span> <strong>Immutability:</strong> The requirements graph does not change if you switch from Web Playwright to API, Mobile, or CLI drivers.</li>
+          </ul>
+        </div>
+
+        <div class="card" style="border-left: 4px solid var(--emerald);">
+          <div class="card-title text-em">
+            <span class="dot" style="background:var(--emerald)"></span>
+            Graph Commitment Layer: The "How" (Config or Code)
+          </div>
+          <p class="text-sm text-muted mb-2">
+            The test module and GCL provide the <strong>operational execution binding</strong>. Any node or relationship type can have custom behavior registered via config or code.
+          </p>
+          <ul class="checklist text-sm" style="color:var(--text-1)">
+            <li><span class="ck">🔸</span> <strong>By Config (Default):</strong> <code>ViewState</code> → Aria Snapshot, <code>Endpoint</code> → <code>page.request</code>, <code>BLOCKED_BY</code> → URL redirect.</li>
+            <li><span class="ck">🔸</span> <strong>By Code (Custom):</strong> Register custom Python handlers using <code>@register_relation_handler("FLOW_CONSERVATION")</code> or <code>@register_node_handler("CustomType")</code>.</li>
+            <li><span class="ck">🔸</span> <strong>Zero Bloat:</strong> Dispatched via a lean 30-line dictionary registry in <code>behavior.py</code>.</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <hr class="divider">
+
+  <!-- ═══════════════════════════════════════════════════════════
+       §3  OPEN-SOURCE DEPENDENCY MAP
+  ═══════════════════════════════════════════════════════════ -->
+  <section class="section" id="oss">
+    <div class="container">
+      <div class="section-header">
+        <div class="section-num num-em">3</div>
+        <div>
+          <h2 class="section-heading">Open-Source Dependency Map</h2>
+          <p class="section-desc">Every component is a pip install away — fewer deps than v2.1</p>
+        </div>
+      </div>
+
+      <div class="card mb-3">
+        <div class="card-title mb-2"><span class="dot" style="background:var(--emerald)"></span>
+          <span class="text-em">pyproject.toml — The Complete Dependency Set (Phase 1 MVP)</span>
+        </div>
+        <pre><span class="cm"># pyproject.toml — that's every dependency</span>
+[project]
+<span class="vr">name</span> = <span class="str">"symphony-svts"</span>
+<span class="vr">dependencies</span> = [
+    <span class="str">"networkx>=3.2"</span>,           <span class="cm"># Graph store + all algorithms (replaces pyDatalog too)</span>
+    <span class="str">"pydantic>=2.0"</span>,            <span class="cm"># Schema validation for YAML → typed Python models</span>
+    <span class="str">"Jinja2>=3.1"</span>,              <span class="cm"># Template engine — .py.j2 → test_svts_*.py</span>
+    <span class="str">"PyYAML>=6.0"</span>,              <span class="cm"># Parse spec.yaml</span>
+    <span class="str">"pytest>=8.0"</span>,               <span class="cm"># Test runner</span>
+    <span class="str">"pytest-playwright>=0.5"</span>,    <span class="cm"># Playwright fixtures + auto-install browsers</span>
+    <span class="str">"pytest-json-report>=1.5"</span>,   <span class="cm"># Structured JSON test reports</span>
+]
+
+[project.optional-dependencies]
+<span class="vr">phase2</span> = [
+    <span class="str">"hypothesis>=6.0"</span>,           <span class="cm"># Phase 2: property-based boundary testing</span>
+]</pre>
+        <p class="text-xs text-muted mt-2" style="text-align:center;font-weight:600;">
+          v2.2 removes <span style="color:var(--rose);">pyDatalog</span> (unmaintained, last release 2019) and
+          <span style="color:var(--rose);">click</span> (unnecessary CLI).
+          Down to <span style="color:var(--emerald)">7 runtime deps</span> from 10.
+        </p>
+      </div>
+
+      <div class="card mb-3">
+        <div class="card-title mb-2"><span class="dot" style="background:var(--amber)"></span>
+          <span class="text-amber">Complete Open-Source Replacement Table (v2.0 → v2.2)</span></div>
+        <table>
+          <thead>
+            <tr>
+              <th>v2.0 Custom Component</th>
+              <th>v2.2 Open-Source Replacement</th>
+              <th>Glue Code</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td class="strikethrough">Custom FOL Query Compiler</td>
+              <td><span class="tag pill-em">networkx</span> — set operations on <code>predecessors()</code> /
+                <code>successors()</code></td>
+              <td>~20 lines</td>
+            </tr>
+            <tr>
+              <td class="strikethrough">Custom Symbolic Relational Solver</td>
+              <td><span class="tag pill-em">networkx</span> — <code>set &</code> (intersection), <code>|</code>
+                (union), <code>-</code> (negation)</td>
+              <td>0 — same library</td>
+            </tr>
+            <tr>
+              <td class="strikethrough">Custom Graph Database + Neo4j</td>
+              <td><span class="tag pill-em">networkx.DiGraph</span> — in-memory, all algorithms built-in</td>
+              <td>0 — just use it</td>
+            </tr>
+            <tr>
+              <td class="strikethrough">Custom Event-Sourced Ledger</td>
+              <td><span class="tag pill-blue">playwright trace.zip</span> + <span
+                  class="tag pill-blue">pytest-json-report</span></td>
+              <td>0 — <code>--tracing on</code></td>
+            </tr>
+            <tr>
+              <td class="strikethrough">Custom Python AST Compiler</td>
+              <td><span class="tag pill-indig">Jinja2</span> — <code>.py.j2</code> templates</td>
+              <td>~50 lines template</td>
+            </tr>
+            <tr>
+              <td class="strikethrough">Custom Constraint Propagator</td>
+              <td>Static boundary gen from edge attributes (Phase 2: <span class="tag pill-violet">Hypothesis</span>)
+              </td>
+              <td>~15 lines</td>
+            </tr>
+            <tr>
+              <td class="strikethrough">Custom Min-Cut Fault Engine</td>
+              <td><span class="tag pill-em">networkx.minimum_cut()</span></td>
+              <td>1 function call</td>
+            </tr>
+            <tr>
+              <td class="strikethrough">Custom Path Explorer</td>
+              <td><span class="tag pill-em">networkx.all_simple_paths()</span> + <span
+                  class="tag pill-em">topological_sort()</span></td>
+              <td>1–2 function calls</td>
+            </tr>
+            <tr>
+              <td class="strikethrough">Custom REST API Server</td>
+              <td><span class="tag pill-em">conftest.py</span> pytest plugin — <code>pytest --spec=spec.yaml</code>
+              </td>
+              <td>~30 lines conftest</td>
+            </tr>
+            <tr>
+              <td class="strikethrough">Custom Schema Validator</td>
+              <td><span class="tag pill-indig">pydantic v2</span> — <code>BaseModel</code> for nodes/edges</td>
+              <td>~40 lines models</td>
+            </tr>
+            <tr>
+              <td class="strikethrough">pyDatalog (unmaintained)</td>
+              <td><span class="tag pill-em">networkx</span> — topology matchers are direct graph queries</td>
+              <td>~30 lines</td>
+            </tr>
+          </tbody>
+        </table>
+        <p class="text-xs text-muted mt-2" style="text-align:center;font-weight:600;">
+          Total framework glue code: <span style="color:var(--emerald)">~200 lines of Python</span> + ~50
+          lines of Jinja2 templates — the rest is open source.
+        </p>
+      </div>
+    </div>
+  </section>
+
+  <hr class="divider">
+
+  <!-- ═══════════════════════════════════════════════════════════
+       §4  SVTS ENGINE — TOPOLOGY PATTERNS (pyDatalog → networkx)
+  ═══════════════════════════════════════════════════════════ -->
+  <section class="section" id="svts">
+    <div class="container">
+      <div class="section-header">
+        <div class="section-num num-amber">4</div>
+        <div>
+          <h2 class="section-heading">SVTS Engine — Pure networkx Implementation</h2>
+          <p class="section-desc">Same 6 EoG patterns — now implemented entirely with networkx set operations (no
+            pyDatalog)</p>
+        </div>
+      </div>
+
+      <div class="card mb-3">
+        <div class="info-label mb-2">Why networkx Replaces pyDatalog</div>
+        <div class="highlight-box">
+          <p class="text-sm">
+            The 6 EoG topology patterns are <strong>finite, known graph motifs</strong>. Each maps to a simple
+            combination of <code>predecessors()</code>, <code>successors()</code>, <code>set &amp;</code> (intersection),
+            and <code>all_simple_paths()</code>. A full Datalog engine is unnecessary.
+            FOL is the <em>theoretical foundation</em>; <code>networkx</code> set operations are the
+            <em>implementation</em>.
+          </p>
+        </div>
+      </div>
+
+      <div class="card mb-3">
+        <div class="info-label mb-2">SVTS Pipeline — Pure networkx</div>
+        <div class="diagram-wrap">
+          <div class="mermaid">
+flowchart LR
+    classDef p fill:#0d2040,stroke:#4fc3f7,color:#b8d8ff
+    classDef s fill:#1a0d40,stroke:#818cf8,color:#ccd4ff
+    classDef g fill:#0d2a18,stroke:#34d399,color:#c0f4d4
+
+    A["KG (networkx.DiGraph)"]:::p
+    B["Pick topology pattern<br/><small>{1p,2p,3p,2i,ip,pi}</small>"]:::p
+    C["nx.all_simple_paths()<br/><small>+ set intersection</small>"]:::p
+    D["Collect answer set A*<br/><small>node/edge attributes</small>"]:::s
+    E["Filter empty/oversized"]:::g
+    F["Skeleton + A* dict"]:::g
+
+    A --> B --> C --> D --> E --> F
+          </div>
+        </div>
+      </div>
+
+      <div class="mb-2 fw-7 text-blue">Six Topology Patterns (from EoG §3.3)</div>
+      <div class="topo-grid mb-4">
+        <div class="topo-card tc-1p">
+          <div class="topo-badge" style="background:rgba(79,195,247,0.15); color:var(--blue);">1p</div>
+          <div class="topo-title text-blue">Single Projection</div>
+          <div class="topo-desc">One-hop atomic action</div>
+          <div class="topo-fol">Φ(x) ≡ r(e₀, x)</div>
+          <div class="topo-fol mt-2">🧪 Click → Assert state</div>
+        </div>
+        <div class="topo-card tc-2p">
+          <div class="topo-badge" style="background:rgba(129,140,248,0.15); color:var(--indigo);">2p</div>
+          <div class="topo-title text-indig">Two-Hop Chain</div>
+          <div class="topo-desc">Sequential two-step journey</div>
+          <div class="topo-fol">Φ(x) ≡ ∃y (r₁(e₀,y) ∧ r₂(y,x))</div>
+          <div class="topo-fol mt-2">🧪 Login → Update → Assert</div>
+        </div>
+        <div class="topo-card tc-3p">
+          <div class="topo-badge" style="background:rgba(167,139,250,0.15); color:var(--violet);">3p</div>
+          <div class="topo-title text-violet">Three-Hop Chain</div>
+          <div class="topo-desc">Deep multi-step flow</div>
+          <div class="topo-fol">Φ(x) ≡ ∃y₁y₂ (r₁(e₀,y₁) ∧ r₂(y₁,y₂) ∧ r₃(y₂,x))</div>
+          <div class="topo-fol mt-2">🧪 Register → Verify → Activate</div>
+        </div>
+        <div class="topo-card tc-2i">
+          <div class="topo-badge" style="background:rgba(52,211,153,0.15); color:var(--emerald);">2i</div>
+          <div class="topo-title text-em">Two-Way Intersection</div>
+          <div class="topo-desc">Both constraints must hold</div>
+          <div class="topo-fol">Φ(x) ≡ r₁(e₁,x) ∧ r₂(e₂,x)</div>
+          <div class="topo-fol mt-2">🧪 Premium AND Cart≥$100</div>
+        </div>
+        <div class="topo-card tc-ip">
+          <div class="topo-badge" style="background:rgba(251,191,36,0.15); color:var(--amber);">ip</div>
+          <div class="topo-title text-amber">Intersection → Projection</div>
+          <div class="topo-desc">Converge then project</div>
+          <div class="topo-fol">Φ(x) ≡ ∃y (r₁(e₁,y) ∧ r₂(e₂,y) ∧ r₃(y,x))</div>
+          <div class="topo-fol mt-2">🧪 Role+Perm → Allowed</div>
+        </div>
+        <div class="topo-card tc-pi">
+          <div class="topo-badge" style="background:rgba(248,113,113,0.15); color:var(--rose);">pi</div>
+          <div class="topo-title text-rose">Projection → Intersection</div>
+          <div class="topo-desc">Navigate then negate</div>
+          <div class="topo-fol">Φ(x) ≡ ∃y (r₁(e₀,y) ∧ r₂(y,x) ∧ ¬Role(x,Admin))</div>
+          <div class="topo-fol mt-2">🧪 Guest → Admin → 403</div>
+        </div>
+      </div>
+
+      <!-- Concrete code showing networkx-only SVTS -->
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-title"><span class="dot" style="background:var(--emerald)"></span><span
+              class="text-em">networkx: Build KG + Sample All 6 Topologies</span></div>
+          <pre><span class="kw">import</span> networkx <span class="kw">as</span> nx
+<span class="kw">from</span> itertools <span class="kw">import</span> product
+
+<span class="cm"># Build KG from spec.yaml (Layer 1)</span>
+<span class="vr">G</span> = nx.<span class="fn">DiGraph</span>()
+<span class="kw">for</span> node <span class="kw">in</span> spec[<span class="str">"nodes"</span>]:
+    G.<span class="fn">add_node</span>(node[<span class="str">"id"</span>], **node[<span class="str">"properties"</span>])
+<span class="kw">for</span> edge <span class="kw">in</span> spec[<span class="str">"edges"</span>]:
+    G.<span class="fn">add_edge</span>(edge[<span class="str">"source"</span>], edge[<span class="str">"target"</span>],
+              relation=edge[<span class="str">"relation"</span>])
+
+<span class="cm"># Validate DAG (ref-doc requires acyclic)</span>
+<span class="kw">assert</span> nx.<span class="fn">is_directed_acyclic_graph</span>(G), \
+    <span class="str">"spec.yaml contains cycles — not a DAG"</span>
+
+<span class="cm"># Sample 2p topologies (two-hop chains)</span>
+<span class="kw">for</span> src, tgt <span class="kw">in</span> <span class="fn">product</span>(G.nodes, repeat=<span class="num">2</span>):
+    <span class="kw">for</span> path <span class="kw">in</span> nx.<span class="fn">all_simple_paths</span>(
+        G, src, tgt, cutoff=<span class="num">2</span>
+    ):
+        <span class="kw">if</span> len(path) == <span class="num">3</span>:  <span class="cm"># 2 edges = 3 nodes</span>
+            skeleton = <span class="fn">build_skeleton</span>(<span class="str">"2p"</span>, path)
+
+<span class="cm"># Sample 2i (intersection) — no Datalog needed</span>
+<span class="kw">for</span> target <span class="kw">in</span> G.nodes:
+    preds = list(G.<span class="fn">predecessors</span>(target))
+    <span class="kw">if</span> len(preds) >= <span class="num">2</span>:
+        <span class="kw">for</span> e1, e2 <span class="kw">in</span> <span class="fn">combinations</span>(preds, <span class="num">2</span>):
+            skeleton = <span class="fn">build_skeleton</span>(<span class="str">"2i"</span>,
+                [e1, e2], target)</pre>
+        </div>
+        <div class="card">
+          <div class="card-title"><span class="dot" style="background:var(--indigo)"></span><span
+              class="text-indig">FOL → networkx Set Operations (The Key Insight)</span></div>
+          <pre><span class="cm"># FOL is the THEORY. networkx sets are the IMPLEMENTATION.</span>
+<span class="cm"># Each pattern maps to a simple graph query:</span>
+
+<span class="cm"># 1p: Φ(x) = r(e₀, x)</span>
+<span class="vr">answer_1p</span> = set(G.<span class="fn">successors</span>(e0))
+
+<span class="cm"># 2p: Φ(x) = ∃y (r₁(e₀,y) ∧ r₂(y,x))</span>
+<span class="vr">answer_2p</span> = {x <span class="kw">for</span> y <span class="kw">in</span> G.<span class="fn">successors</span>(e0)
+               <span class="kw">for</span> x <span class="kw">in</span> G.<span class="fn">successors</span>(y)}
+
+<span class="cm"># 2i: Φ(x) = r₁(e₁,x) ∧ r₂(e₂,x)</span>
+<span class="vr">answer_2i</span> = (
+    set(G.<span class="fn">successors</span>(e1)) <span class="op">&</span>
+    set(G.<span class="fn">successors</span>(e2))
+)
+
+<span class="cm"># pi: Φ(x) = ∃y (r₁(e₀,y) ∧ r₂(y,x) ∧ ¬Cond(x))</span>
+<span class="vr">reachable</span> = {x <span class="kw">for</span> y <span class="kw">in</span> G.<span class="fn">successors</span>(e0)
+               <span class="kw">for</span> x <span class="kw">in</span> G.<span class="fn">successors</span>(y)}
+<span class="vr">blocked</span> = {n <span class="kw">for</span> n <span class="kw">in</span> reachable
+           <span class="kw">if not</span> G.nodes[n].get(<span class="str">"role"</span>) == <span class="str">"admin"</span>}
+<span class="vr">answer_pi</span> = blocked
+
+<span class="cm"># Collect answer set A* from node attributes</span>
+<span class="vr">answer_set</span> = {
+    n: G.nodes[n]
+    <span class="kw">for</span> n <span class="kw">in</span> answer_2i
+}
+
+<span class="cm"># Topological sort for execution ordering</span>
+<span class="vr">exec_order</span> = list(nx.<span class="fn">topological_sort</span>(G))
+
+<span class="cm"># Fault isolation (from SVTS Spec V2 §8)</span>
+<span class="vr">cut_value</span>, <span class="vr">partition</span> = nx.<span class="fn">minimum_cut</span>(G, s, t)</pre>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <hr class="divider">
+
+  <!-- ═══════════════════════════════════════════════════════════
+       §5  DYNAMIC DATA GENERATION (SVTS Spec §9)
+  ═══════════════════════════════════════════════════════════ -->
+  <section class="section" id="data-gen">
+    <div class="container">
+      <div class="section-header">
+        <div class="section-num num-violet">5</div>
+        <div>
+          <h2 class="section-heading">Dynamic Test Data Generation (SVTS Spec §9)</h2>
+          <p class="section-desc">Constraint propagation, bound resolution, and runtime adaptation — all via standard
+            Python + pytest fixtures</p>
+        </div>
+      </div>
+
+      <div class="card mb-3">
+        <div class="info-label mb-2">SVTS Spec §9: 4-Step Constraint Propagation Workflow</div>
+        <div class="diagram-wrap">
+          <div class="mermaid">
+flowchart LR
+    classDef s fill:#1a0d44,stroke:#a78bfa,color:#e0d4ff
+    classDef g fill:#0d2a18,stroke:#34d399,color:#c0f4d4
+
+    A["Schema Extraction<br/><small>Read edge constraints<br/>from spec.yaml</small>"]:::s
+    B["Bound Resolution<br/><small>Chain dependent params<br/>via fixture injection</small>"]:::s
+    C["Boundary Value Gen<br/><small>Compute exact/near vals<br/>from constraints</small>"]:::g
+    D["Feasibility Check<br/><small>pydantic validator<br/>on param set</small>"]:::g
+
+    A --> B --> C --> D
+          </div>
+        </div>
+      </div>
+
+      <div class="grid-2 mb-3">
+        <div class="card">
+          <div class="card-title"><span class="dot" style="background:var(--violet)"></span><span
+              class="text-violet">Step 1-3: Constraint → Boundary Values (Static Gen)</span></div>
+          <pre><span class="cm"># Generated from spec.yaml edge constraints</span>
+<span class="cm"># Edge: cart_total has { min: 0, boundary: 100.00 }</span>
+
+<span class="kw">def</span> <span class="fn">boundary_values</span>(constraint: <span class="tp">dict</span>) -> <span class="tp">list</span>:
+    <span class="str">"""Phase 1: Static boundary gen (no Hypothesis)."""</span>
+    boundary = constraint[<span class="str">"boundary"</span>]
+    epsilon = constraint.get(<span class="str">"epsilon"</span>, <span class="num">0.01</span>)
+    <span class="kw">return</span> [
+        constraint.get(<span class="str">"min"</span>, <span class="num">0</span>),     <span class="cm"># lower bound</span>
+        boundary - epsilon,             <span class="cm"># just below</span>
+        boundary,                       <span class="cm"># exact boundary</span>
+        boundary + epsilon,             <span class="cm"># just above</span>
+        constraint.get(<span class="str">"max"</span>, boundary * <span class="num">5</span>),  <span class="cm"># upper bound</span>
+    ]
+
+<span class="cm"># Used in Jinja2 → @pytest.mark.parametrize</span></pre>
+        </div>
+        <div class="card">
+          <div class="card-title"><span class="dot" style="background:var(--amber)"></span><span
+              class="text-amber">Step 4: Runtime Adaptation (SVTS Spec §9.3)</span></div>
+          <pre><span class="cm"># SVTS Spec §9.3: "actual runtime artifacts—like</span>
+<span class="cm"># generated transaction IDs—replace symbolic</span>
+<span class="cm"># variables in edge payloads."</span>
+<span class="cm">#</span>
+<span class="cm"># Implementation: pytest fixture dependency injection</span>
+<span class="cm"># Zero custom code — this is native pytest.</span>
+
+<span class="fn">@pytest.fixture</span>
+<span class="kw">def</span> <span class="fn">created_order_id</span>(page: <span class="tp">Page</span>) -> <span class="tp">str</span>:
+    <span class="str">"""Step 1 creates order, captures runtime ID."""</span>
+    page.<span class="fn">fill</span>(<span class="str">"[data-testid='item']"</span>, <span class="str">"Widget"</span>)
+    page.<span class="fn">click</span>(<span class="str">"[data-testid='submit']"</span>)
+    <span class="cm"># Runtime artifact — not known at gen time</span>
+    <span class="kw">return</span> page.<span class="fn">locator</span>(
+        <span class="str">"[data-testid='order-id']"</span>
+    ).<span class="fn">text_content</span>()
+
+<span class="kw">def</span> <span class="fn">test_svts_2p_order_then_verify</span>(
+    page: <span class="tp">Page</span>,
+    created_order_id: <span class="tp">str</span>,  <span class="cm"># ← injected at runtime</span>
+):
+    <span class="str">"""Step 2 uses runtime ID from step 1."""</span>
+    page.<span class="fn">goto</span>(f<span class="str">"/orders/{created_order_id}"</span>)
+    expect(page).<span class="fn">to_have_url</span>(
+        f<span class="str">"/orders/{created_order_id}"</span>
+    )</pre>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title"><span class="dot" style="background:var(--emerald)"></span><span class="text-em">How
+            spec.yaml Declares Constraints</span></div>
+        <pre><span class="cm"># spec.yaml — edge constraints drive data generation</span>
+<span class="vr">edges</span>:
+  - <span class="vr">source</span>: <span class="str">cart_page</span>
+    <span class="vr">target</span>: <span class="str">checkout_page</span>
+    <span class="vr">relation</span>: <span class="str">TRANSITIONS_TO</span>
+    <span class="vr">constraints</span>:                       <span class="cm"># ← drives data gen</span>
+      <span class="vr">cart_total</span>:
+        <span class="vr">type</span>: <span class="str">float</span>
+        <span class="vr">min</span>: <span class="num">0</span>
+        <span class="vr">boundary</span>: <span class="num">100.00</span>              <span class="cm"># free shipping threshold</span>
+        <span class="vr">max</span>: <span class="num">10000</span>
+      <span class="vr">item_count</span>:
+        <span class="vr">type</span>: <span class="str">int</span>
+        <span class="vr">min</span>: <span class="num">1</span>
+        <span class="vr">max</span>: <span class="num">99</span>
+        <span class="vr">boundary</span>: <span class="num">10</span>                  <span class="cm"># bulk discount threshold</span>
+
+  - <span class="vr">source</span>: <span class="str">order_create</span>
+    <span class="vr">target</span>: <span class="str">order_verify</span>
+    <span class="vr">relation</span>: <span class="str">PRODUCES</span>
+    <span class="vr">runtime_captures</span>:                 <span class="cm"># ← drives fixture gen (§9.3)</span>
+      <span class="vr">order_id</span>:
+        <span class="vr">locator</span>: <span class="str">'[data-testid="order-id"]'</span>
+        <span class="vr">method</span>: <span class="str">text_content</span></pre>
+      </div>
+    </div>
+  </section>
+
+  <hr class="divider">
+
+  <!-- ═══════════════════════════════════════════════════════════
+       §6  GRAPH COMMITMENT LAYER (GCL) MAPPING
+  ═══════════════════════════════════════════════════════════ -->
+  <section class="section" id="gcl">
+    <div class="container">
+      <div class="section-header">
+        <div class="section-num num-rose">6</div>
+        <div>
+          <h2 class="section-heading">Graph Commitment Layer — Concrete Mapping</h2>
+          <p class="section-desc">Every GCL responsibility from the SVTS Spec mapped to an open-source implementation
+          </p>
+        </div>
+      </div>
+
+      <div class="card mb-3">
+        <div class="card-title mb-2"><span class="dot" style="background:var(--rose)"></span><span
+            class="text-rose">GCL Responsibility → v2.2 Implementation</span></div>
+        <table>
+          <thead>
+            <tr>
+              <th>GCL Responsibility (SVTS Spec §2)</th>
+              <th>v2.2 Implementation</th>
+              <th>Library</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>Flow Conservation</strong><br><small>Σf(v,w) = z</small></td>
+              <td>Graph pre-computes expected values from node capacity attributes → Jinja2 renders assertions that
+                compare app output against computed values</td>
+              <td><span class="tag pill-em">networkx</span> + <span class="tag pill-indig">Jinja2</span></td>
+            </tr>
+            <tr>
+              <td><strong>Temporal Deadlines</strong><br><small>τ(e) &lt; λ</small></td>
+              <td>Edge <code>timeout</code> attribute →
+                <code>page.wait_for_selector(timeout=...)</code> in generated tests</td>
+              <td><span class="tag pill-blue">playwright</span></td>
+            </tr>
+            <tr>
+              <td><strong>Fault Remediation</strong><br><small>Min-cut isolation</small></td>
+              <td><strong>Post-failure diagnostic:</strong> after a test fails, <code>nx.minimum_cut(G, failing_node,
+                  sink)</code> identifies the minimum edge set separating the failure. <strong>Not</strong> a runtime
+                re-router.</td>
+              <td><span class="tag pill-em">networkx</span></td>
+            </tr>
+            <tr>
+              <td><strong>Immutable Event Ledger</strong><br><small>Full audit trail</small></td>
+              <td><code>--tracing on</code> → Playwright <code>trace.zip</code> captures every DOM state, network
+                request, screenshot. <code>pytest-json-report</code> for structured results.</td>
+              <td><span class="tag pill-blue">playwright</span> + <span class="tag pill-blue">pytest-json-report</span>
+              </td>
+            </tr>
+            <tr>
+              <td><strong>State Tracking</strong><br><small>Deterministic transitions</small></td>
+              <td>Topological sort gives deterministic execution order. Test names encode KG edge IDs for traceability.
+              </td>
+              <td><span class="tag pill-em">networkx</span></td>
+            </tr>
+            <tr>
+              <td><strong>Dynamic Path Rerouting</strong><br><small>§9.3 Adaptation</small></td>
+              <td>pytest fixture dependency injection chains runtime artifacts between steps (see §5)</td>
+              <td><span class="tag pill-blue">pytest</span> (native)</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="card">
+        <div class="card-title mb-2"><span class="dot" style="background:var(--amber)"></span><span
+            class="text-amber">Fault Remediation In Practice (Post-Failure Diagnostic)</span></div>
+        <pre><span class="cm"># After a test fails, find the critical failure surface</span>
+<span class="cm"># This is DIAGNOSTIC, not runtime rerouting.</span>
+
+<span class="kw">def</span> <span class="fn">diagnose_failure</span>(
+    G: <span class="tp">nx.DiGraph</span>,
+    failed_node: <span class="tp">str</span>,
+    root_node: <span class="tp">str</span> = <span class="str">"entry_point"</span>,
+) -> <span class="tp">dict</span>:
+    <span class="str">"""SVTS Spec §8: Min-cut fault isolation."""</span>
+    <span class="cm"># Add capacity=1 to all edges for unweighted cut</span>
+    <span class="kw">for</span> u, v <span class="kw">in</span> G.<span class="fn">edges</span>():
+        G[u][v].setdefault(<span class="str">"capacity"</span>, <span class="num">1</span>)
+
+    cut_value, (reachable, unreachable) = nx.<span class="fn">minimum_cut</span>(
+        G, root_node, failed_node
+    )
+    <span class="cm"># Cut edges = the minimum set of requirements</span>
+    <span class="cm"># whose failure disconnects the failing node</span>
+    cut_edges = [
+        (u, v) <span class="kw">for</span> u <span class="kw">in</span> reachable
+        <span class="kw">for</span> v <span class="kw">in</span> G.<span class="fn">successors</span>(u)
+        <span class="kw">if</span> v <span class="kw">in</span> unreachable
+    ]
+    <span class="kw">return</span> {
+        <span class="str">"cut_value"</span>: cut_value,
+        <span class="str">"critical_edges"</span>: cut_edges,
+        <span class="str">"isolated_nodes"</span>: unreachable,
+    }</pre>
+      </div>
+    </div>
+  </section>
+
+  <hr class="divider">
+
+  <!-- ═══════════════════════════════════════════════════════════
+       §7  CODE GENERATION — PLAYWRIGHT ARIA SNAPSHOTS & API
+  ═══════════════════════════════════════════════════════════ -->
+  <section class="section" id="code-gen">
+    <div class="container">
+      <div class="section-header">
+        <div class="section-num num-amber">7</div>
+        <div>
+          <h2 class="section-heading">Code Generation — Playwright Aria Snapshots &amp; Native API</h2>
+          <p class="section-desc">Zero Page Object Models. Zero brittle CSS selectors. Pure W3C Accessible Trees &amp; APIRequestContext.</p>
+        </div>
+      </div>
+
+      <div class="card mb-3">
+        <div class="info-label mb-2">The Ultimate Code-Footprint Reducer</div>
+        <div class="highlight-box">
+          <p class="text-sm">
+            By leveraging Playwright's built-in <strong>Aria Snapshots</strong> (<code>expect(loc).to_match_aria_snapshot(...)</code>),
+            we eliminate entire layers of custom framework code: no Page Object Model classes, no selector mapping tables,
+            and no assertion synthesizers. The accessible tree YAML in <code>spec.yaml</code> is compared directly against the live DOM
+            by Playwright's native accessibility engine. Native API testing via <code>page.request</code> unifies E2E UI and API in one test.
+          </p>
+        </div>
+      </div>
+
+      <div class="grid-2 mb-3">
+        <div class="card">
+          <div class="card-title"><span class="dot" style="background:var(--amber)"></span><span
+              class="text-amber">Unified Jinja2 Template (test_template.py.j2)</span></div>
+          <pre><span class="cm">{# Unified UI (Aria Snapshot) & API test template #}</span>
+<span class="kw">import</span> pytest
+<span class="kw">from</span> playwright.sync_api <span class="kw">import</span> Page, expect
+
+<span class="fn">@pytest.mark.{{ skeleton.topology.value }}</span>
+<span class="kw">def</span> <span class="fn">test_svts_{{ skeleton.topology.value }}_{{ skeleton.name }}</span>(page: <span class="tp">Page</span>):
+    <span class="str">"""Path: {{ skeleton.path }}"""</span>
+    <span class="cm">{% for step in skeleton.step_nodes %}</span>
+    <span class="cm"># Step: {{ step.id }}</span>
+    <span class="cm">{% if step.get("channel") == "api" %}</span>
+    response = page.request.<span class="fn">{{ step.get("method", "get").lower() }}</span>(
+        <span class="str">"{{ step.get("endpoint", "") }}"</span>,
+        <span class="cm">{% if step.get("data") %}</span>data={{ step.get("data") }},<span class="cm">{% endif %}</span>
+    )
+    expect(response).<span class="fn">to_be_ok</span>()
+    <span class="cm">{% else %}</span>
+    <span class="cm">{% if step.get("route") %}</span>
+    page.<span class="fn">goto</span>(<span class="str">"{{ step.get("route") }}"</span>)
+    <span class="cm">{% endif %}</span>
+    <span class="cm">{% if step.get("aria_snapshot") %}</span>
+    expect(page.<span class="fn">locator</span>(<span class="str">"body"</span>)).<span class="fn">to_match_aria_snapshot</span>(<span class="str">"""
+{{ step.get("aria_snapshot") | indent(4, first=True) }}
+    """</span>)
+    <span class="cm">{% endif %}</span>
+    <span class="cm">{% endif %}</span>
+    <span class="cm">{% endfor %}</span></pre>
+        </div>
+
+        <div class="card">
+          <div class="card-title"><span class="dot" style="background:var(--emerald)"></span><span
+              class="text-em">Generated E2E Test (UI + API in One File)</span></div>
+          <pre><span class="kw">import</span> pytest
+<span class="kw">from</span> playwright.sync_api <span class="kw">import</span> Page, expect
+
+<span class="fn">@pytest.mark.two_p</span>
+<span class="kw">def</span> <span class="fn">test_svts_2p_auth_then_dashboard</span>(page: <span class="tp">Page</span>):
+    <span class="cm"># Step 1: UI Navigation & Accessible Tree Verification</span>
+    page.<span class="fn">goto</span>(<span class="str">"/login"</span>)
+    expect(page.<span class="fn">locator</span>(<span class="str">"body"</span>)).<span class="fn">to_match_aria_snapshot</span>(<span class="str">"""
+        - heading "Sign In" [level=1]
+        - textbox "Email"
+        - button "Continue"
+    """</span>)
+
+    <span class="cm"># Step 2: Native API verification in the same flow</span>
+    response = page.request.<span class="fn">get</span>(<span class="str">"/api/user/session"</span>)
+    expect(response).<span class="fn">to_be_ok</span>()</pre>
+          <p class="text-xs text-muted mt-2" style="font-weight:600;">No Page Object Models. No XPath selectors. Pure native Playwright aria tree & APIRequestContext.</p>
+        </div>
+      </div>
+<span class="cm"># A* Keys:  expect_url, expect_text, expect_selector</span>
+
+<span class="fn">@pytest.mark.pi</span>
+<span class="fn">@pytest.mark.parametrize</span>(
+    <span class="str">"route, expected_redirect, expected_msg"</span>,
+    [
+        (<span class="str">"/admin"</span>, <span class="str">"/login?redirect=%2Fadmin"</span>, <span class="str">"Access Denied"</span>),
+    ],
+)
+<span class="kw">def</span> <span class="fn">test_svts_pi_guest_blocked_from_admin</span>(
+    page: <span class="tp">Page</span>,
+    route: <span class="tp">str</span>,
+    expected_redirect: <span class="tp">str</span>,
+    expected_msg: <span class="tp">str</span>,
+):
+    <span class="cm"># Edge: role_guest→page_admin_panel</span>
+    page.<span class="fn">goto</span>(route)
+
+    <span class="cm"># A* Assertions</span>
+    expect(page).<span class="fn">to_have_url</span>(expected_redirect)
+    el = page.<span class="fn">locator</span>(<span class="str">'[data-testid="auth-alert"]'</span>)
+    expect(el).<span class="fn">to_be_visible</span>()
+    expect(el).<span class="fn">to_contain_text</span>(expected_msg)</pre>
+          <p class="text-xs text-muted mt-2" style="font-weight:600;">100% deterministic — same YAML → same .py every
+            time. Zero LLM tokens. The test name encodes the KG edge for traceability.</p>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title"><span class="dot" style="background:var(--blue)"></span><span
+            class="text-blue">Mathematical State Vector Assertions (from Playwright ref-doc §D)</span></div>
+        <pre><span class="cm"># Generated from quantitative domain schema</span>
+<span class="cm"># The graph pre-computes expected values from node capacity attributes</span>
+<span class="cm"># then the generated test asserts app output matches.</span>
+
+<span class="cm"># spec.yaml declares:</span>
+<span class="cm">#   Node_Facility: { capacity: 2500000 }</span>
+<span class="cm">#   Node_Collateral: { valuation: 3000000, haircut: 0.15 }</span>
+<span class="cm">#   Edge: { rule: "drawing_power_constraint" }</span>
+
+<span class="cm"># Graph engine pre-computes:</span>
+<span class="vr">drawing_power</span> = <span class="num">3000000</span> * (<span class="num">1</span> - <span class="num">0.15</span>)  <span class="cm"># = 2,550,000</span>
+<span class="vr">headroom</span> = min(drawing_power, <span class="num">2500000</span>)  <span class="cm"># = 2,500,000 (capacity ceiling)</span>
+
+<span class="cm"># Generated test asserts against computed state vector:</span>
+<span class="fn">@pytest.mark.parametrize</span>(<span class="str">"draw_amount, should_pass"</span>, [
+    (<span class="num">2500000</span>, <span class="kw">True</span>),   <span class="cm"># exact headroom</span>
+    (<span class="num">2500001</span>, <span class="kw">False</span>),  <span class="cm"># over headroom</span>
+    (<span class="num">2499999</span>, <span class="kw">True</span>),   <span class="cm"># under headroom</span>
+])
+<span class="kw">def</span> <span class="fn">test_svts_2i_drawing_power</span>(page, draw_amount, should_pass):
+    page.<span class="fn">fill</span>(<span class="str">'[data-testid="draw-amount"]'</span>, str(draw_amount))
+    page.<span class="fn">click</span>(<span class="str">'[data-testid="submit-draw"]'</span>)
+    <span class="kw">if</span> should_pass:
+        expect(page.<span class="fn">locator</span>(<span class="str">'[data-testid="success"]'</span>)).<span class="fn">to_be_visible</span>()
+    <span class="kw">else</span>:
+        expect(page.<span class="fn">locator</span>(<span class="str">'[data-testid="breach-alert"]'</span>)).<span class="fn">to_be_visible</span>()</pre>
+      </div>
+    </div>
+  </section>
+
+  <hr class="divider">
+
+  <!-- ═══════════════════════════════════════════════════════════
+       §8  COVERAGE, MINIMIZATION & VERIFICATION
+  ═══════════════════════════════════════════════════════════ -->
+  <section class="section" id="coverage">
+    <div class="container">
+      <div class="section-header">
+        <div class="section-num num-cyan">8</div>
+        <div>
+          <h2 class="section-heading">Coverage, Test-Suite Minimization &amp; Verification</h2>
+          <p class="section-desc">Computed from the graph, minimized with set-cover, reported by pytest + Playwright</p>
+        </div>
+      </div>
+
+      <div class="grid-2 mb-3">
+        <div class="card">
+          <div class="card-title mb-2"><span class="dot" style="background:var(--blue)"></span><span
+              class="text-blue">Graph Coverage Metrics</span></div>
+          <table>
+            <thead>
+              <tr>
+                <th>Metric</th>
+                <th>Target</th>
+                <th>How It's Computed</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>Node Coverage</td>
+                <td><span class="tag pill-em">100%</span></td>
+                <td style="font-size:0.8rem; color:var(--text-2);">
+                  <code>nodes_in_tests / G.number_of_nodes()</code></td>
+              </tr>
+              <tr>
+                <td>Edge Coverage</td>
+                <td><span class="tag pill-blue">&gt; 95%</span></td>
+                <td style="font-size:0.8rem; color:var(--text-2);">
+                  <code>edges_in_tests / G.number_of_edges()</code></td>
+              </tr>
+              <tr>
+                <td>Topology Motif</td>
+                <td><span class="tag pill-em">100%</span></td>
+                <td style="font-size:0.8rem; color:var(--text-2);">All 6 of {1p,2p,3p,2i,ip,pi} exercised</td>
+              </tr>
+              <tr>
+                <td>Invariant Verification</td>
+                <td><span class="tag pill-em">100%</span></td>
+                <td style="font-size:0.8rem; color:var(--text-2);">Every Invariant node has ≥1 assertion</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="card">
+          <div class="card-title mb-2"><span class="dot" style="background:var(--violet)"></span><span
+              class="text-violet">Test-Suite Minimization (SVTS Spec §10)</span></div>
+          <pre><span class="cm"># SVTS Spec §10: "minimum set of distinct test</span>
+<span class="cm"># sets" with "formal coverage criteria"</span>
+<span class="cm">#</span>
+<span class="cm"># Greedy set-cover over edges — ~10 lines</span>
+
+<span class="kw">def</span> <span class="fn">minimize_tests</span>(
+    G: <span class="tp">nx.DiGraph</span>,
+    all_skeletons: <span class="tp">list</span>[<span class="tp">Skeleton</span>],
+) -> <span class="tp">list</span>[<span class="tp">Skeleton</span>]:
+    <span class="str">"""Select minimum skeletons for 100% edge cover."""</span>
+    uncovered = set(G.<span class="fn">edges</span>())
+    selected = []
+
+    <span class="cm"># Sort by edge coverage (most edges first)</span>
+    ranked = sorted(
+        all_skeletons,
+        key=<span class="kw">lambda</span> s: len(s.edges & uncovered),
+        reverse=<span class="kw">True</span>,
+    )
+    <span class="kw">for</span> skel <span class="kw">in</span> ranked:
+        <span class="kw">if</span> skel.edges & uncovered:
+            selected.append(skel)
+            uncovered -= skel.edges
+        <span class="kw">if not</span> uncovered:
+            <span class="kw">break</span>
+
+    <span class="kw">return</span> selected</pre>
+          <p class="text-xs text-muted mt-2" style="font-weight:600;">
+            Reduces test count while maintaining 100% edge coverage. Uses greedy set-cover — optimal for small graphs.
+          </p>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-title mb-2"><span class="dot" style="background:var(--emerald)"></span><span
+              class="text-em">What You Get for Free (No Custom Code)</span></div>
+          <ul class="checklist text-sm">
+            <li><span class="ck">✓</span><span><strong>Failure diagnosis:</strong> Test name encodes KG edge ID →
+                <code>test_svts_pi_role_guest_page_admin</code> tells you exactly what broke</span></li>
+            <li><span class="ck">✓</span><span><strong>Full audit trail:</strong> <code>playwright trace.zip</code>
+                captures every DOM state, network request, screenshot — it IS the event ledger</span></li>
+            <li><span class="ck">✓</span><span><strong>Structured report:</strong>
+                <code>pytest-json-report</code> outputs machine-readable JSON with per-test timing</span></li>
+            <li><span class="ck">✓</span><span><strong>Instant regeneration:</strong> Change
+                <code>spec.yaml</code> → regenerate → new tests in &lt;5s</span></li>
+            <li><span class="ck">✓</span><span><strong>Fault isolation:</strong>
+                <code>nx.minimum_cut(G, failing_node, sink)</code> — one line to find the critical edge set</span></li>
+          </ul>
+        </div>
+
+        <div class="card">
+          <div class="card-title mb-2"><span class="dot" style="background:var(--rose)"></span><span
+              class="text-rose">Requirement ↔ Test Traceability</span></div>
+          <table>
+            <thead>
+              <tr>
+                <th>spec.yaml Edge</th>
+                <th>Topo</th>
+                <th>Generated Test</th>
+                <th>Audit</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><code style="font-size:0.72rem;">guest →BLOCKED→ admin</code></td>
+                <td><span class="tag pill-rose">pi</span></td>
+                <td><code style="font-size:0.72rem;">test_svts_pi_guest_blocked</code></td>
+                <td>trace.zip</td>
+              </tr>
+              <tr>
+                <td><code style="font-size:0.72rem;">admin →AUTH→ login →TRANS→ dash</code></td>
+                <td><span class="tag pill-indig">2p</span></td>
+                <td><code style="font-size:0.72rem;">test_svts_2p_admin_login</code></td>
+                <td>trace.zip</td>
+              </tr>
+              <tr>
+                <td><code style="font-size:0.72rem;">Gold ∧ Cart≥100</code></td>
+                <td><span class="tag pill-em">2i</span></td>
+                <td><code style="font-size:0.72rem;">test_svts_2i_cart_boundary</code></td>
+                <td>trace.zip</td>
+              </tr>
+              <tr>
+                <td><code style="font-size:0.72rem;">Collateral → Facility → Draw</code></td>
+                <td><span class="tag pill-indig">2p</span></td>
+                <td><code style="font-size:0.72rem;">test_svts_2p_drawing_power</code></td>
+                <td>trace.zip</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <hr class="divider">
+
+  <!-- ═══════════════════════════════════════════════════════════
+       §9  QUICK START — CONFTEST PLUGIN + PROJECT LAYOUT
+  ═══════════════════════════════════════════════════════════ -->
+  <section class="section" id="quickstart">
+    <div class="container">
+      <div class="section-header">
+        <div class="section-num num-em">9</div>
+        <div>
+          <h2 class="section-heading">Quick Start — From Zero to Running Tests</h2>
+          <p class="section-desc">No CLI to learn. Just pytest.</p>
+        </div>
+      </div>
+
+      <!-- Project layout -->
+      <div class="card mb-3">
+        <div class="card-title mb-2"><span class="dot" style="background:var(--blue)"></span><span
+            class="text-blue">Project Layout</span></div>
+        <div class="tree">
+          <span class="dir">my-project/</span><br>
+          ├── <span class="file">spec.yaml</span> <span class="note">← you write this (requirements graph)</span><br>
+          ├── <span class="file">conftest.py</span> <span class="note">← you write this (base URL, auth
+            fixtures)</span><br>
+          ├── <span class="dir">tests/</span> <span class="note">← generated by framework</span><br>
+          │&nbsp;&nbsp; ├── <span class="gen">test_svts_1p_*.py</span><br>
+          │&nbsp;&nbsp; ├── <span class="gen">test_svts_2p_*.py</span><br>
+          │&nbsp;&nbsp; ├── <span class="gen">test_svts_2i_*.py</span><br>
+          │&nbsp;&nbsp; ├── <span class="gen">test_svts_pi_*.py</span><br>
+          │&nbsp;&nbsp; └── <span class="dir">pages/</span><br>
+          │&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; ├── <span class="gen">login_page.py</span><br>
+          │&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; └── <span class="gen">admin_page.py</span><br>
+          ├── <span class="dir">results/</span> <span class="note">← generated after run</span><br>
+          │&nbsp;&nbsp; ├── <span class="gen">trace.zip</span><br>
+          │&nbsp;&nbsp; ├── <span class="gen">.report.json</span><br>
+          │&nbsp;&nbsp; └── <span class="gen">coverage_report.json</span><br>
+          └── <span class="file">pyproject.toml</span>
+        </div>
+      </div>
+
+      <div class="flow-steps mb-3">
+        <div class="flow-step">
+          <div class="step-num"
+            style="background:rgba(79,195,247,0.15); color:var(--blue); border-color:var(--blue);">1</div>
+          <div class="step-body">
+            <div class="step-title text-blue">Install (one command)</div>
+            <pre style="margin-top:0.75rem;"><span class="fn">pip install</span> symphony-svts
+<span class="fn">playwright install</span>   <span class="cm"># downloads browsers</span></pre>
+          </div>
+        </div>
+
+        <div class="flow-step">
+          <div class="step-num"
+            style="background:rgba(129,140,248,0.15); color:var(--indigo); border-color:var(--indigo);">2</div>
+          <div class="step-body">
+            <div class="step-title text-indig">Write spec.yaml (the only thing you author)</div>
+            <pre style="margin-top:0.75rem;"><span class="cm"># spec.yaml — your complete requirements graph</span>
+<span class="vr">domain</span>: <span class="str">"MyApp"</span>
+<span class="vr">base_url</span>: <span class="str">"http://localhost:3000"</span>
+
+<span class="vr">nodes</span>:
+  - <span class="vr">id</span>: <span class="str">role_guest</span>
+    <span class="vr">type</span>: <span class="str">Actor</span>
+    <span class="vr">role</span>: <span class="str">anonymous</span>
+
+  - <span class="vr">id</span>: <span class="str">role_admin</span>
+    <span class="vr">type</span>: <span class="str">Actor</span>
+    <span class="vr">role</span>: <span class="str">admin</span>
+    <span class="vr">credentials</span>: { <span class="vr">user</span>: <span class="str">"admin@test.com"</span>, <span class="vr">pass</span>: <span class="str">"secret"</span> }
+
+  - <span class="vr">id</span>: <span class="str">tier_gold</span>
+    <span class="vr">type</span>: <span class="str">Actor</span>
+    <span class="vr">role</span>: <span class="str">premium</span>
+
+  - <span class="vr">id</span>: <span class="str">page_login</span>
+    <span class="vr">type</span>: <span class="str">ViewState</span>
+    <span class="vr">route</span>: <span class="str">"/login"</span>
+    <span class="vr">locator</span>: <span class="str">'[data-testid="login-form"]'</span>
+
+  - <span class="vr">id</span>: <span class="str">page_dashboard</span>
+    <span class="vr">type</span>: <span class="str">ViewState</span>
+    <span class="vr">route</span>: <span class="str">"/dashboard"</span>
+
+  - <span class="vr">id</span>: <span class="str">page_admin_panel</span>
+    <span class="vr">type</span>: <span class="str">ViewState</span>
+    <span class="vr">route</span>: <span class="str">"/admin"</span>
+
+  - <span class="vr">id</span>: <span class="str">checkout_gate</span>
+    <span class="vr">type</span>: <span class="str">ViewState</span>
+    <span class="vr">route</span>: <span class="str">"/checkout"</span>
+
+<span class="vr">edges</span>:
+  - { <span class="vr">source</span>: <span class="str">role_admin</span>,  <span class="vr">target</span>: <span class="str">page_login</span>,       <span class="vr">relation</span>: <span class="str">AUTHENTICATES_AT</span> }
+  - { <span class="vr">source</span>: <span class="str">page_login</span>,   <span class="vr">target</span>: <span class="str">page_dashboard</span>,    <span class="vr">relation</span>: <span class="str">TRANSITIONS_TO</span> }
+  - { <span class="vr">source</span>: <span class="str">page_dashboard</span>, <span class="vr">target</span>: <span class="str">page_admin_panel</span>, <span class="vr">relation</span>: <span class="str">TRANSITIONS_TO</span> }
+
+  <span class="cm"># 2i (intersection): two edges → same target</span>
+  - { <span class="vr">source</span>: <span class="str">tier_gold</span>,   <span class="vr">target</span>: <span class="str">checkout_gate</span>,   <span class="vr">relation</span>: <span class="str">REQUIRES_ROLE</span> }
+  - { <span class="vr">source</span>: <span class="str">page_dashboard</span>, <span class="vr">target</span>: <span class="str">checkout_gate</span>, <span class="vr">relation</span>: <span class="str">TRANSITIONS_TO</span>,
+      <span class="vr">constraints</span>: { <span class="vr">cart_total</span>: { <span class="vr">boundary</span>: <span class="num">100.00</span>, <span class="vr">min</span>: <span class="num">0</span> } } }
+
+  <span class="cm"># pi (projection→intersection with negation)</span>
+  - { <span class="vr">source</span>: <span class="str">role_guest</span>,  <span class="vr">target</span>: <span class="str">page_admin_panel</span>, <span class="vr">relation</span>: <span class="str">BLOCKED_BY</span>,
+      <span class="vr">invariant</span>: { <span class="vr">expect_url</span>: <span class="str">"/login?redirect=%2Fadmin"</span>,
+                   <span class="vr">expect_text</span>: <span class="str">"Access Denied"</span>,
+                   <span class="vr">expect_selector</span>: <span class="str">'[data-testid="auth-alert"]'</span> } }</pre>
+          </div>
+        </div>
+
+        <div class="flow-step">
+          <div class="step-num"
+            style="background:rgba(52,211,153,0.15); color:var(--emerald); border-color:var(--emerald);">3</div>
+          <div class="step-body">
+            <div class="step-title text-em">Run (just pytest — no separate CLI)</div>
+            <pre style="margin-top:0.75rem;"><span class="cm"># Generate + run in one command</span>
+<span class="fn">pytest</span> <span class="str">--spec=spec.yaml</span> <span class="str">--tracing on</span> <span class="str">--json-report</span>
+
+<span class="cm"># Or generate only (inspect before running)</span>
+<span class="fn">pytest</span> <span class="str">--spec=spec.yaml</span> <span class="str">--generate-only</span> <span class="str">--out tests/</span>
+
+<span class="cm"># ✅ test_svts_2p_admin_login_to_dashboard      PASSED  (1.2s)</span>
+<span class="cm"># ✅ test_svts_1p_dashboard_nav                  PASSED  (0.4s)</span>
+<span class="cm"># ✅ test_svts_pi_guest_blocked_from_admin[/admin] PASSED  (0.8s)</span>
+<span class="cm"># ✅ test_svts_2i_checkout_gate[100.00]           PASSED  (0.6s)</span>
+<span class="cm"># Trace files: results/trace.zip</span>
+<span class="cm"># JSON report: results/.report.json</span></pre>
+          </div>
+        </div>
+      </div>
+
+      <!-- conftest.py pytest plugin -->
+      <div class="card">
+        <div class="card-title mb-2"><span class="dot" style="background:var(--indigo)"></span><span
+            class="text-indig">conftest.py — The pytest Plugin (replaces click CLI)</span></div>
+        <pre><span class="cm"># conftest.py — this IS the framework entry point</span>
+<span class="cm"># No separate CLI needed. Just pytest flags.</span>
+
+<span class="kw">def</span> <span class="fn">pytest_addoption</span>(parser):
+    parser.<span class="fn">addoption</span>(
+        <span class="str">"--spec"</span>, action=<span class="str">"store"</span>,
+        help=<span class="str">"Path to spec.yaml requirements graph"</span>,
+    )
+    parser.<span class="fn">addoption</span>(
+        <span class="str">"--generate-only"</span>, action=<span class="str">"store_true"</span>,
+        help=<span class="str">"Generate test files without running"</span>,
+    )
+    parser.<span class="fn">addoption</span>(
+        <span class="str">"--out"</span>, action=<span class="str">"store"</span>, default=<span class="str">"tests/"</span>,
+        help=<span class="str">"Output directory for generated tests"</span>,
+    )
+
+<span class="kw">def</span> <span class="fn">pytest_configure</span>(config):
+    spec_path = config.<span class="fn">getoption</span>(<span class="str">"--spec"</span>)
+    <span class="kw">if</span> spec_path:
+        <span class="cm"># Load YAML → pydantic → networkx → SVTS → Jinja2</span>
+        <span class="kw">from</span> symphony_svts <span class="kw">import</span> generate_tests
+        <span class="fn">generate_tests</span>(
+            spec_path,
+            output_dir=config.<span class="fn">getoption</span>(<span class="str">"--out"</span>),
+        )
+        <span class="kw">if</span> config.<span class="fn">getoption</span>(<span class="str">"--generate-only"</span>):
+            config.option.collectonly = <span class="kw">True</span></pre>
+        <p class="text-xs text-muted mt-2" style="text-align:center;font-weight:600;">
+          ~30 lines. No <code>click</code> dependency. Users already know pytest.
+        </p>
+      </div>
+    </div>
+  </section>
+
+  <hr class="divider">
+
+  <!-- ═══════════════════════════════════════════════════════════
+       §10  QUANTITATIVE DOMAIN EXAMPLE (Banking)
+  ═══════════════════════════════════════════════════════════ -->
+  <section class="section" id="workflow">
+    <div class="container">
+      <div class="section-header">
+        <div class="section-num num-violet">10</div>
+        <div>
+          <h2 class="section-heading">Quantitative Domain Example — Banking Limits</h2>
+          <p class="section-desc">Same framework, same YAML — mathematical invariants (from Playwright ref-doc §4)</p>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-title"><span class="dot" style="background:var(--amber)"></span><span
+              class="text-amber">Banking Domain spec.yaml</span></div>
+          <pre><span class="cm"># spec.yaml — from ref-doc §4 banking example</span>
+<span class="vr">domain</span>: <span class="str">"Enterprise_Limit_Management"</span>
+<span class="vr">base_url</span>: <span class="str">"http://localhost:8080"</span>
+
+<span class="vr">nodes</span>:
+  - <span class="vr">id</span>: <span class="str">parent_group</span>
+    <span class="vr">type</span>: <span class="str">HierarchyLayer</span>
+    <span class="vr">capacity</span>: <span class="num">10000000</span>
+
+  - <span class="vr">id</span>: <span class="str">facility_limit</span>
+    <span class="vr">type</span>: <span class="str">LimitLayer</span>
+    <span class="vr">capacity</span>: <span class="num">2500000</span>
+
+  - <span class="vr">id</span>: <span class="str">collateral_pool</span>
+    <span class="vr">type</span>: <span class="str">Collateral</span>
+    <span class="vr">valuation</span>: <span class="num">3000000</span>
+    <span class="vr">haircut</span>: <span class="num">0.15</span>
+
+<span class="vr">edges</span>:
+  - <span class="vr">source</span>: <span class="str">parent_group</span>
+    <span class="vr">target</span>: <span class="str">facility_limit</span>
+    <span class="vr">relation</span>: <span class="str">FLOW_CONSERVATION</span>
+    <span class="vr">rule</span>: <span class="str">"sum_children <= parent.capacity"</span>
+
+  - <span class="vr">source</span>: <span class="str">collateral_pool</span>
+    <span class="vr">target</span>: <span class="str">facility_limit</span>
+    <span class="vr">relation</span>: <span class="str">DRAWING_POWER_CONSTRAINT</span>
+    <span class="vr">rule</span>: <span class="str">"val*(1-haircut) >= draw"</span>
+    <span class="vr">invariant</span>:
+      <span class="vr">expect_value</span>: <span class="num">2550000</span>  <span class="cm"># 3M × 0.85</span>
+      <span class="vr">value_locator</span>: <span class="str">'[data-testid="drawing-power"]'</span>
+      <span class="vr">tolerance</span>: <span class="num">0.01</span></pre>
+        </div>
+        <div class="card">
+          <div class="card-title"><span class="dot" style="background:var(--emerald)"></span><span
+              class="text-em">What Gets Generated (2i intersection)</span></div>
+          <pre><span class="cm"># Both edges point at facility_limit →</span>
+<span class="cm"># SVTS sampler detects 2i (intersection)</span>
+<span class="cm">#</span>
+<span class="cm"># The graph pre-computes:</span>
+<span class="cm">#   drawing_power = 3M × (1 - 0.15) = 2,550,000</span>
+<span class="cm">#   headroom = min(2,550,000, 2,500,000) = 2,500,000</span>
+
+<span class="fn">@pytest.mark</span>.two_i
+<span class="fn">@pytest.mark.parametrize</span>(
+    <span class="str">"draw_amount, should_pass"</span>,
+    [
+        (<span class="num">0</span>, <span class="kw">True</span>),
+        (<span class="num">2499999</span>, <span class="kw">True</span>),
+        (<span class="num">2500000</span>, <span class="kw">True</span>),    <span class="cm"># exact ceiling</span>
+        (<span class="num">2500001</span>, <span class="kw">False</span>),   <span class="cm"># breach!</span>
+        (<span class="num">10000000</span>, <span class="kw">False</span>),  <span class="cm"># way over</span>
+    ],
+)
+<span class="kw">def</span> <span class="fn">test_svts_2i_facility_draw</span>(page, draw_amount, should_pass):
+    <span class="cm"># Navigate to facility</span>
+    page.<span class="fn">goto</span>(<span class="str">"/facility/limit"</span>)
+
+    <span class="cm"># Mathematical state vector assertion</span>
+    dp = <span class="kw">float</span>(page.<span class="fn">locator</span>(
+        <span class="str">'[data-testid="drawing-power"]'</span>
+    ).<span class="fn">text_content</span>())
+    <span class="kw">assert</span> abs(dp - <span class="num">2550000</span>) < <span class="num">0.01</span>
+
+    <span class="cm"># Test the draw</span>
+    page.<span class="fn">fill</span>(<span class="str">'[data-testid="draw"]'</span>, str(draw_amount))
+    page.<span class="fn">click</span>(<span class="str">'[data-testid="submit"]'</span>)
+
+    <span class="kw">if</span> should_pass:
+        expect(page.<span class="fn">locator</span>(<span class="str">'[data-testid="ok"]'</span>)).<span class="fn">to_be_visible</span>()
+    <span class="kw">else</span>:
+        expect(page.<span class="fn">locator</span>(<span class="str">'[data-testid="breach"]'</span>)).<span class="fn">to_be_visible</span>()</pre>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <hr class="divider">
+
+  <!-- ═══════════════════════════════════════════════════════════
+       §11  PHASED ROLLOUT
+  ═══════════════════════════════════════════════════════════ -->
+  <section class="section" id="phases">
+    <div class="container">
+      <div class="section-header">
+        <div class="section-num num-blue">11</div>
+        <div>
+          <h2 class="section-heading">Phased Rollout — MVP First, Then Extend</h2>
+          <p class="section-desc">Ship fast, upgrade deliberately</p>
+        </div>
+      </div>
+
+      <div class="grid-3 mb-3">
+        <div class="card" style="border-left:4px solid var(--emerald);">
+          <div class="fw-7 text-em mb-2" style="font-size:1.1rem;">Phase 1 — MVP 🚀</div>
+          <div class="info-label">Ship in 1 week · ~200 lines</div>
+          <ul class="checklist text-sm mt-2" style="color:var(--text-2)">
+            <li><span class="ck">✓</span><span>networkx graph engine + DAG validation</span></li>
+            <li><span class="ck">✓</span><span>6 topology pattern matchers (set operations)</span></li>
+            <li><span class="ck">✓</span><span>Jinja2 test code generation</span></li>
+            <li><span class="ck">✓</span><span>conftest.py pytest plugin (<code>--spec</code>)</span></li>
+            <li><span class="ck">✓</span><span>Static boundary value generation</span></li>
+            <li><span class="ck">✓</span><span>Playwright trace.zip audit trail</span></li>
+            <li><span class="ck">✓</span><span>pydantic schema validation</span></li>
+            <li><span class="ck">✓</span><span>Coverage report (node/edge/topology)</span></li>
+          </ul>
+          <p class="text-xs text-muted mt-3" style="font-weight:600;">
+            Deps: networkx, pydantic, Jinja2, PyYAML, pytest, pytest-playwright, pytest-json-report
+          </p>
+        </div>
+
+        <div class="card" style="border-left:4px solid var(--indigo);">
+          <div class="fw-7 text-indig mb-2" style="font-size:1.1rem;">Phase 2 — Enhance 🔬</div>
+          <div class="info-label">Week 2-3</div>
+          <ul class="checklist text-sm mt-2" style="color:var(--text-2)">
+            <li><span class="ck">+</span><span><strong>Hypothesis</strong> for property-based boundary fuzzing</span>
+            </li>
+            <li><span class="ck">+</span><span>Test-suite minimization (greedy set-cover)</span></li>
+            <li><span class="ck">+</span><span>Runtime fixture chains (§9.3 adaptation)</span></li>
+            <li><span class="ck">+</span><span>Mathematical state vector assertions</span></li>
+            <li><span class="ck">+</span><span>Post-failure min-cut diagnostics</span></li>
+          </ul>
+          <p class="text-xs text-muted mt-3" style="font-weight:600;">
+            Adds: hypothesis (optional dep)
+          </p>
+        </div>
+
+        <div class="card" style="border-left:4px solid var(--violet);">
+          <div class="fw-7 text-violet mb-2" style="font-size:1.1rem;">Phase 3 — Scale 🌐</div>
+          <div class="info-label">Week 4+</div>
+          <ul class="checklist text-sm mt-2" style="color:var(--text-2)">
+            <li><span class="ck">+</span><span>Multi-domain schemas (banking, supply chain, etc.)</span></li>
+            <li><span class="ck">+</span><span>Temporal deadline enforcement from edge attributes</span></li>
+            <li><span class="ck">+</span><span>Graph diff — detect which tests need re-run on spec change</span></li>
+            <li><span class="ck">+</span><span>Allure or HTML report integration</span></li>
+            <li><span class="ck">+</span><span>CI/CD pipeline examples</span></li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <hr class="divider">
+
+  <!-- ═══════════════════════════════════════════════════════════
+       §12  DESIGN PRINCIPLES
+  ═══════════════════════════════════════════════════════════ -->
+  <section class="section">
+    <div class="container">
+      <div class="section-header">
+        <div class="section-num num-blue">12</div>
+        <div>
+          <h2 class="section-heading">Design Principles — Final</h2>
+        </div>
+      </div>
+
+      <div class="grid-4">
+        <div class="card" style="text-align:center; padding:1.75rem 1.25rem;">
+          <div style="font-size:2.5rem; margin-bottom:0.75rem;">📦</div>
+          <div class="fw-7 text-blue mb-1">pip install, Done</div>
+          <p class="text-xs text-muted">One package, 7 dependencies, all mature open source. No Docker, no servers, no
+            infra.</p>
+        </div>
+        <div class="card" style="text-align:center; padding:1.75rem 1.25rem;">
+          <div style="font-size:2.5rem; margin-bottom:0.75rem;">📄</div>
+          <div class="fw-7 text-indig mb-1">YAML In, Tests Out</div>
+          <p class="text-xs text-muted">Your entire requirements graph is one YAML file. Everything else is generated.
+          </p>
+        </div>
+        <div class="card" style="text-align:center; padding:1.75rem 1.25rem;">
+          <div style="font-size:2.5rem; margin-bottom:0.75rem;">🔒</div>
+          <div class="fw-7 text-em mb-1">Deterministic</div>
+          <p class="text-xs text-muted">Same YAML → same tests → same A* assertions. No LLM, no randomness, no flaky
+            oracles.</p>
+        </div>
+        <div class="card" style="text-align:center; padding:1.75rem 1.25rem;">
+          <div style="font-size:2.5rem; margin-bottom:0.75rem;">🧮</div>
+          <div class="fw-7 text-amber mb-1">~200 Lines of Glue</div>
+          <p class="text-xs text-muted">The framework itself is tiny. networkx, Jinja2, pydantic, pytest do the heavy
+            lifting.</p>
+        </div>
+        <div class="card" style="text-align:center; padding:1.75rem 1.25rem;">
+          <div style="font-size:2.5rem; margin-bottom:0.75rem;">🗺</div>
+          <div class="fw-7 text-violet mb-1">Exhaustive Exploration</div>
+          <p class="text-xs text-muted">nx.all_simple_paths() + 6 EoG topologies find edge cases manual testing misses.
+          </p>
+        </div>
+        <div class="card" style="text-align:center; padding:1.75rem 1.25rem;">
+          <div style="font-size:2.5rem; margin-bottom:0.75rem;">🔗</div>
+          <div class="fw-7 text-rose mb-1">Instant Traceability</div>
+          <p class="text-xs text-muted">Test name = KG edge ID. Failure → requirement node. No mapping tables needed.
+          </p>
+        </div>
+        <div class="card" style="text-align:center; padding:1.75rem 1.25rem;">
+          <div style="font-size:2.5rem; margin-bottom:0.75rem;">📋</div>
+          <div class="fw-7 text-cyan mb-1">Free Audit Trail</div>
+          <p class="text-xs text-muted">Playwright trace.zip + pytest-json-report = full forensic replay. No custom
+            logger.</p>
+        </div>
+        <div class="card" style="text-align:center; padding:1.75rem 1.25rem;">
+          <div style="font-size:2.5rem; margin-bottom:0.75rem;">⚡</div>
+          <div class="fw-7 text-em mb-1">&lt;5s Regen</div>
+          <p class="text-xs text-muted">Change spec.yaml → regenerate all tests in seconds. Zero model retraining.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ═══════════ FOOTER ═══════════ -->
+  <footer>
+    <div class="container">
+      <p style="margin-bottom:0.5rem;">
+        <strong>SYMPHONY-SVTS Architecture v2.2</strong>
+        &nbsp;·&nbsp; Final Lean Design
+      </p>
+      <p style="font-size:0.78rem; color:var(--text-3);">
+        References:
+        <a href="https://arxiv.org/abs/2610.35598" target="_blank" rel="noopener">EoG arXiv 2610.35598</a> ·
+        <a href="https://github.com/Szy5/EoG" target="_blank" rel="noopener">EoG GitHub</a> ·
+        <a href="https://www.youtube.com/watch?v=XlX6bkbAbD4" target="_blank" rel="noopener">EoG Video 1</a> ·
+        <a href="https://www.youtube.com/watch?v=yXd93a1MLLA" target="_blank" rel="noopener">EoG Video 2</a> ·
+        SVTS Specification V2 ·
+        Graph-Driven Playwright Framework
+      </p>
+    </div>
+  </footer>
+
+  <script>
+    mermaid.initialize({
+      startOnLoad: true,
+      theme: 'dark',
+      securityLevel: 'loose',
+      themeVariables: {
+        darkMode: true,
+        background: '#090f1f',
+        primaryColor: '#4fc3f7',
+        primaryTextColor: '#f0f4ff',
+        primaryBorderColor: '#4fc3f7',
+        lineColor: '#818cf8',
+        secondaryColor: '#15213d',
+        tertiaryColor: '#0d1526',
+        edgeLabelBackground: '#0d1526',
+        clusterBkg: '#0d1526',
+        clusterBorder: '#1e2f50',
+        titleColor: '#b8c8e8',
+        nodeTextColor: '#f0f4ff'
+      }
+    });
+  </script>
+</body>
+
+</html>

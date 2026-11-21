@@ -1,0 +1,42 @@
+[project]
+name = "symphony-svts"
+version = "0.1.0"
+description = "Lean, open-source-first framework for graph-driven deterministic test generation using networkx and pytest-playwright"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = [
+    "networkx>=3.2",
+    "pydantic>=2.0",
+    "Jinja2>=3.1",
+    "PyYAML>=6.0",
+    "pytest>=8.0",
+    "pytest-playwright>=0.5",
+    "pytest-json-report>=1.5",
+    "pytest-archon>=0.0.6",
+]
+
+[project.optional-dependencies]
+dev = [
+    "hypothesis>=6.0",
+]
+
+[project.entry-points.pytest11]
+symphony_svts = "symphony_svts.plugin"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+python_files = ["test_*.py"]
+pythonpath = [".", "src"]
+markers = [
+    "one_p: 1-path motif",
+    "two_p: 2-path motif",
+    "three_p: 3-path motif",
+    "two_i: 2-intersection motif",
+    "ip: intersection-path motif",
+    "pi: path-intersection motif",
+    "architecture: architectural invariant checks",
+]

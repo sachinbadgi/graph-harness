@@ -1,0 +1,58 @@
+"""Layer 1: Knowledge Graph Engine built on networkx.DiGraph."""
+
+from typing import Any, Dict, List, Set, Tuple
+import networkx as nx
+
+
+class CycleDetectedError(ValueError):
+    """Raised when the requirements graph contains cycles."""
+
+
+def build_kg(nodes: List[Dict[str, Any]], edges: List[Dict[str, Any]]) -> nx.DiGraph:
+    """Builds an in-memory DiGraph from node and edge dictionaries."""
+    g = nx.DiGraph()
+    for node in nodes:
+        props = {k: v for k, v in node.items() if k != "id"}
+        g.add_node(node["id"], **props)
+
+    for edge in edges:
+        source = edge["source"]
+        target = edge["target"]
+        props = {k: v for k, v in edge.items() if k not in ("source", "target")}
+        g.add_edge(source, target, **props)
+
+    validate_dag(g)
+    return g
+
+
+def validate_dag(g: nx.DiGraph) -> None:
+    """Validates that the requirements graph is a Directed Acyclic Graph (DAG)."""
+    if not nx.is_directed_acyclic_graph(g):
+        cycle = nx.find_cycle(g)
+        raise CycleDetectedError(f"Requirements graph contains a cycle: {cycle}")
+
+
+def diagnose_failure(
+    g: nx.DiGraph,
+    failed_node: str,
+    root_node: str,
+) -> Dict[str, Any]:
+    """SVTS Spec §8: Min-cut fault isolation for post-failure diagnostics."""
+    graph_copy = g.copy()
+    for u, v in graph_copy.edges():
+        graph_copy[u][v].setdefault("capacity", 1)
+
+    cut_value, (reachable, unreachable) = nx.minimum_cut(
+        graph_copy, root_node, failed_node
+    )
+    cut_edges = [
+        (u, v)
+        for u in reachable
+        for v in graph_copy.successors(u)
+        if v in unreachable
+    ]
+    return {
+        "cut_value": cut_value,
+        "critical_edges": cut_edges,
+        "isolated_nodes": list(unreachable),
+    }
