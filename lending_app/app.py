@@ -336,7 +336,12 @@ class LendingAppModel:
             },
         }
 
-    def render_html(self, query_params: Optional[Dict[str, List[str]]] = None, role: str = "MAKER") -> str:
+    def render_html(
+        self,
+        query_params: Optional[Dict[str, List[str]]] = None,
+        role: str = "MAKER",
+        path: str = "/dashboard",
+    ) -> str:
         """Render accessible HTML cockpit tailored for MAKER or CHECKER institutional role."""
         state = self.get_state()
         loan = state["loan"]
@@ -346,6 +351,7 @@ class LendingAppModel:
         is_breach = covenant["status"] == "BREACH"
         is_checker = role.upper() == "CHECKER"
         display_role = "Checker" if is_checker else "Maker"
+        is_dashboard = "/dashboard" in path
 
         query_params = query_params or {}
         error_param = query_params.get("error", [""])[0]
@@ -389,25 +395,36 @@ class LendingAppModel:
         elif status_param == "collateral_authorized":
             status_html = '<div role="status">Collateral allocation approved by Checker</div>'
 
-        # Role-tailored drawdown button
-        if is_checker:
-            if self.pending_drawdown and not self.is_drawn and not is_breach:
-                button_form = (
-                    '<form action="/loan/drawdown/authorize" method="POST" style="margin: 12px 0;">'
-                    '<button type="submit">Authorize Disbursement</button>'
-                    '</form>'
-                )
-            else:
-                button_form = '<button disabled>Authorize Disbursement</button>'
+        # Role bar (Dashboard header)
+        if is_dashboard:
+            role_bar = f"""<div style="display: flex; justify-content: space-between; align-items: center; background: #edf2f7; padding: 10px 16px; border-radius: 6px; margin: 16px 0;">
+        <div role="status">Active Role: <strong>{display_role}</strong></div>
+        <div><a href="/logout" style="color: #c53030; text-decoration: none; font-weight: 600;">Sign Out</a></div>
+    </div>"""
         else:
-            # Maker view
+            role_bar = ""
+
+        # Drawdown controls
+        if is_dashboard:
+            if is_checker:
+                button_form = ""
+            else:
+                # Maker view on dashboard
+                if self.is_drawn or is_breach or self.pending_drawdown:
+                    button_form = '<button disabled>Propose $2M Drawdown</button>'
+                else:
+                    button_form = (
+                        '<form action="/loan/drawdown/propose" method="POST" style="margin: 12px 0;">'
+                        '<button type="submit">Propose $2M Drawdown</button>'
+                        '</form>'
+                    )
+        else:
+            # Direct view on /
             if self.is_drawn or is_breach:
                 button_form = '<button disabled>Request $2M Drawdown</button>'
-            elif self.pending_drawdown:
-                button_form = '<button disabled>Request $2M Drawdown</button>'
             else:
                 button_form = (
-                    '<form action="/loan/drawdown/propose" method="POST" style="margin: 12px 0;">'
+                    '<form action="/drawdown" method="POST" style="margin: 12px 0;">'
                     '<button type="submit">Request $2M Drawdown</button>'
                     '</form>'
                 )
@@ -426,106 +443,82 @@ class LendingAppModel:
                 f'</div>'
             )
 
-        # Pending collateral allocations section
+        # Pending authorizations section
         pending_html = ""
-        if self.pending_collateral:
-            pending_items = ""
-            for a in self.pending_collateral:
-                h = self.composer.cdm_evaluator.haircut_matrix.get_haircut(a)
-                a_mkt = Decimal(str(a.market_value))
-                a_net = (a_mkt * (Decimal("1.00") - h)).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
-                a_h = h * Decimal("100")
-                safe_id = html.escape(str(a.asset_id))
-                safe_class = html.escape(str(a.asset_class.name if hasattr(a.asset_class, "name") else a.asset_class))
-                if is_checker:
-                    actions = (
-                        f'<form action="/collateral/authorize" method="POST" style="display:inline-block; margin-left: 8px;">'
-                        f'<input type="hidden" name="asset_id" value="{safe_id}">'
-                        f'<input type="hidden" name="action" value="approve">'
-                        f'<button type="submit" style="background:#38a169; color:white;">Approve Allocation</button>'
-                        f'</form>'
-                        f'<form action="/collateral/authorize" method="POST" style="display:inline-block; margin-left: 4px;">'
-                        f'<input type="hidden" name="asset_id" value="{safe_id}">'
-                        f'<input type="hidden" name="action" value="reject">'
-                        f'<button type="submit" style="background:#e53e3e; color:white;">Reject</button>'
-                        f'</form>'
-                    )
-                else:
-                    actions = '<span style="color:#718096; margin-left:8px;">(Pending Verification)</span>'
+        if is_dashboard:
+            pending_items = []
+            if is_checker and self.pending_drawdown and not self.is_drawn and not is_breach:
+                pending_items.append(
+                    '<div style="margin: 8px 0;">'
+                    '<strong>Pending Loan Drawdown Proposal:</strong>'
+                    '<form action="/loan/drawdown/authorize" method="POST" style="margin: 8px 0;">'
+                    '<button type="submit" style="background:#3182ce; color:white;">Authorize Disbursement</button>'
+                    '</form>'
+                    '</div>'
+                )
 
-                pending_items += (
-                    f'<div class="metric" style="margin-left: 12px; margin-bottom: 6px;">'
-                    f'• Asset ID: <strong>{safe_id}</strong> ({safe_class}) | '
-                    f'Market Value: <strong>${a_mkt:,.2f}</strong> | Haircut: <strong>{a_h:.2f}%</strong> | '
-                    f'Net Value: <strong>${a_net:,.2f}</strong>'
-                    f'{actions}'
+            if self.pending_collateral:
+                collateral_items = ""
+                for a in self.pending_collateral:
+                    h = self.composer.cdm_evaluator.haircut_matrix.get_haircut(a)
+                    a_mkt = Decimal(str(a.market_value))
+                    a_net = (a_mkt * (Decimal("1.00") - h)).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+                    a_h = h * Decimal("100")
+                    safe_id = html.escape(str(a.asset_id))
+                    safe_class = html.escape(str(a.asset_class.name if hasattr(a.asset_class, "name") else a.asset_class))
+                    if is_checker:
+                        actions = (
+                            f'<form action="/collateral/authorize" method="POST" style="display:inline-block; margin-left: 8px;">'
+                            f'<input type="hidden" name="asset_id" value="{safe_id}">'
+                            f'<input type="hidden" name="action" value="approve">'
+                            f'<button type="submit" style="background:#38a169; color:white;">Approve Allocation</button>'
+                            f'</form>'
+                            f'<form action="/collateral/authorize" method="POST" style="display:inline-block; margin-left: 4px;">'
+                            f'<input type="hidden" name="asset_id" value="{safe_id}">'
+                            f'<input type="hidden" name="action" value="reject">'
+                            f'<button type="submit" style="background:#e53e3e; color:white;">Reject</button>'
+                            f'</form>'
+                        )
+                    else:
+                        actions = '<span style="color:#718096; margin-left:8px;">(Pending Verification)</span>'
+
+                    collateral_items += (
+                        f'<div class="metric" style="margin-left: 12px; margin-bottom: 6px;">'
+                        f'• Asset ID: <strong>{safe_id}</strong> ({safe_class}) | '
+                        f'Market Value: <strong>${a_mkt:,.2f}</strong> | Haircut: <strong>{a_h:.2f}%</strong> | '
+                        f'Net Value: <strong>${a_net:,.2f}</strong>'
+                        f'{actions}'
+                        f'</div>'
+                    )
+                pending_items.append(
+                    f'<div style="margin: 8px 0;"><strong>Candidate Collateral Allocations:</strong></div>'
+                    f'{collateral_items}'
+                )
+
+            if pending_items:
+                pending_html = (
+                    f'<div style="margin-top: 20px;">'
+                    f'<h2>Pending Authorizations</h2>'
+                    f'{"".join(pending_items)}'
+                    f'</div>'
+                )
+            elif is_checker:
+                pending_html = (
+                    f'<div style="margin-top: 20px;">'
+                    f'<h2>Pending Authorizations</h2>'
+                    f'<div>No pending authorizations requiring Four-Eyes review.</div>'
                     f'</div>'
                 )
 
-            pending_html = (
-                f'<div style="margin-top: 20px;">'
-                f'<h2>Pending Authorizations</h2>'
-                f'<div style="margin: 8px 0;"><strong>Candidate Collateral Allocations:</strong></div>'
-                f'{pending_items}'
-                f'</div>'
-            )
-
-        collateral_form_action = "/collateral/propose"
-
-        return f"""<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="utf-8">
-    <title>Commercial Lending Cockpit</title>
-    <style>
-        body {{ font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; margin: 30px; max-width: 800px; }}
-        h1 {{ color: #1a365d; }}
-        h2 {{ color: #2b6cb0; border-bottom: 2px solid #e2e8f0; padding-bottom: 6px; }}
-        div[role="alert"] {{ background: #fed7d7; color: #9b2c2c; padding: 12px; border-radius: 6px; font-weight: bold; margin-bottom: 20px; }}
-        div[role="status"] {{ background: #c6f6d5; color: #22543d; padding: 6px 12px; display: inline-block; border-radius: 4px; font-weight: bold; margin-bottom: 10px; }}
-        .metric {{ margin: 6px 0; }}
-        button {{ padding: 8px 16px; font-size: 14px; font-weight: 600; cursor: pointer; border-radius: 4px; border: 1px solid #cbd5e0; }}
-        button:disabled {{ background: #edf2f7; color: #a0aec0; cursor: not-allowed; }}
-    </style>
-</head>
-<body>
-    <div style="display: flex; justify-content: space-between; align-items: center; background: #edf2f7; padding: 10px 16px; border-radius: 6px; margin-bottom: 20px;">
-        <div>Active Role: <strong>{display_role}</strong></div>
-        <div><a href="/logout" style="color: #c53030; text-decoration: none; font-weight: 600;">Sign Out</a></div>
-    </div>
-    <h1>Commercial Lending & Collateral Cockpit</h1>
-    {alert_html}
-    {status_cured_html}
-    <div>
-        <h2>Corporate Loan Facility</h2>
-        <div class="metric">Facility ID: <strong>{loan["contract_id"]}</strong></div>
-        <div class="metric">Notional Limit: <strong>${notional:,.2f}</strong></div>
-        <div class="metric">Interest Rate: <strong>5.50% Fixed</strong></div>
-        <div class="metric">Outstanding Balance: <strong>${nom_val:,.2f}</strong></div>
-        {status_html}
-        <div>
-            {button_form}
-        </div>
-    </div>
-
-    <div>
-        <h2>Pledged Collateral Assets</h2>
-        <div class="metric">Asset: <strong>{collateral["asset_id"]} (US Sovereign Bond, AAA)</strong></div>
-        <div class="metric">Market Value: <strong>${mkt_val:,.2f}</strong></div>
-        <div class="metric">FINOS CDM Haircut: <strong>2.00%</strong></div>
-        <div class="metric">Net Collateral Value: <strong>${net_val:,.2f}</strong></div>
-        <div class="metric">Current LTV: <strong>{ltv_val:.2f}%</strong> (Max Covenant: {cov_val:.2f}%)</div>
-        <div style="margin: 8px 0;"><strong>Portfolio Assets:</strong></div>
-        {assets_list_html}
-        <form action="/shock" method="POST" style="margin: 12px 0;">
-            <button type="submit">Simulate Market Price Shock (-20%)</button>
-        </form>
-    </div>
-
-    {pending_html}
-
-    <div>
-        <h2>Pledge New Collateral Asset</h2>
+        # Collateral form section
+        if is_dashboard:
+            if not is_checker:
+                # Maker view: Propose Collateral Asset
+                collateral_form_action = "/collateral/propose"
+                collateral_form_heading = "Pledge New Collateral Asset"
+                collateral_submit_text = "Submit Collateral Proposal"
+                collateral_form_html = f"""<div>
+        <h2>{collateral_form_heading}</h2>
         <form action="{collateral_form_action}" method="POST">
             <div style="margin: 8px 0;">
                 <label for="asset_class">Asset Type</label>
@@ -561,10 +554,113 @@ class LendingAppModel:
                 <input type="text" inputmode="decimal" id="maturity_years" name="maturity_years" placeholder="5.0" />
             </div>
             <div style="margin: 12px 0;">
-                <button type="submit">Pledge Collateral Asset</button>
+                <button type="submit">{collateral_submit_text}</button>
             </div>
         </form>
+    </div>"""
+            else:
+                collateral_form_html = ""
+        else:
+            # Direct view on /
+            collateral_form_action = "/collateral/create"
+            collateral_form_heading = "Pledge New Collateral Asset"
+            collateral_submit_text = "Pledge Collateral Asset"
+            collateral_form_html = f"""<div>
+        <h2>{collateral_form_heading}</h2>
+        <form action="{collateral_form_action}" method="POST">
+            <div style="margin: 8px 0;">
+                <label for="asset_class">Asset Type</label>
+                <select id="asset_class" name="asset_class">
+                    <option value="CASH">CASH</option>
+                    <option value="SOVEREIGN_BOND">SOVEREIGN_BOND</option>
+                    <option value="CORPORATE_BOND">CORPORATE_BOND</option>
+                    <option value="EQUITY">EQUITY</option>
+                </select>
+            </div>
+            <div style="margin: 8px 0;">
+                <label for="asset_id">Asset Identifier</label>
+                <input type="text" id="asset_id" name="asset_id" value="CASH-001" />
+            </div>
+            <div style="margin: 8px 0;">
+                <label for="market_value">Market Value ($)</label>
+                <input type="text" inputmode="decimal" id="market_value" name="market_value" value="300000.00" />
+            </div>
+            <div style="margin: 8px 0;">
+                <label for="currency">Currency</label>
+                <select id="currency" name="currency">
+                    <option value="USD">USD</option>
+                    <option value="EUR">EUR</option>
+                    <option value="GBP">GBP</option>
+                </select>
+            </div>
+            <div style="margin: 8px 0;">
+                <label for="credit_rating">Credit Rating (Optional)</label>
+                <input type="text" id="credit_rating" name="credit_rating" placeholder="AAA, BBB, BB..." />
+            </div>
+            <div style="margin: 8px 0;">
+                <label for="maturity_years">Maturity (Years, Optional)</label>
+                <input type="text" inputmode="decimal" id="maturity_years" name="maturity_years" placeholder="5.0" />
+            </div>
+            <div style="margin: 12px 0;">
+                <button type="submit">{collateral_submit_text}</button>
+            </div>
+        </form>
+    </div>"""
+
+        sign_out_footer = "" if is_dashboard else '<div style="margin-top: 30px;"><a href="/logout" style="color: #c53030; text-decoration: none; font-weight: 600;">Sign Out</a></div>'
+
+        return f"""<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <title>Commercial Lending Cockpit</title>
+    <style>
+        body {{ font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; margin: 30px; max-width: 800px; }}
+        h1 {{ color: #1a365d; }}
+        h2 {{ color: #2b6cb0; border-bottom: 2px solid #e2e8f0; padding-bottom: 6px; }}
+        div[role="alert"] {{ background: #fed7d7; color: #9b2c2c; padding: 12px; border-radius: 6px; font-weight: bold; margin-bottom: 20px; }}
+        div[role="status"] {{ background: #c6f6d5; color: #22543d; padding: 6px 12px; display: inline-block; border-radius: 4px; font-weight: bold; margin-bottom: 10px; }}
+        .metric {{ margin: 6px 0; }}
+        button {{ padding: 8px 16px; font-size: 14px; font-weight: 600; cursor: pointer; border-radius: 4px; border: 1px solid #cbd5e0; }}
+        button:disabled {{ background: #edf2f7; color: #a0aec0; cursor: not-allowed; }}
+    </style>
+</head>
+<body>
+    <h1>Commercial Lending & Collateral Cockpit</h1>
+    {role_bar}
+    {alert_html}
+    {status_cured_html}
+    <div>
+        <h2>Corporate Loan Facility</h2>
+        <div class="metric">Facility ID: <strong>{loan["contract_id"]}</strong></div>
+        <div class="metric">Notional Limit: <strong>${notional:,.2f}</strong></div>
+        <div class="metric">Interest Rate: <strong>5.50% Fixed</strong></div>
+        <div class="metric">Outstanding Balance: <strong>${nom_val:,.2f}</strong></div>
+        {status_html}
+        <div>
+            {button_form}
+        </div>
     </div>
+
+    <div>
+        <h2>Pledged Collateral Assets</h2>
+        <div class="metric">Asset: <strong>{collateral["asset_id"]} (US Sovereign Bond, AAA)</strong></div>
+        <div class="metric">Market Value: <strong>${mkt_val:,.2f}</strong></div>
+        <div class="metric">FINOS CDM Haircut: <strong>2.00%</strong></div>
+        <div class="metric">Net Collateral Value: <strong>${net_val:,.2f}</strong></div>
+        <div class="metric">Current LTV: <strong>{ltv_val:.2f}%</strong> (Max Covenant: {cov_val:.2f}%)</div>
+        <div style="margin: 8px 0;"><strong>Portfolio Assets:</strong></div>
+        {assets_list_html}
+        <form action="/shock" method="POST" style="margin: 12px 0;">
+            <button type="submit">Simulate Market Price Shock (-20%)</button>
+        </form>
+    </div>
+
+    {pending_html}
+
+    {collateral_form_html}
+
+    {sign_out_footer}
 </body>
 </html>"""
 
@@ -593,26 +689,24 @@ class LendingAppHandler(BaseHTTPRequestHandler):
 <html lang="en">
 <head>
     <meta charset="utf-8">
-    <title>Commercial Lending Login</title>
+    <title>Institutional Lending Portal - Sign In</title>
     <style>
         body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; margin: 60px auto; max-width: 500px; text-align: center; }
-        h1 { color: #1a365d; font-size: 24px; margin-bottom: 8px; }
-        p { color: #4a5568; margin-bottom: 24px; }
+        h1 { color: #1a365d; font-size: 24px; margin-bottom: 20px; }
         .role-btn { display: block; width: 100%; padding: 14px; margin: 12px 0; font-size: 16px; font-weight: bold; border-radius: 6px; cursor: pointer; border: 1px solid #cbd5e0; background: #3182ce; color: white; }
         .role-btn.checker { background: #2b6cb0; }
         .role-btn:hover { opacity: 0.9; }
     </style>
 </head>
 <body>
-    <h1>Commercial Lending & Collateral Cockpit</h1>
-    <p>Sign in with your institutional persona (Maker-Checker Dual Control)</p>
+    <h1>Institutional Lending Portal - Sign In</h1>
     <form action="/login" method="POST">
         <input type="hidden" name="role" value="MAKER">
-        <button type="submit" class="role-btn">Sign In as Maker (Front Office / Originator)</button>
+        <button type="submit" class="role-btn">Sign In as Maker (Lending Operations)</button>
     </form>
     <form action="/login" method="POST">
         <input type="hidden" name="role" value="CHECKER">
-        <button type="submit" class="role-btn checker">Sign In as Checker (Credit Risk / Middle Office)</button>
+        <button type="submit" class="role-btn checker">Sign In as Checker (Credit Risk Officer)</button>
     </form>
 </body>
 </html>"""
@@ -628,7 +722,7 @@ class LendingAppHandler(BaseHTTPRequestHandler):
                 self.end_headers()
                 return
             query_params = urllib.parse.parse_qs(parsed.query)
-            html = self.model.render_html(query_params=query_params, role=role)
+            html = self.model.render_html(query_params=query_params, role=role, path=parsed.path)
             self._send_html(html, status=200)
         elif parsed.path == "/login":
             self._send_html(self._render_login_html(), status=200)
@@ -791,22 +885,28 @@ class LendingAppHandler(BaseHTTPRequestHandler):
 
         elif parsed.path == "/drawdown":
             self.model.drawdown()
+            referer = self.headers.get("Referer", "")
+            redirect_target = "/dashboard?status=disbursed" if "/dashboard" in referer else "/?status=disbursed"
             self.send_response(303)
-            self.send_header("Location", "/?status=disbursed")
+            self.send_header("Location", redirect_target)
             self.end_headers()
             return
 
         elif parsed.path == "/shock":
             self.model.shock_market()
+            referer = self.headers.get("Referer", "")
+            redirect_target = "/dashboard?status=shocked" if "/dashboard" in referer else "/?status=shocked"
             self.send_response(303)
-            self.send_header("Location", "/?status=shocked")
+            self.send_header("Location", redirect_target)
             self.end_headers()
             return
 
         elif parsed.path == "/reset":
             self.model.reset()
+            referer = self.headers.get("Referer", "")
+            redirect_target = "/dashboard" if "/dashboard" in referer else "/"
             self.send_response(303)
-            self.send_header("Location", "/")
+            self.send_header("Location", redirect_target)
             self.end_headers()
             return
 
