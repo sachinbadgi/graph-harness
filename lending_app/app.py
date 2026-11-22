@@ -407,7 +407,19 @@ class LendingAppModel:
         # Drawdown controls
         if is_dashboard:
             if is_checker:
-                button_form = ""
+                if self.pending_drawdown and not self.is_drawn:
+                    if not is_breach:
+                        button_form = (
+                            '<form action="/loan/drawdown/authorize" method="POST" style="margin: 12px 0;">'
+                            '<button type="submit" style="background:#2b6cb0; color:white;">Authorize Disbursement</button>'
+                            '</form>'
+                        )
+                    else:
+                        button_form = '<button disabled style="background:#edf2f7; color:#a0aec0;">Authorize Disbursement (Blocked: LTV Breach)</button>'
+                elif self.is_drawn:
+                    button_form = '<button disabled>Disbursed</button>'
+                else:
+                    button_form = '<span style="color: #718096; font-size: 13px;">Awaiting drawdown proposal from Maker</span>'
             else:
                 # Maker view on dashboard
                 if self.is_drawn or is_breach or self.pending_drawdown:
@@ -447,15 +459,19 @@ class LendingAppModel:
         pending_html = ""
         if is_dashboard:
             pending_items = []
-            if is_checker and self.pending_drawdown and not self.is_drawn and not is_breach:
-                pending_items.append(
-                    '<div style="margin: 8px 0;">'
-                    '<strong>Pending Loan Drawdown Proposal:</strong>'
-                    '<form action="/loan/drawdown/authorize" method="POST" style="margin: 8px 0;">'
-                    '<button type="submit" style="background:#3182ce; color:white;">Authorize Disbursement</button>'
-                    '</form>'
-                    '</div>'
-                )
+            if is_checker and self.pending_drawdown and not self.is_drawn:
+                if not is_breach:
+                    pending_items.append(
+                        '<div style="margin: 8px 0;">'
+                        '<strong>Pending Loan Drawdown Proposal:</strong> $2,000,000.00 PAM Drawdown awaiting authorization.'
+                        '</div>'
+                    )
+                else:
+                    pending_items.append(
+                        '<div style="margin: 8px 0; color: #c53030;">'
+                        '<strong>Pending Loan Drawdown:</strong> Blocked by LTV covenant breach (cure with collateral before authorizing).'
+                        '</div>'
+                    )
 
             if self.pending_collateral:
                 collateral_items = ""
