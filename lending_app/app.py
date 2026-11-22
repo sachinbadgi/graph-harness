@@ -10,11 +10,17 @@ from decimal import Decimal, ROUND_HALF_UP
 from http.server import HTTPServer, BaseHTTPRequestHandler
 import json
 import threading
-from urllib.parse import urlparse
+import urllib.parse
+from urllib.parse import urlparse, quote
 from typing import Any, Dict, List, Optional, Tuple
 
 from symphony_svts.finance.actus import ActusPAM, ActusEventType, ActusContractState
-from symphony_svts.finance.cdm import AssetClass, CollateralAsset
+from symphony_svts.finance.cdm import (
+    AssetClass,
+    CollateralAsset,
+    EligibleCollateralSchedule,
+    RATING_TIERS,
+)
 from symphony_svts.finance.dispatcher import FinancialInvariantComposer, ConvergenceGateResult
 
 
@@ -24,6 +30,17 @@ class LendingAppModel:
     def __init__(self) -> None:
         self.composer = FinancialInvariantComposer()
         self.max_ltv_covenant = Decimal("0.75")
+        self.schedule = EligibleCollateralSchedule(
+            schedule_id="CRE-LENDING-SCHEDULE-2026",
+            allowed_asset_classes={
+                AssetClass.CASH,
+                AssetClass.SOVEREIGN_BOND,
+                AssetClass.CORPORATE_BOND,
+                AssetClass.EQUITY,
+            },
+            allowed_currencies={"USD", "EUR", "GBP"},
+            min_credit_rating="BBB",
+        )
         self.reset()
 
     def reset(self) -> None:
@@ -48,6 +65,30 @@ class LendingAppModel:
         self.is_shocked = False
         self.loan_status = "INITIAL"
 
+    def pledge_collateral(self, asset: CollateralAsset) -> Tuple[bool, str]:
+        """Pledge a new collateral asset if it satisfies FINOS CDM eligibility criteria."""
+        if asset.asset_class not in self.schedule.allowed_asset_classes:
+            return False, f"Asset class {asset.asset_class} not allowed by eligibility schedule"
+
+        if asset.currency.upper() not in self.schedule.allowed_currencies:
+            return False, f"Currency {asset.currency} not allowed by eligibility schedule"
+
+        if self.schedule.min_credit_rating and asset.credit_rating:
+            asset_tier = RATING_TIERS.get(asset.credit_rating.upper(), 0)
+            min_tier = RATING_TIERS.get(self.schedule.min_credit_rating, 0)
+            if asset_tier < min_tier:
+                return (
+                    False,
+                    f"Credit rating {asset.credit_rating} is below required investment grade {self.schedule.min_credit_rating}",
+                )
+
+        if not self.schedule.is_eligible(asset):
+            return False, "Asset failed eligibility criteria"
+
+        self.collateral_assets.append(asset)
+        self.evaluate_gate()
+        return True, "OK"
+
     def drawdown(self) -> ConvergenceGateResult:
         """Disburse loan notional via ACTUS Initial Exchange Date (IED) event if covenant permits."""
         # Check projected gate before drawdown
@@ -60,6 +101,7 @@ class LendingAppModel:
             loan_state=sim_state,
             collateral_portfolio=self.collateral_assets,
             max_ltv_covenant=self.max_ltv_covenant,
+            schedule=self.schedule,
         )
         if not gate.is_satisfied:
             return gate
@@ -99,13 +141,42 @@ class LendingAppModel:
             loan_state=effective_exposure_state,
             collateral_portfolio=self.collateral_assets,
             max_ltv_covenant=self.max_ltv_covenant,
+            schedule=self.schedule,
         )
 
     def get_state(self) -> Dict[str, Any]:
         """Return structured state representation."""
         gate = self.evaluate_gate()
-        asset = self.collateral_assets[0]
-        haircut = self.composer.cdm_evaluator.haircut_matrix.get_haircut(asset)
+        
+        assets_list = []
+        total_gross = Decimal("0.00")
+        total_net = Decimal("0.00")
+        for asset in self.collateral_assets:
+            h = self.composer.cdm_evaluator.haircut_matrix.get_haircut(asset)
+            m_val = Decimal(str(asset.market_value))
+            n_val = (m_val * (Decimal("1.00") - h)).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+            total_gross += m_val
+            total_net += n_val
+            assets_list.append({
+                "asset_id": asset.asset_id,
+                "asset_class": asset.asset_class.name if hasattr(asset.asset_class, "name") else str(asset.asset_class),
+                "market_value": f"{m_val:.2f}",
+                "haircut_pct": f"{h:.4f}",
+                "net_value": f"{n_val:.2f}",
+            })
+
+        blended_haircut = (
+            ((total_gross - total_net) / total_gross).quantize(Decimal("0.0001"), rounding=ROUND_HALF_UP)
+            if total_gross > Decimal("0.00")
+            else Decimal("0.0000")
+        )
+
+        first_asset = self.collateral_assets[0] if self.collateral_assets else None
+        first_haircut = (
+            self.composer.cdm_evaluator.haircut_matrix.get_haircut(first_asset)
+            if first_asset
+            else Decimal("0.00")
+        )
 
         return {
             "loan": {
@@ -116,11 +187,19 @@ class LendingAppModel:
                 "status": self.loan_status,
             },
             "collateral": {
-                "asset_id": asset.asset_id,
-                "asset_class": asset.asset_class.name,
-                "market_value": f"{asset.market_value:.2f}",
-                "haircut_pct": f"{haircut:.4f}",
+                "asset_id": first_asset.asset_id if first_asset else "",
+                "asset_class": (
+                    first_asset.asset_class.name
+                    if hasattr(first_asset.asset_class, "name")
+                    else str(first_asset.asset_class)
+                ) if first_asset else "",
+                "market_value": f"{first_asset.market_value:.2f}" if first_asset else "0.00",
+                "haircut_pct": f"{first_haircut:.4f}",
                 "net_value": f"{gate.net_collateral_value:.2f}",
+                "total_gross_value": f"{total_gross:.2f}",
+                "blended_haircut_pct": f"{blended_haircut:.4f}",
+                "total_net_value": f"{gate.net_collateral_value:.2f}",
+                "assets": assets_list,
             },
             "covenant": {
                 "max_ltv": f"{self.max_ltv_covenant:.2f}",
@@ -249,6 +328,70 @@ class LendingAppHandler(BaseHTTPRequestHandler):
             self.model.reset()
             self.send_response(303)
             self.send_header("Location", "/")
+            self.end_headers()
+        elif parsed.path == "/collateral/create":
+            content_length = int(self.headers.get("Content-Length", 0))
+            post_data = self.rfile.read(content_length).decode("utf-8")
+            params = urllib.parse.parse_qs(post_data)
+
+            asset_id = params.get("asset_id", [""])[0].strip()
+            asset_class_str = params.get("asset_class", [""])[0].strip()
+            currency = params.get("currency", ["USD"])[0].strip()
+            market_value_str = params.get("market_value", ["0"])[0].strip().replace(",", "").replace("$", "")
+            credit_rating = params.get("credit_rating", [""])[0].strip() or None
+            maturity_years_str = params.get("maturity_years", [""])[0].strip() or None
+
+            # Check if covenant is currently breached before pledging
+            was_breach = not self.model.evaluate_gate().is_satisfied
+
+            try:
+                asset_class = (
+                    AssetClass[asset_class_str]
+                    if asset_class_str in AssetClass.__members__
+                    else AssetClass(asset_class_str)
+                )
+            except (KeyError, ValueError):
+                reason = f"Invalid asset class: {asset_class_str}"
+                self.send_response(303)
+                self.send_header("Location", f"/?error=ineligible&reason={quote(reason)}")
+                self.end_headers()
+                return
+
+            try:
+                market_value = Decimal(market_value_str)
+            except Exception:
+                reason = f"Invalid market value: {market_value_str}"
+                self.send_response(303)
+                self.send_header("Location", f"/?error=ineligible&reason={quote(reason)}")
+                self.end_headers()
+                return
+
+            maturity_years = Decimal(maturity_years_str) if maturity_years_str else None
+
+            asset = CollateralAsset(
+                asset_id=asset_id,
+                asset_class=asset_class,
+                currency=currency,
+                market_value=market_value,
+                credit_rating=credit_rating,
+                maturity_years=maturity_years,
+            )
+
+            success, reason = self.model.pledge_collateral(asset)
+            if not success:
+                self.send_response(303)
+                self.send_header("Location", f"/?error=ineligible&reason={quote(reason)}")
+                self.end_headers()
+                return
+
+            gate_after = self.model.evaluate_gate()
+            if was_breach and gate_after.is_satisfied:
+                redirect_url = "/?status=cured"
+            else:
+                redirect_url = "/?status=pledged"
+
+            self.send_response(303)
+            self.send_header("Location", redirect_url)
             self.end_headers()
         else:
             self._send_html("<h1>404 Not Found</h1>", status=404)
