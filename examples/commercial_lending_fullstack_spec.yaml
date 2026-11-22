@@ -201,24 +201,36 @@ edges:
     relation: TRANSITIONS_TO
     action: CLICKS_DRAWDOWN
     endpoint: /drawdown
+    observable_delta:
+      role: status
+      contains: "ACTIVE PERFORMING"
 
   - source: DisbursedLoanScreen
     target: CovenantBreachAlertScreen
     relation: TRANSITIONS_TO
     action: CLICKS_MARKET_SHOCK
     endpoint: /shock
+    observable_delta:
+      role: alert
+      contains: "Margin Call Deficit"
 
   - source: LendingCockpitScreen
     target: CollateralEligibilityRejectionAlertScreen
     relation: TRANSITIONS_TO
     action: PLEDGES_INVALID_COLLATERAL
     endpoint: /collateral/create
+    observable_delta:
+      role: alert
+      contains: "Collateral Ineligible"
 
   - source: CovenantBreachAlertScreen
     target: CovenantCuredScreen
     relation: TRANSITIONS_TO
     action: PLEDGES_CURATIVE_COLLATERAL
     endpoint: /collateral/create
+    observable_delta:
+      role: status
+      contains: "Covenant Restored"
 
   # Dual-Control & Maker-Checker Transitions
   - source: RoleMaker
@@ -226,15 +238,24 @@ edges:
     relation: AUTHENTICATES
     action: AUTHENTICATES
     endpoint: /login
+    observable_delta:
+      role: status
+      contains: "Active Role: Maker"
 
   - source: RoleChecker
     target: CheckerApprovalQueueScreen
     relation: AUTHENTICATES
     action: AUTHENTICATES
     endpoint: /login
+    observable_delta:
+      role: status
+      contains: "Active Role: Checker"
 
   - source: MakerDashboardScreen
     target: CheckerApprovalQueueScreen
     relation: SUBMITS_PROPOSAL
     action: SUBMITS_PROPOSAL
-    endpoint: /dashboard
+    endpoint: /collateral/propose
+    observable_delta:
+      role: status
+      contains: "Pending Verification"
