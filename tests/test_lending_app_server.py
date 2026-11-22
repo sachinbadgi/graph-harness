@@ -55,7 +55,7 @@ def test_lending_app_model_unit():
 
 def test_lending_server_get_cockpit(lending_server: str):
     """GET / returns HTML cockpit with semantic headings and interactive buttons."""
-    req = urllib.request.Request(f"{lending_server}/")
+    req = urllib.request.Request(f"{lending_server}/", headers={"Cookie": "session_role=MAKER"})
     with urllib.request.urlopen(req) as resp:
         assert resp.status == 200
         content = resp.read().decode("utf-8")
@@ -68,7 +68,12 @@ def test_lending_server_get_cockpit(lending_server: str):
 
 def test_lending_server_post_drawdown(lending_server: str):
     """POST /drawdown executes ACTUS IED and updates outstanding balance."""
-    req = urllib.request.Request(f"{lending_server}/drawdown", data=b"", method="POST")
+    req = urllib.request.Request(
+        f"{lending_server}/drawdown",
+        data=b"",
+        method="POST",
+        headers={"Cookie": "session_role=MAKER"},
+    )
     with urllib.request.urlopen(req) as resp:
         assert resp.status == 200
         content = resp.read().decode("utf-8")
@@ -87,11 +92,21 @@ def test_lending_server_post_drawdown(lending_server: str):
 def test_lending_server_post_shock_triggers_breach(lending_server: str):
     """POST /shock triggers margin deficit alert and disables drawdown."""
     # First disburse loan
-    req_drawdown = urllib.request.Request(f"{lending_server}/drawdown", data=b"", method="POST")
+    req_drawdown = urllib.request.Request(
+        f"{lending_server}/drawdown",
+        data=b"",
+        method="POST",
+        headers={"Cookie": "session_role=MAKER"},
+    )
     urllib.request.urlopen(req_drawdown)
 
     # Now shock
-    req_shock = urllib.request.Request(f"{lending_server}/shock", data=b"", method="POST")
+    req_shock = urllib.request.Request(
+        f"{lending_server}/shock",
+        data=b"",
+        method="POST",
+        headers={"Cookie": "session_role=MAKER"},
+    )
     with urllib.request.urlopen(req_shock) as resp:
         assert resp.status == 200
         content = resp.read().decode("utf-8")
@@ -266,4 +281,239 @@ def test_lending_server_post_collateral_create_endpoints(lending_server: str):
     resp_cure = opener.open(req_cure)
     assert resp_cure.status == 303
     assert resp_cure.headers.get("Location") == "/?status=cured"
+
+
+def test_maker_checker_session_auth_and_login_redirect(lending_server: str):
+    """Verifies session cookie authentication, redirects to /login, and login/logout cookie handling."""
+    class NoRedirect(urllib.request.HTTPRedirectHandler):
+        def redirect_request(self, req, fp, code, msg, headers, newurl):
+            return None
+
+        def http_error_303(self, req, fp, code, msg, headers):
+            return fp
+
+    opener = urllib.request.build_opener(NoRedirect)
+
+    # 1. GET /dashboard without cookies returns 303 Redirect to /login
+    req_unauth = urllib.request.Request(f"{lending_server}/dashboard")
+    resp_unauth = opener.open(req_unauth)
+    assert resp_unauth.status == 303
+    assert resp_unauth.headers.get("Location") == "/login"
+
+    # 2. POST /login with role=MAKER sets Cookie session_role=MAKER and redirects to /dashboard
+    login_maker_data = urllib.parse.urlencode({"role": "MAKER"}).encode("utf-8")
+    req_maker = urllib.request.Request(f"{lending_server}/login", data=login_maker_data, method="POST")
+    resp_maker = opener.open(req_maker)
+    assert resp_maker.status == 303
+    assert resp_maker.headers.get("Location") == "/dashboard"
+    cookie_maker = resp_maker.headers.get("Set-Cookie", "")
+    assert "session_role=MAKER" in cookie_maker
+
+    # 3. POST /login with role=CHECKER sets Cookie session_role=CHECKER and redirects to /dashboard
+    login_checker_data = urllib.parse.urlencode({"role": "CHECKER"}).encode("utf-8")
+    req_checker = urllib.request.Request(f"{lending_server}/login", data=login_checker_data, method="POST")
+    resp_checker = opener.open(req_checker)
+    assert resp_checker.status == 303
+    assert resp_checker.headers.get("Location") == "/dashboard"
+    cookie_checker = resp_checker.headers.get("Set-Cookie", "")
+    assert "session_role=CHECKER" in cookie_checker
+
+    # 4. GET /logout clears session_role cookie and redirects to /login
+    req_logout = urllib.request.Request(f"{lending_server}/logout")
+    resp_logout = opener.open(req_logout)
+    assert resp_logout.status == 303
+    assert resp_logout.headers.get("Location") == "/login"
+    cookie_logout = resp_logout.headers.get("Set-Cookie", "")
+    assert "session_role=" in cookie_logout
+
+
+def test_maker_checker_drawdown_dual_control():
+    """Unit test for Maker-Checker dual control on loan drawdown."""
+    model = LendingAppModel()
+    init_state = model.get_state()
+    assert init_state["loan"]["nominal_value"] == "0.00"
+    assert init_state["loan"]["status"] == "INITIAL"
+    assert init_state["pending_drawdown"] is False
+
+    # Maker proposes drawdown -> loan_status becomes DRAWDOWN_PROPOSED, nominal balance remains 0.00
+    model.propose_drawdown()
+    prop_state = model.get_state()
+    assert prop_state["loan"]["nominal_value"] == "0.00"
+    assert prop_state["loan"]["status"] == "DRAWDOWN_PROPOSED"
+    assert prop_state["pending_drawdown"] is True
+
+    # Maker attempts to authorize drawdown -> PermissionError
+    with pytest.raises(PermissionError):
+        model.authorize_drawdown(role="MAKER")
+
+    # Checker authorizes drawdown -> verifies 2i LTV gate, applies ACTUS IED, balance becomes $2,000,000.00
+    gate = model.authorize_drawdown(role="CHECKER")
+    assert gate.is_satisfied is True
+    auth_state = model.get_state()
+    assert auth_state["loan"]["nominal_value"] == "2000000.00"
+    assert auth_state["loan"]["status"] == "ACTIVE PERFORMING"
+    assert auth_state["pending_drawdown"] is False
+
+
+def test_maker_checker_collateral_allocation_dual_control():
+    """Unit test for Maker-Checker dual control on collateral proposal and authorization."""
+    model = LendingAppModel()
+    init_state = model.get_state()
+    assert init_state["collateral"]["net_value"] == "2940000.00"
+    assert len(init_state["pending_collateral"]) == 0
+
+    # Maker proposes eligible CASH asset -> added to pending_collateral, net collateral value unchanged
+    cash_asset = CollateralAsset(
+        asset_id="CASH-PENDING-001",
+        asset_class=AssetClass.CASH,
+        currency="USD",
+        market_value=Decimal("300000.00"),
+    )
+    ok, msg = model.propose_collateral(cash_asset)
+    assert ok is True
+    prop_state = model.get_state()
+    assert prop_state["collateral"]["net_value"] == "2940000.00"
+    assert len(prop_state["pending_collateral"]) == 1
+    assert prop_state["pending_collateral"][0]["asset_id"] == "CASH-PENDING-001"
+    assert prop_state["pending_collateral"][0]["status"] == "PROPOSED"
+
+    # Maker proposes sub-investment grade (BB) -> rejected
+    junk_bond = CollateralAsset(
+        asset_id="JUNK-001",
+        asset_class=AssetClass.CORPORATE_BOND,
+        currency="USD",
+        market_value=Decimal("500000.00"),
+        credit_rating="BB",
+    )
+    ok_bad, msg_bad = model.propose_collateral(junk_bond)
+    assert ok_bad is False
+    assert "below required investment grade" in msg_bad
+    assert len(model.pending_collateral) == 1
+
+    # Maker attempts to authorize collateral -> PermissionError
+    with pytest.raises(PermissionError):
+        model.authorize_collateral("CASH-PENDING-001", approved=True, role="MAKER")
+
+    # Checker authorizes collateral -> moves asset into active collateral and updates net collateral
+    ok_auth, msg_auth = model.authorize_collateral("CASH-PENDING-001", approved=True, role="CHECKER")
+    assert ok_auth is True
+    auth_state = model.get_state()
+    assert len(auth_state["pending_collateral"]) == 0
+    # 2,940,000 + 300,000 = 3,240,000
+    assert auth_state["collateral"]["net_value"] == "3240000.00"
+
+
+def test_maker_checker_http_action_endpoints(lending_server: str):
+    """Verifies Maker-Checker dual control HTTP endpoints with session cookies."""
+    class NoRedirect(urllib.request.HTTPRedirectHandler):
+        def redirect_request(self, req, fp, code, msg, headers, newurl):
+            return None
+
+        def http_error_303(self, req, fp, code, msg, headers):
+            return fp
+
+    opener = urllib.request.build_opener(NoRedirect)
+
+    # 1. Maker proposes drawdown
+    req_prop_dd = urllib.request.Request(
+        f"{lending_server}/loan/drawdown/propose",
+        data=b"",
+        method="POST",
+        headers={"Cookie": "session_role=MAKER"},
+    )
+    resp_prop_dd = opener.open(req_prop_dd)
+    assert resp_prop_dd.status == 303
+    assert "/dashboard?status=drawdown_proposed" in resp_prop_dd.headers.get("Location")
+
+    # Verify state: pending_drawdown is True, balance still 0.00
+    api_req = urllib.request.Request(f"{lending_server}/api/state")
+    with urllib.request.urlopen(api_req) as api_resp:
+        state = json.loads(api_resp.read().decode("utf-8"))
+        assert state["pending_drawdown"] is True
+        assert state["loan"]["nominal_value"] == "0.00"
+
+    # 2. Maker attempts to authorize drawdown -> 403 Forbidden
+    req_auth_maker = urllib.request.Request(
+        f"{lending_server}/loan/drawdown/authorize",
+        data=b"",
+        method="POST",
+        headers={"Cookie": "session_role=MAKER"},
+    )
+    with pytest.raises(urllib.error.HTTPError) as exc_info:
+        urllib.request.urlopen(req_auth_maker)
+    assert exc_info.value.code == 403
+
+    # 3. Checker authorizes drawdown -> 303 to /dashboard?status=disbursed
+    req_auth_checker = urllib.request.Request(
+        f"{lending_server}/loan/drawdown/authorize",
+        data=b"",
+        method="POST",
+        headers={"Cookie": "session_role=CHECKER"},
+    )
+    resp_auth_checker = opener.open(req_auth_checker)
+    assert resp_auth_checker.status == 303
+    assert "/dashboard?status=disbursed" in resp_auth_checker.headers.get("Location")
+
+    with urllib.request.urlopen(api_req) as api_resp:
+        state = json.loads(api_resp.read().decode("utf-8"))
+        assert state["loan"]["nominal_value"] == "2000000.00"
+        assert state["loan"]["status"] == "ACTIVE PERFORMING"
+        assert state["pending_drawdown"] is False
+
+    # 4. Maker proposes collateral
+    prop_col_data = urllib.parse.urlencode({
+        "asset_id": "CASH-HTTP-001",
+        "asset_class": "CASH",
+        "currency": "USD",
+        "market_value": "200000.00",
+        "credit_rating": "",
+        "maturity_years": "",
+    }).encode("utf-8")
+    req_prop_col = urllib.request.Request(
+        f"{lending_server}/collateral/propose",
+        data=prop_col_data,
+        method="POST",
+        headers={"Cookie": "session_role=MAKER"},
+    )
+    resp_prop_col = opener.open(req_prop_col)
+    assert resp_prop_col.status == 303
+    assert "/dashboard?status=collateral_proposed" in resp_prop_col.headers.get("Location")
+
+    with urllib.request.urlopen(api_req) as api_resp:
+        state = json.loads(api_resp.read().decode("utf-8"))
+        assert len(state["pending_collateral"]) == 1
+        assert state["pending_collateral"][0]["asset_id"] == "CASH-HTTP-001"
+
+    # 5. Maker attempts to authorize collateral -> 403 Forbidden
+    auth_col_data = urllib.parse.urlencode({
+        "asset_id": "CASH-HTTP-001",
+        "action": "approve",
+    }).encode("utf-8")
+    req_col_maker = urllib.request.Request(
+        f"{lending_server}/collateral/authorize",
+        data=auth_col_data,
+        method="POST",
+        headers={"Cookie": "session_role=MAKER"},
+    )
+    with pytest.raises(urllib.error.HTTPError) as exc_info:
+        urllib.request.urlopen(req_col_maker)
+    assert exc_info.value.code == 403
+
+    # 6. Checker authorizes collateral -> 303 to /dashboard?status=collateral_authorized
+    req_col_checker = urllib.request.Request(
+        f"{lending_server}/collateral/authorize",
+        data=auth_col_data,
+        method="POST",
+        headers={"Cookie": "session_role=CHECKER"},
+    )
+    resp_col_checker = opener.open(req_col_checker)
+    assert resp_col_checker.status == 303
+    assert "/dashboard?status=collateral_authorized" in resp_col_checker.headers.get("Location")
+
+    with urllib.request.urlopen(api_req) as api_resp:
+        state = json.loads(api_resp.read().decode("utf-8"))
+        assert len(state["pending_collateral"]) == 0
+        asset_ids = [a["asset_id"] for a in state["collateral"]["assets"]]
+        assert "CASH-HTTP-001" in asset_ids
+
 

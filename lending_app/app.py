@@ -67,6 +67,101 @@ class LendingAppModel:
         self.loan_status = "INITIAL"
         self.last_error: Optional[str] = None
         self.was_shocked_and_cured: bool = False
+        self.pending_drawdown: bool = False
+        self.pending_collateral: List[CollateralAsset] = []
+
+    def propose_drawdown(self) -> Tuple[bool, str]:
+        """Propose loan drawdown under Maker-Checker dual control."""
+        if self.is_drawn:
+            return False, "Loan is already drawn"
+        self.pending_drawdown = True
+        self.loan_status = "DRAWDOWN_PROPOSED"
+        return True, "Drawdown proposed successfully"
+
+    def authorize_drawdown(self, approved: bool = True, role: str = "CHECKER") -> ConvergenceGateResult:
+        """Authorize loan drawdown under Four-Eyes Principle (CHECKER role required)."""
+        if role != "CHECKER":
+            raise PermissionError("Only CHECKER role can authorize drawdown proposals")
+
+        if not approved:
+            self.pending_drawdown = False
+            self.loan_status = "INITIAL"
+            return self.evaluate_gate()
+
+        # Check projected gate before drawdown
+        sim_state = ActusContractState(
+            nominal_value=self.loan.notional,
+            accrued_interest=Decimal("0.00"),
+            nominal_rate=self.loan.nominal_rate,
+        )
+        gate = self.composer.evaluate_2i_collateral_gate(
+            loan_state=sim_state,
+            collateral_portfolio=self.collateral_assets,
+            max_ltv_covenant=self.max_ltv_covenant,
+            schedule=self.schedule,
+        )
+        if not gate.is_satisfied:
+            return gate
+
+        self.loan_state, _ = self.loan.apply_event(self.loan_state, ActusEventType.IED)
+        self.is_drawn = True
+        self.pending_drawdown = False
+        self.loan_status = "ACTIVE PERFORMING"
+        return gate
+
+    def propose_collateral(self, asset: CollateralAsset) -> Tuple[bool, str]:
+        """Propose new collateral asset under Maker-Checker dual control without affecting active net collateral."""
+        if asset.asset_class not in self.schedule.allowed_asset_classes:
+            msg = f"Asset class {asset.asset_class} not allowed by eligibility schedule"
+            self.last_error = msg
+            return False, msg
+
+        if asset.currency.upper() not in self.schedule.allowed_currencies:
+            msg = f"Currency {asset.currency} not allowed by eligibility schedule"
+            self.last_error = msg
+            return False, msg
+
+        if self.schedule.min_credit_rating and asset.credit_rating:
+            asset_tier = RATING_TIERS.get(asset.credit_rating.upper(), 0)
+            min_tier = RATING_TIERS.get(self.schedule.min_credit_rating, 0)
+            if asset_tier < min_tier:
+                msg = f"Credit rating {asset.credit_rating} is below required investment grade {self.schedule.min_credit_rating}"
+                self.last_error = msg
+                return False, msg
+
+        if not self.schedule.is_eligible(asset):
+            msg = "Asset failed eligibility criteria"
+            self.last_error = msg
+            return False, msg
+
+        self.pending_collateral.append(asset)
+        self.last_error = None
+        return True, "OK"
+
+    def authorize_collateral(self, asset_id: str, approved: bool = True, role: str = "CHECKER") -> Tuple[bool, str]:
+        """Authorize proposed collateral under Four-Eyes Principle (CHECKER role required)."""
+        if role != "CHECKER":
+            raise PermissionError("Only CHECKER role can authorize collateral proposals")
+
+        target: Optional[CollateralAsset] = None
+        for a in self.pending_collateral:
+            if a.asset_id == asset_id:
+                target = a
+                break
+
+        if not target:
+            return False, f"Asset {asset_id} not found in pending collateral"
+
+        self.pending_collateral.remove(target)
+        if not approved:
+            return True, "Collateral rejected"
+
+        self.collateral_assets.append(target)
+        gate = self.evaluate_gate()
+        self.last_error = None
+        if self.is_shocked and gate.is_satisfied:
+            self.was_shocked_and_cured = True
+        return True, "OK"
 
     def pledge_collateral(self, asset: CollateralAsset) -> Tuple[bool, str]:
         """Pledge a new collateral asset if it satisfies FINOS CDM eligibility criteria."""
@@ -191,13 +286,30 @@ class LendingAppModel:
             else Decimal("0.00")
         )
 
+        pending_collateral_list = []
+        for asset in self.pending_collateral:
+            h = self.composer.cdm_evaluator.haircut_matrix.get_haircut(asset)
+            m_val = Decimal(str(asset.market_value))
+            n_val = (m_val * (Decimal("1.00") - h)).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+            pending_collateral_list.append({
+                "asset_id": asset.asset_id,
+                "asset_class": asset.asset_class.name if hasattr(asset.asset_class, "name") else str(asset.asset_class),
+                "market_value": f"{m_val:.2f}",
+                "haircut_pct": f"{h:.4f}",
+                "net_value": f"{n_val:.2f}",
+                "status": "PROPOSED",
+            })
+
         return {
+            "pending_drawdown": self.pending_drawdown,
+            "pending_collateral": pending_collateral_list,
             "loan": {
                 "contract_id": self.loan.contract_id,
                 "notional_limit": f"{self.loan.notional:.2f}",
                 "nominal_value": f"{self.loan_state.nominal_value:.2f}",
                 "nominal_rate": f"{self.loan.nominal_rate}",
                 "status": self.loan_status,
+                "pending_drawdown": self.pending_drawdown,
             },
             "collateral": {
                 "asset_id": first_asset.asset_id if first_asset else "",
@@ -213,25 +325,27 @@ class LendingAppModel:
                 "blended_haircut_pct": f"{blended_haircut:.4f}",
                 "total_net_value": f"{gate.net_collateral_value:.2f}",
                 "assets": assets_list,
+                "pending_collateral": pending_collateral_list,
             },
             "covenant": {
                 "max_ltv": f"{self.max_ltv_covenant:.2f}",
                 "current_ltv": f"{gate.current_ltv:.4f}",
                 "status": "COMPLIANT" if gate.is_satisfied else "BREACH",
-                "drawdown_permitted": gate.drawdown_permitted and not self.is_drawn,
+                "drawdown_permitted": gate.drawdown_permitted and not self.is_drawn and not self.pending_drawdown,
                 "shortfall": f"{gate.collateral_shortfall:.2f}",
             },
         }
 
-    def render_html(self, query_params: Optional[Dict[str, List[str]]] = None) -> str:
-        """Render accessible HTML cockpit."""
+    def render_html(self, query_params: Optional[Dict[str, List[str]]] = None, role: str = "MAKER") -> str:
+        """Render accessible HTML cockpit tailored for MAKER or CHECKER institutional role."""
         state = self.get_state()
         loan = state["loan"]
         collateral = state["collateral"]
         covenant = state["covenant"]
 
         is_breach = covenant["status"] == "BREACH"
-        drawdown_disabled = is_breach or self.is_drawn
+        is_checker = role.upper() == "CHECKER"
+        display_role = "Checker" if is_checker else "Maker"
 
         query_params = query_params or {}
         error_param = query_params.get("error", [""])[0]
@@ -268,15 +382,35 @@ class LendingAppModel:
         status_html = ""
         if loan["status"] == "ACTIVE PERFORMING":
             status_html = '<div role="status">ACTIVE PERFORMING</div>'
+        elif status_param == "drawdown_proposed" or self.pending_drawdown:
+            status_html = '<div role="status">Drawdown Pending Checker Authorization</div>'
+        elif status_param == "collateral_proposed":
+            status_html = '<div role="status">Collateral proposed: Pending Verification</div>'
+        elif status_param == "collateral_authorized":
+            status_html = '<div role="status">Collateral allocation approved by Checker</div>'
 
-        button_attr = "disabled" if drawdown_disabled else ""
-        button_form = (
-            f'<form action="/drawdown" method="POST" style="margin: 12px 0;">'
-            f'<button type="submit" {button_attr}>Request $2M Drawdown</button>'
-            f'</form>'
-            if not drawdown_disabled
-            else '<button disabled>Request $2M Drawdown</button>'
-        )
+        # Role-tailored drawdown button
+        if is_checker:
+            if self.pending_drawdown and not self.is_drawn and not is_breach:
+                button_form = (
+                    '<form action="/loan/drawdown/authorize" method="POST" style="margin: 12px 0;">'
+                    '<button type="submit">Authorize Disbursement</button>'
+                    '</form>'
+                )
+            else:
+                button_form = '<button disabled>Authorize Disbursement</button>'
+        else:
+            # Maker view
+            if self.is_drawn or is_breach:
+                button_form = '<button disabled>Request $2M Drawdown</button>'
+            elif self.pending_drawdown:
+                button_form = '<button disabled>Request $2M Drawdown</button>'
+            else:
+                button_form = (
+                    '<form action="/loan/drawdown/propose" method="POST" style="margin: 12px 0;">'
+                    '<button type="submit">Request $2M Drawdown</button>'
+                    '</form>'
+                )
 
         assets_list_html = ""
         for a in collateral["assets"]:
@@ -291,6 +425,52 @@ class LendingAppModel:
                 f'Net Value: <strong>${a_net:,.2f}</strong>'
                 f'</div>'
             )
+
+        # Pending collateral allocations section
+        pending_html = ""
+        if self.pending_collateral:
+            pending_items = ""
+            for a in self.pending_collateral:
+                h = self.composer.cdm_evaluator.haircut_matrix.get_haircut(a)
+                a_mkt = Decimal(str(a.market_value))
+                a_net = (a_mkt * (Decimal("1.00") - h)).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+                a_h = h * Decimal("100")
+                safe_id = html.escape(str(a.asset_id))
+                safe_class = html.escape(str(a.asset_class.name if hasattr(a.asset_class, "name") else a.asset_class))
+                if is_checker:
+                    actions = (
+                        f'<form action="/collateral/authorize" method="POST" style="display:inline-block; margin-left: 8px;">'
+                        f'<input type="hidden" name="asset_id" value="{safe_id}">'
+                        f'<input type="hidden" name="action" value="approve">'
+                        f'<button type="submit" style="background:#38a169; color:white;">Approve Allocation</button>'
+                        f'</form>'
+                        f'<form action="/collateral/authorize" method="POST" style="display:inline-block; margin-left: 4px;">'
+                        f'<input type="hidden" name="asset_id" value="{safe_id}">'
+                        f'<input type="hidden" name="action" value="reject">'
+                        f'<button type="submit" style="background:#e53e3e; color:white;">Reject</button>'
+                        f'</form>'
+                    )
+                else:
+                    actions = '<span style="color:#718096; margin-left:8px;">(Pending Verification)</span>'
+
+                pending_items += (
+                    f'<div class="metric" style="margin-left: 12px; margin-bottom: 6px;">'
+                    f'• Asset ID: <strong>{safe_id}</strong> ({safe_class}) | '
+                    f'Market Value: <strong>${a_mkt:,.2f}</strong> | Haircut: <strong>{a_h:.2f}%</strong> | '
+                    f'Net Value: <strong>${a_net:,.2f}</strong>'
+                    f'{actions}'
+                    f'</div>'
+                )
+
+            pending_html = (
+                f'<div style="margin-top: 20px;">'
+                f'<h2>Pending Authorizations</h2>'
+                f'<div style="margin: 8px 0;"><strong>Candidate Collateral Allocations:</strong></div>'
+                f'{pending_items}'
+                f'</div>'
+            )
+
+        collateral_form_action = "/collateral/propose"
 
         return f"""<!DOCTYPE html>
 <html lang="en">
@@ -309,6 +489,10 @@ class LendingAppModel:
     </style>
 </head>
 <body>
+    <div style="display: flex; justify-content: space-between; align-items: center; background: #edf2f7; padding: 10px 16px; border-radius: 6px; margin-bottom: 20px;">
+        <div>Active Role: <strong>{display_role}</strong></div>
+        <div><a href="/logout" style="color: #c53030; text-decoration: none; font-weight: 600;">Sign Out</a></div>
+    </div>
     <h1>Commercial Lending & Collateral Cockpit</h1>
     {alert_html}
     {status_cured_html}
@@ -338,9 +522,11 @@ class LendingAppModel:
         </form>
     </div>
 
+    {pending_html}
+
     <div>
         <h2>Pledge New Collateral Asset</h2>
-        <form action="/collateral/create" method="POST">
+        <form action="{collateral_form_action}" method="POST">
             <div style="margin: 8px 0;">
                 <label for="asset_class">Asset Type</label>
                 <select id="asset_class" name="asset_class">
@@ -388,12 +574,69 @@ class LendingAppHandler(BaseHTTPRequestHandler):
 
     model: LendingAppModel = LendingAppModel()
 
+    def _get_session_role(self) -> Optional[str]:
+        cookie_header = self.headers.get("Cookie", "")
+        cookies = {}
+        for item in cookie_header.split(";"):
+            item = item.strip()
+            if "=" in item:
+                k, v = item.split("=", 1)
+                cookies[k.strip()] = v.strip()
+        role = cookies.get("session_role")
+        if role in ("MAKER", "CHECKER"):
+            return role
+        return None
+
+    @staticmethod
+    def _render_login_html() -> str:
+        return """<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <title>Commercial Lending Login</title>
+    <style>
+        body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; margin: 60px auto; max-width: 500px; text-align: center; }
+        h1 { color: #1a365d; font-size: 24px; margin-bottom: 8px; }
+        p { color: #4a5568; margin-bottom: 24px; }
+        .role-btn { display: block; width: 100%; padding: 14px; margin: 12px 0; font-size: 16px; font-weight: bold; border-radius: 6px; cursor: pointer; border: 1px solid #cbd5e0; background: #3182ce; color: white; }
+        .role-btn.checker { background: #2b6cb0; }
+        .role-btn:hover { opacity: 0.9; }
+    </style>
+</head>
+<body>
+    <h1>Commercial Lending & Collateral Cockpit</h1>
+    <p>Sign in with your institutional persona (Maker-Checker Dual Control)</p>
+    <form action="/login" method="POST">
+        <input type="hidden" name="role" value="MAKER">
+        <button type="submit" class="role-btn">Sign In as Maker (Front Office / Originator)</button>
+    </form>
+    <form action="/login" method="POST">
+        <input type="hidden" name="role" value="CHECKER">
+        <button type="submit" class="role-btn checker">Sign In as Checker (Credit Risk / Middle Office)</button>
+    </form>
+</body>
+</html>"""
+
     def do_GET(self) -> None:
         parsed = urlparse(self.path)
-        if parsed.path in ("/", "/index.html"):
+        role = self._get_session_role()
+
+        if parsed.path in ("/", "/dashboard", "/index.html"):
+            if not role:
+                self.send_response(303)
+                self.send_header("Location", "/login")
+                self.end_headers()
+                return
             query_params = urllib.parse.parse_qs(parsed.query)
-            html = self.model.render_html(query_params=query_params)
+            html = self.model.render_html(query_params=query_params, role=role)
             self._send_html(html, status=200)
+        elif parsed.path == "/login":
+            self._send_html(self._render_login_html(), status=200)
+        elif parsed.path == "/logout":
+            self.send_response(303)
+            self.send_header("Location", "/login")
+            self.send_header("Set-Cookie", "session_role=; Path=/; Max-Age=0")
+            self.end_headers()
         elif parsed.path == "/api/state":
             state = self.model.get_state()
             self._send_json(state, status=200)
@@ -402,24 +645,47 @@ class LendingAppHandler(BaseHTTPRequestHandler):
 
     def do_POST(self) -> None:
         parsed = urlparse(self.path)
-        if parsed.path == "/drawdown":
-            self.model.drawdown()
-            self.send_response(303)
-            self.send_header("Location", "/?status=disbursed")
-            self.end_headers()
-        elif parsed.path == "/shock":
-            self.model.shock_market()
-            self.send_response(303)
-            self.send_header("Location", "/?status=shocked")
-            self.end_headers()
-        elif parsed.path == "/reset":
-            self.model.reset()
-            self.send_response(303)
-            self.send_header("Location", "/")
-            self.end_headers()
-        elif parsed.path == "/collateral/create":
+        role = self._get_session_role()
+
+        if parsed.path == "/login":
             content_length = int(self.headers.get("Content-Length", 0))
-            post_data = self.rfile.read(content_length).decode("utf-8")
+            post_data = self.rfile.read(content_length).decode("utf-8") if content_length > 0 else ""
+            params = urllib.parse.parse_qs(post_data)
+            role_param = params.get("role", [""])[0].strip().upper()
+            if not role_param:
+                query_params = urllib.parse.parse_qs(parsed.query)
+                role_param = query_params.get("role", [""])[0].strip().upper()
+            if role_param not in ("MAKER", "CHECKER"):
+                role_param = "MAKER"
+            self.send_response(303)
+            self.send_header("Location", "/dashboard")
+            self.send_header("Set-Cookie", f"session_role={role_param}; Path=/; HttpOnly")
+            self.end_headers()
+            return
+
+        elif parsed.path == "/loan/drawdown/propose":
+            self.model.propose_drawdown()
+            self.send_response(303)
+            self.send_header("Location", "/dashboard?status=drawdown_proposed")
+            self.end_headers()
+            return
+
+        elif parsed.path == "/loan/drawdown/authorize":
+            if role != "CHECKER":
+                self.send_response(403)
+                self.send_header("Content-Type", "text/plain")
+                self.end_headers()
+                self.wfile.write(b"Forbidden: Checker role required to authorize drawdown")
+                return
+            self.model.authorize_drawdown(approved=True, role="CHECKER")
+            self.send_response(303)
+            self.send_header("Location", "/dashboard?status=disbursed")
+            self.end_headers()
+            return
+
+        elif parsed.path in ("/collateral/propose", "/collateral/create"):
+            content_length = int(self.headers.get("Content-Length", 0))
+            post_data = self.rfile.read(content_length).decode("utf-8") if content_length > 0 else ""
             params = urllib.parse.parse_qs(post_data)
 
             asset_id = params.get("asset_id", [""])[0].strip()
@@ -429,7 +695,7 @@ class LendingAppHandler(BaseHTTPRequestHandler):
             credit_rating = params.get("credit_rating", [""])[0].strip() or None
             maturity_years_str = params.get("maturity_years", [""])[0].strip() or None
 
-            # Check if covenant is currently breached before pledging
+            is_direct_pledge = parsed.path == "/collateral/create"
             was_breach = not self.model.evaluate_gate().is_satisfied
 
             try:
@@ -440,8 +706,9 @@ class LendingAppHandler(BaseHTTPRequestHandler):
                 )
             except (KeyError, ValueError):
                 reason = f"Invalid asset class: {asset_class_str}"
+                loc_prefix = "/?" if is_direct_pledge else "/dashboard?"
                 self.send_response(303)
-                self.send_header("Location", f"/?error=ineligible&reason={quote(reason)}")
+                self.send_header("Location", f"{loc_prefix}error=ineligible&reason={quote(reason)}")
                 self.end_headers()
                 return
 
@@ -449,8 +716,9 @@ class LendingAppHandler(BaseHTTPRequestHandler):
                 market_value = Decimal(market_value_str)
             except Exception:
                 reason = f"Invalid market value: {market_value_str}"
+                loc_prefix = "/?" if is_direct_pledge else "/dashboard?"
                 self.send_response(303)
-                self.send_header("Location", f"/?error=ineligible&reason={quote(reason)}")
+                self.send_header("Location", f"{loc_prefix}error=ineligible&reason={quote(reason)}")
                 self.end_headers()
                 return
 
@@ -465,22 +733,83 @@ class LendingAppHandler(BaseHTTPRequestHandler):
                 maturity_years=maturity_years,
             )
 
-            success, reason = self.model.pledge_collateral(asset)
+            if is_direct_pledge:
+                success, reason = self.model.pledge_collateral(asset)
+            else:
+                success, reason = self.model.propose_collateral(asset)
+
             if not success:
+                loc_prefix = "/?" if is_direct_pledge else "/dashboard?"
                 self.send_response(303)
-                self.send_header("Location", f"/?error=ineligible&reason={quote(reason)}")
+                self.send_header("Location", f"{loc_prefix}error=ineligible&reason={quote(reason)}")
                 self.end_headers()
                 return
 
-            gate_after = self.model.evaluate_gate()
-            if was_breach and gate_after.is_satisfied:
-                redirect_url = "/?status=cured"
+            if is_direct_pledge:
+                gate_after = self.model.evaluate_gate()
+                if was_breach and gate_after.is_satisfied:
+                    redirect_url = "/?status=cured"
+                else:
+                    redirect_url = "/?status=pledged"
             else:
-                redirect_url = "/?status=pledged"
+                redirect_url = "/dashboard?status=collateral_proposed"
 
             self.send_response(303)
             self.send_header("Location", redirect_url)
             self.end_headers()
+            return
+
+        elif parsed.path == "/collateral/authorize":
+            if role != "CHECKER":
+                self.send_response(403)
+                self.send_header("Content-Type", "text/plain")
+                self.end_headers()
+                self.wfile.write(b"Forbidden: Checker role required to authorize collateral")
+                return
+
+            content_length = int(self.headers.get("Content-Length", 0))
+            post_data = self.rfile.read(content_length).decode("utf-8") if content_length > 0 else ""
+            params = urllib.parse.parse_qs(post_data)
+
+            asset_id = params.get("asset_id", [""])[0].strip()
+            action = params.get("action", ["approve"])[0].strip().lower()
+            approved = action != "reject"
+
+            was_breach = not self.model.evaluate_gate().is_satisfied
+            success, reason = self.model.authorize_collateral(asset_id=asset_id, approved=approved, role="CHECKER")
+            gate_after = self.model.evaluate_gate()
+
+            if was_breach and gate_after.is_satisfied:
+                redirect_url = "/dashboard?status=cured"
+            else:
+                redirect_url = "/dashboard?status=collateral_authorized"
+
+            self.send_response(303)
+            self.send_header("Location", redirect_url)
+            self.end_headers()
+            return
+
+        elif parsed.path == "/drawdown":
+            self.model.drawdown()
+            self.send_response(303)
+            self.send_header("Location", "/?status=disbursed")
+            self.end_headers()
+            return
+
+        elif parsed.path == "/shock":
+            self.model.shock_market()
+            self.send_response(303)
+            self.send_header("Location", "/?status=shocked")
+            self.end_headers()
+            return
+
+        elif parsed.path == "/reset":
+            self.model.reset()
+            self.send_response(303)
+            self.send_header("Location", "/")
+            self.end_headers()
+            return
+
         else:
             self._send_html("<h1>404 Not Found</h1>", status=404)
 
@@ -514,3 +843,18 @@ def create_lending_server(port: int = 0) -> Tuple[HTTPServer, int]:
     thread = threading.Thread(target=server.serve_forever, daemon=True)
     thread.start()
     return server, assigned_port
+
+
+if __name__ == "__main__":
+    import sys
+    port = int(sys.argv[1]) if len(sys.argv) > 1 else 8000
+    handler = LendingAppHandler
+    handler.model = LendingAppModel()
+    server = HTTPServer(("127.0.0.1", port), handler)
+    print(f"Commercial Lending Cockpit running at http://127.0.0.1:{port}/")
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        print("\nShutting down server.")
+        server.server_close()
+
