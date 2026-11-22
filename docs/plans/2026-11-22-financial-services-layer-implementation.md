@@ -4,9 +4,9 @@
 
 **Goal:** Implement the modular `symphony_svts.finance` extension package, integrating BIAN OpenAPI scenario parsing, ACTUS contract state simulation, and FINOS CDM collateral haircut evaluation into the SYMPHONY-SVTS test synthesis engine.
 
-**Architecture:** A clean extension package under `src/symphony_svts/finance/` providing three specialized standards adapters (`bian.py`, `actus.py`, `cdm.py`) orchestrated by a `dispatcher.py`. The dispatcher translates multi-standard commercial lending specifications into standard SYMPHONY-SVTS Knowledge Graph topologies and synthesizes deterministic pytest execution suites.
+**Architecture:** A clean extension package under `src/symphony_svts/finance/` providing three specialized standards adapters (`bian.py`, `actus.py`, `cdm.py`) orchestrated by a `dispatcher.py`. Architectural rules and boundaries are strictly governed by `tests/test_finance_architecture.py` (via `pytest-archon`), keeping the core framework architecture tests in `tests/test_architecture.py` 100% decoupled.
 
-**Tech Stack:** Python 3.11+, Pydantic v2, PyYAML, `decimal.Decimal`, `networkx`, `pytest`.
+**Tech Stack:** Python 3.11+, Pydantic v2, PyYAML, `decimal.Decimal`, `networkx`, `pytest`, `pytest-archon`.
 
 ---
 
