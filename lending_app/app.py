@@ -64,29 +64,39 @@ class LendingAppModel:
         self.is_drawn = False
         self.is_shocked = False
         self.loan_status = "INITIAL"
+        self.last_error: Optional[str] = None
+        self.was_shocked_and_cured: bool = False
 
     def pledge_collateral(self, asset: CollateralAsset) -> Tuple[bool, str]:
         """Pledge a new collateral asset if it satisfies FINOS CDM eligibility criteria."""
         if asset.asset_class not in self.schedule.allowed_asset_classes:
-            return False, f"Asset class {asset.asset_class} not allowed by eligibility schedule"
+            msg = f"Asset class {asset.asset_class} not allowed by eligibility schedule"
+            self.last_error = msg
+            return False, msg
 
         if asset.currency.upper() not in self.schedule.allowed_currencies:
-            return False, f"Currency {asset.currency} not allowed by eligibility schedule"
+            msg = f"Currency {asset.currency} not allowed by eligibility schedule"
+            self.last_error = msg
+            return False, msg
 
         if self.schedule.min_credit_rating and asset.credit_rating:
             asset_tier = RATING_TIERS.get(asset.credit_rating.upper(), 0)
             min_tier = RATING_TIERS.get(self.schedule.min_credit_rating, 0)
             if asset_tier < min_tier:
-                return (
-                    False,
-                    f"Credit rating {asset.credit_rating} is below required investment grade {self.schedule.min_credit_rating}",
-                )
+                msg = f"Credit rating {asset.credit_rating} is below required investment grade {self.schedule.min_credit_rating}"
+                self.last_error = msg
+                return False, msg
 
         if not self.schedule.is_eligible(asset):
-            return False, "Asset failed eligibility criteria"
+            msg = "Asset failed eligibility criteria"
+            self.last_error = msg
+            return False, msg
 
         self.collateral_assets.append(asset)
-        self.evaluate_gate()
+        gate = self.evaluate_gate()
+        self.last_error = None
+        if self.is_shocked and gate.is_satisfied:
+            self.was_shocked_and_cured = True
         return True, "OK"
 
     def drawdown(self) -> ConvergenceGateResult:
@@ -124,6 +134,8 @@ class LendingAppModel:
             )
         ]
         self.is_shocked = True
+        self.was_shocked_and_cured = False
+        self.last_error = None
         return self.evaluate_gate()
 
     def evaluate_gate(self) -> ConvergenceGateResult:
@@ -210,7 +222,7 @@ class LendingAppModel:
             },
         }
 
-    def render_html(self) -> str:
+    def render_html(self, query_params: Optional[Dict[str, List[str]]] = None) -> str:
         """Render accessible HTML cockpit."""
         state = self.get_state()
         loan = state["loan"]
@@ -220,14 +232,36 @@ class LendingAppModel:
         is_breach = covenant["status"] == "BREACH"
         drawdown_disabled = is_breach or self.is_drawn
 
+        query_params = query_params or {}
+        error_param = query_params.get("error", [""])[0]
+        status_param = query_params.get("status", [""])[0]
+        reason_param = query_params.get("reason", [""])[0]
+
         alert_html = ""
-        if is_breach:
+        if error_param == "ineligible":
+            reason = reason_param or self.last_error or "Credit rating BB is below required investment grade BBB"
+            alert_html = f'<div role="alert">Collateral Ineligible: {reason}</div>'
+        elif is_breach:
             ltv_pct = Decimal(covenant["current_ltv"]) * Decimal("100")
             covenant_pct = Decimal(covenant["max_ltv"]) * Decimal("100")
             shortfall_val = Decimal(covenant["shortfall"])
             alert_html = (
                 f'<div role="alert">Margin Call Deficit: Pledged collateral LTV ({ltv_pct:.2f}%) '
                 f'exceeds {covenant_pct:.2f}% covenant! Shortfall: ${shortfall_val:,.2f}</div>'
+            )
+
+        nom_val = Decimal(loan["nominal_value"])
+        notional = Decimal(loan["notional_limit"])
+        mkt_val = Decimal(collateral["market_value"])
+        net_val = Decimal(collateral["net_value"])
+        ltv_val = Decimal(covenant["current_ltv"]) * Decimal("100")
+        cov_val = Decimal(covenant["max_ltv"]) * Decimal("100")
+
+        status_cured_html = ""
+        if status_param == "cured" or (not is_breach and self.was_shocked_and_cured):
+            status_cured_html = (
+                f'<div role="status">Covenant Restored: Collateral pledged successfully. '
+                f'Current LTV ({ltv_val:.2f}%) compliant.</div>'
             )
 
         status_html = ""
@@ -243,12 +277,18 @@ class LendingAppModel:
             else '<button disabled>Request $2M Drawdown</button>'
         )
 
-        nom_val = Decimal(loan["nominal_value"])
-        notional = Decimal(loan["notional_limit"])
-        mkt_val = Decimal(collateral["market_value"])
-        net_val = Decimal(collateral["net_value"])
-        ltv_val = Decimal(covenant["current_ltv"]) * Decimal("100")
-        cov_val = Decimal(covenant["max_ltv"]) * Decimal("100")
+        assets_list_html = ""
+        for a in collateral["assets"]:
+            a_mkt = Decimal(a["market_value"])
+            a_h = Decimal(a["haircut_pct"]) * Decimal("100")
+            a_net = Decimal(a["net_value"])
+            assets_list_html += (
+                f'<div class="metric" style="margin-left: 12px;">'
+                f'• Asset ID: <strong>{a["asset_id"]}</strong> ({a["asset_class"]}) | '
+                f'Market Value: <strong>${a_mkt:,.2f}</strong> | Haircut: <strong>{a_h:.2f}%</strong> | '
+                f'Net Value: <strong>${a_net:,.2f}</strong>'
+                f'</div>'
+            )
 
         return f"""<!DOCTYPE html>
 <html lang="en">
@@ -269,6 +309,7 @@ class LendingAppModel:
 <body>
     <h1>Commercial Lending & Collateral Cockpit</h1>
     {alert_html}
+    {status_cured_html}
     <div>
         <h2>Corporate Loan Facility</h2>
         <div class="metric">Facility ID: <strong>{loan["contract_id"]}</strong></div>
@@ -288,8 +329,52 @@ class LendingAppModel:
         <div class="metric">FINOS CDM Haircut: <strong>2.00%</strong></div>
         <div class="metric">Net Collateral Value: <strong>${net_val:,.2f}</strong></div>
         <div class="metric">Current LTV: <strong>{ltv_val:.2f}%</strong> (Max Covenant: {cov_val:.2f}%)</div>
+        <div style="margin: 8px 0;"><strong>Portfolio Assets:</strong></div>
+        {assets_list_html}
         <form action="/shock" method="POST" style="margin: 12px 0;">
             <button type="submit">Simulate Market Price Shock (-20%)</button>
+        </form>
+    </div>
+
+    <div>
+        <h2>Pledge New Collateral Asset</h2>
+        <form action="/collateral/create" method="POST">
+            <div style="margin: 8px 0;">
+                <label for="asset_class">Asset Type</label>
+                <select id="asset_class" name="asset_class">
+                    <option value="CASH">CASH</option>
+                    <option value="SOVEREIGN_BOND">SOVEREIGN_BOND</option>
+                    <option value="CORPORATE_BOND">CORPORATE_BOND</option>
+                    <option value="EQUITY">EQUITY</option>
+                </select>
+            </div>
+            <div style="margin: 8px 0;">
+                <label for="asset_id">Asset Identifier</label>
+                <input type="text" id="asset_id" name="asset_id" value="CASH-001" />
+            </div>
+            <div style="margin: 8px 0;">
+                <label for="market_value">Market Value ($)</label>
+                <input type="text" inputmode="decimal" id="market_value" name="market_value" value="300000.00" />
+            </div>
+            <div style="margin: 8px 0;">
+                <label for="currency">Currency</label>
+                <select id="currency" name="currency">
+                    <option value="USD">USD</option>
+                    <option value="EUR">EUR</option>
+                    <option value="GBP">GBP</option>
+                </select>
+            </div>
+            <div style="margin: 8px 0;">
+                <label for="credit_rating">Credit Rating (Optional)</label>
+                <input type="text" id="credit_rating" name="credit_rating" placeholder="AAA, BBB, BB..." />
+            </div>
+            <div style="margin: 8px 0;">
+                <label for="maturity_years">Maturity (Years, Optional)</label>
+                <input type="text" inputmode="decimal" id="maturity_years" name="maturity_years" placeholder="5.0" />
+            </div>
+            <div style="margin: 12px 0;">
+                <button type="submit">Pledge Collateral Asset</button>
+            </div>
         </form>
     </div>
 </body>
@@ -304,7 +389,8 @@ class LendingAppHandler(BaseHTTPRequestHandler):
     def do_GET(self) -> None:
         parsed = urlparse(self.path)
         if parsed.path in ("/", "/index.html"):
-            html = self.model.render_html()
+            query_params = urllib.parse.parse_qs(parsed.query)
+            html = self.model.render_html(query_params=query_params)
             self._send_html(html, status=200)
         elif parsed.path == "/api/state":
             state = self.model.get_state()

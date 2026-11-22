@@ -96,3 +96,91 @@ def test_live_market_shock_triggers_covenant_breach_alert(page: Page, live_lendi
     assert state["covenant"]["status"] == "BREACH"
     assert state["covenant"]["drawdown_permitted"] is False
     assert state["covenant"]["shortfall"] == "216666.67"
+
+
+def test_live_pledge_collateral_rejection_on_sub_investment_grade_rating(page: Page, live_lending_url: str):
+    """Submitting sub-investment grade collateral is rejected with accessible alert and preserves net value."""
+    page.goto(f"{live_lending_url}/")
+
+    # Fill the "Pledge New Collateral Asset" form
+    page.get_by_role("combobox", name="Asset Type").select_option("CORPORATE_BOND")
+    page.get_by_role("textbox", name="Asset Identifier").fill("CORP-BOND-JUNK-01")
+    page.get_by_role("textbox", name="Market Value ($)").fill("500000.00")
+    page.get_by_role("textbox", name="Credit Rating (Optional)").fill("BB")
+    page.get_by_role("button", name="Pledge Collateral Asset").click()
+
+    # Verify page redirects to ?error=ineligible
+    page.wait_for_url(f"{live_lending_url}/?error=ineligible*")
+    assert "?error=ineligible" in page.url
+
+    # Assert alert is visible: "Collateral Ineligible: Credit rating BB is below required investment grade BBB"
+    alert = page.get_by_role("alert")
+    expect(alert).to_be_visible()
+    expect(alert).to_contain_text(
+        "Collateral Ineligible: Credit rating BB is below required investment grade BBB"
+    )
+
+    # Verify ARIA tree snapshot matches spec
+    expect(page.locator("body")).to_match_aria_snapshot("""
+      - heading "Commercial Lending & Collateral Cockpit" [level=1]
+      - alert: "Collateral Ineligible: Credit rating BB is below required investment grade BBB"
+      - heading "Pledge New Collateral Asset" [level=2]
+      - button "Pledge Collateral Asset"
+    """)
+
+    # Verify net collateral value is unchanged ($2,940,000.00)
+    expect(page.locator("body")).to_contain_text("Net Collateral Value: $2,940,000.00")
+
+
+def test_live_pledge_cash_collateral_cures_covenant_breach(page: Page, live_lending_url: str):
+    """Pledging curative CASH collateral cures breach, restores LTV compliance, and re-enables drawdown."""
+    page.goto(f"{live_lending_url}/")
+
+    # First trigger market shock: click "Simulate Market Price Shock (-20%)"
+    page.get_by_role("button", name="Simulate Market Price Shock (-20%)").click()
+    page.wait_for_url(f"{live_lending_url}/?status=shocked")
+
+    # Verify breach alert is present and "Request $2M Drawdown" button is disabled
+    breach_alert = page.get_by_role("alert")
+    expect(breach_alert).to_be_visible()
+    expect(breach_alert).to_contain_text("Margin Call Deficit")
+    expect(page.get_by_role("button", name="Request $2M Drawdown")).to_be_disabled()
+
+    # Now pledge curative collateral: $300,000.00 Cash with 0% haircut brings net to $2,750,000.00
+    page.get_by_role("combobox", name="Asset Type").select_option("CASH")
+    page.get_by_role("textbox", name="Asset Identifier").fill("CASH-RESERVE-01")
+    page.get_by_role("textbox", name="Market Value ($)").fill("300000.00")
+    page.get_by_role("button", name="Pledge Collateral Asset").click()
+
+    # Verify page redirects to ?status=cured
+    page.wait_for_url(f"{live_lending_url}/?status=cured*")
+    assert "?status=cured" in page.url
+
+    # Verify status message
+    status_elem = page.get_by_role("status")
+    expect(status_elem).to_be_visible()
+    expect(status_elem).to_contain_text(
+        "Covenant Restored: Collateral pledged successfully. Current LTV (72.73%) compliant."
+    )
+
+    # Match W3C Accessibility Tree Snapshot for cured state
+    expect(page.locator("body")).to_match_aria_snapshot("""
+      - heading "Commercial Lending & Collateral Cockpit" [level=1]
+      - status: "Covenant Restored: Collateral pledged successfully. Current LTV (72.73%) compliant."
+      - heading "Corporate Loan Facility" [level=2]
+      - button "Request $2M Drawdown"
+    """)
+
+    # Verify breach alert has disappeared
+    expect(page.get_by_role("alert")).to_have_count(0)
+
+    # Verify button "Request $2M Drawdown" is enabled (NOT disabled)
+    drawdown_btn = page.get_by_role("button", name="Request $2M Drawdown")
+    expect(drawdown_btn).to_be_enabled()
+
+    # Verify /api/state returns covenant status "COMPLIANT" and drawdown_permitted true
+    api_response = page.request.get(f"{live_lending_url}/api/state")
+    assert api_response.ok
+    state = api_response.json()
+    assert state["covenant"]["status"] == "COMPLIANT"
+    assert state["covenant"]["drawdown_permitted"] is True
