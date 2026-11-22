@@ -385,6 +385,32 @@ class LendingAppModel:
                 f'Current LTV ({ltv_val:.2f}%) compliant.</div>'
             )
 
+        notification_html = ""
+        if status_param == "collateral_proposed":
+            notification_html = (
+                '<div role="status" style="background: #ebf8ff; color: #2b6cb0; border-left: 4px solid #3182ce; padding: 12px 16px; border-radius: 6px; font-weight: bold; margin-bottom: 20px;">'
+                '✓ Collateral proposed: Pending Verification (Dual Control: Awaiting Checker Authorization)'
+                '</div>'
+            )
+        elif status_param == "collateral_authorized":
+            notification_html = (
+                '<div role="status" style="background: #c6f6d5; color: #22543d; border-left: 4px solid #38a169; padding: 12px 16px; border-radius: 6px; font-weight: bold; margin-bottom: 20px;">'
+                '✓ Collateral allocation approved by Checker: Asset added to active portfolio.'
+                '</div>'
+            )
+        elif status_param == "drawdown_proposed":
+            notification_html = (
+                '<div role="status" style="background: #ebf8ff; color: #2b6cb0; border-left: 4px solid #3182ce; padding: 12px 16px; border-radius: 6px; font-weight: bold; margin-bottom: 20px;">'
+                '✓ Drawdown proposed: Pending Checker Authorization'
+                '</div>'
+            )
+        elif status_param == "disbursed":
+            notification_html = (
+                '<div role="status" style="background: #c6f6d5; color: #22543d; border-left: 4px solid #38a169; padding: 12px 16px; border-radius: 6px; font-weight: bold; margin-bottom: 20px;">'
+                '✓ Loan Drawdown Authorized: Funds Disbursed and ACTUS Contract Active'
+                '</div>'
+            )
+
         status_html = ""
         if loan["status"] == "ACTIVE PERFORMING":
             status_html = '<div role="status">ACTIVE PERFORMING</div>'
@@ -452,6 +478,32 @@ class LendingAppModel:
                 f'• Asset ID: <strong>{safe_id}</strong> ({a["asset_class"]}) | '
                 f'Market Value: <strong>${a_mkt:,.2f}</strong> | Haircut: <strong>{a_h:.2f}%</strong> | '
                 f'Net Value: <strong>${a_net:,.2f}</strong>'
+                f'</div>'
+            )
+
+        pending_collateral_inline_html = ""
+        if self.pending_collateral:
+            items_inline = []
+            for a in self.pending_collateral:
+                h = self.composer.cdm_evaluator.haircut_matrix.get_haircut(a)
+                a_mkt = Decimal(str(a.market_value))
+                a_net = (a_mkt * (Decimal("1.00") - h)).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+                a_h = h * Decimal("100")
+                safe_id = html.escape(str(a.asset_id))
+                safe_class = html.escape(str(a.asset_class.name if hasattr(a.asset_class, "name") else a.asset_class))
+                items_inline.append(
+                    f'<div class="metric" style="margin-left: 12px; color: #2b6cb0;">'
+                    f'• Proposed Asset: <strong>{safe_id}</strong> ({safe_class}) | '
+                    f'Market Value: <strong>${a_mkt:,.2f}</strong> | Haircut: <strong>{a_h:.2f}%</strong> | '
+                    f'Net Value: <strong>${a_net:,.2f}</strong> '
+                    f'<span style="background: #feebc8; color: #7b341e; padding: 2px 6px; border-radius: 4px; font-size: 12px; font-weight: 600;">(Pending Verification)</span>'
+                    f'</div>'
+                )
+            pending_collateral_inline_html = (
+                f'<div style="margin: 12px 0; padding: 10px; background: #ebf8ff; border: 1px dashed #3182ce; border-radius: 6px;">'
+                f'<div style="font-weight: 600; color: #2b6cb0; margin-bottom: 6px;">Candidate Collateral Proposals (Awaiting Checker Authorization):</div>'
+                f'{"".join(items_inline)}'
+                f'<div style="font-size: 12px; color: #4a5568; margin-top: 6px;">* In accordance with BIAN & FINOS CDM Dual-Control standards, proposed collateral remains unallocated and does not increase borrowing base until approved by Checker.</div>'
                 f'</div>'
             )
 
@@ -530,6 +582,7 @@ class LendingAppModel:
         if is_dashboard:
             if not is_checker:
                 # Maker view: Propose Collateral Asset
+                suggested_id = f"CASH-00{len(self.pending_collateral) + len(collateral['assets']) + 1}"
                 collateral_form_action = "/collateral/propose"
                 collateral_form_heading = "Pledge New Collateral Asset"
                 collateral_submit_text = "Submit Collateral Proposal"
@@ -547,7 +600,7 @@ class LendingAppModel:
             </div>
             <div style="margin: 8px 0;">
                 <label for="asset_id">Asset Identifier</label>
-                <input type="text" id="asset_id" name="asset_id" value="CASH-001" />
+                <input type="text" id="asset_id" name="asset_id" value="{suggested_id}" />
             </div>
             <div style="margin: 8px 0;">
                 <label for="market_value">Market Value ($)</label>
@@ -644,6 +697,7 @@ class LendingAppModel:
 <body>
     <h1>Commercial Lending & Collateral Cockpit</h1>
     {role_bar}
+    {notification_html}
     {alert_html}
     {status_cured_html}
     <div>
@@ -667,6 +721,7 @@ class LendingAppModel:
         <div class="metric">Current LTV: <strong>{ltv_val:.2f}%</strong> (Max Covenant: {cov_val:.2f}%)</div>
         <div style="margin: 8px 0;"><strong>Portfolio Assets:</strong></div>
         {assets_list_html}
+        {pending_collateral_inline_html}
         <form action="/shock" method="POST" style="margin: 12px 0;">
             <button type="submit">Simulate Market Price Shock (-20%)</button>
         </form>
