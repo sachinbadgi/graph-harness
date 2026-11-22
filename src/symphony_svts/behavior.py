@@ -69,6 +69,11 @@ def default_invariant_handler(edge: Dict[str, Any], context: Dict[str, Any]) -> 
         lines.append(f'expect(page.locator("body")).to_contain_text("{inv["expect_text"]}")')
     if inv.get("expect_alert"):
         lines.append(f'expect(page.get_by_role("alert")).to_contain_text("{inv["expect_alert"]}")')
+    if edge.get("observable_delta"):
+        d = edge["observable_delta"]
+        role = d.get("role", "status")
+        text = d.get("contains", "")
+        lines.append(f'expect(page.get_by_role("{role}").filter(has_text="{text}")).to_be_visible()')
     return "\n".join(lines)
 
 
@@ -83,5 +88,6 @@ def get_node_behavior(node: Dict[str, Any], context: Optional[Dict[str, Any]] = 
 
 def get_relation_behavior(edge: Dict[str, Any], context: Optional[Dict[str, Any]] = None) -> str:
     rel = edge.get("relation", "TRANSITIONS_TO")
-    handler = RELATION_HANDLERS.get(rel, default_invariant_handler if "invariant" in edge else lambda e, c: "")
+    has_inv = "invariant" in edge or "observable_delta" in edge
+    handler = RELATION_HANDLERS.get(rel, default_invariant_handler if has_inv else lambda e, c: "")
     return handler(edge, context or {})

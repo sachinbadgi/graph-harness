@@ -457,3 +457,164 @@ def test_gap5_contract_state_graph_cycles_produce_acyclic_trajectories():
     for skel in skels:
         assert len(skel.path) == len(set(skel.path)), f"Trajectory {skel.path} must be strictly acyclic!"
 
+
+# ─────────────────────────────────────────────────────────────────────────────
+# 7. v2.4 FORMAL REQUIREMENTS COMPLETENESS & STATE OBSERVABILITY INVARIANTS
+# ─────────────────────────────────────────────────────────────────────────────
+
+def test_v24_state_observability_invariant_contract():
+    """v2.4 Invariant: Chow's W-Method State Observability.
+    
+    A state transition e = (u, v) is invalid if Omega(u) == Omega(v) without an explicit
+    observable_delta or invariant, which leads to silent stuttering transitions.
+    """
+    from symphony_svts.solver import verify_state_observability
+
+    nodes = [
+        {"id": "screen_loan", "type": "ViewState", "route": "/dashboard", "aria_snapshot": "- heading 'Cockpit'"},
+        {"id": "screen_loan_silent", "type": "ViewState", "route": "/dashboard", "aria_snapshot": "- heading 'Cockpit'"},
+        {"id": "screen_loan_cured", "type": "ViewState", "route": "/dashboard", "aria_snapshot": "- status 'Cured'"},
+    ]
+    edges = [
+        # Edge 1: Silent transition (same route, same snapshot, no delta)
+        {"source": "screen_loan", "target": "screen_loan_silent", "relation": "PROPOSES_COLLATERAL"},
+        # Edge 2: Observable transition via distinct aria_snapshot
+        {"source": "screen_loan", "target": "screen_loan_cured", "relation": "CURES_BREACH"},
+        # Edge 3: Observable transition via explicit observable_delta
+        {
+            "source": "screen_loan",
+            "target": "screen_loan_silent",
+            "relation": "PROPOSES_COLLATERAL_OBSERVABLE",
+            "observable_delta": {"role": "status", "contains": "Pending Verification"},
+        },
+    ]
+
+    report = verify_state_observability(nodes, edges)
+    assert report["total_edges"] == 3
+    assert report["observable_edges"] == 2
+    assert report["silent_transitions"] == [("screen_loan", "screen_loan_silent")]
+    assert report["observability_score"] == pytest.approx(2 / 3, 0.01)
+
+
+def test_v24_cartesian_completeness_tensor_contract():
+    """v2.4 Invariant: Cartesian Interaction Tensor Completeness (|R| x |S| x |A|).
+    
+    Validates that every role-state-action triple in the domain is either explicitly
+    modeled or flagged as an unspecified requirements gap.
+    """
+    from symphony_svts.solver import analyze_cartesian_completeness
+
+    roles = ["MAKER", "CHECKER"]
+    states = ["INITIAL", "ACTIVE", "BREACH"]
+    actions = ["DRAWDOWN", "PROPOSE_COLLATERAL", "AUTHORIZE_DISBURSEMENT"]
+    # Total combinations = 2 * 3 * 3 = 18
+
+    edges = [
+        {"source": "INITIAL", "action": "DRAWDOWN", "role": "MAKER"},
+        {"source": "INITIAL", "action": "DRAWDOWN", "role": "CHECKER"},
+        {"source": "ACTIVE", "action": "PROPOSE_COLLATERAL"},  # Applies to both roles
+    ]
+
+    report = analyze_cartesian_completeness(roles, states, actions, edges)
+    assert report["total_combinations"] == 18
+    # MAKER-INITIAL-DRAWDOWN (1) + CHECKER-INITIAL-DRAWDOWN (1) + MAKER-ACTIVE-PROPOSE (1) + CHECKER-ACTIVE-PROPOSE (1) = 4
+    assert report["specified_combinations"] == 4
+    assert len(report["gaps"]) == 14
+    assert ("MAKER", "BREACH", "AUTHORIZE_DISBURSEMENT") in report["gaps"]
+    assert report["density_score"] == pytest.approx(4 / 18, 0.01)
+
+
+def test_v24_prime_path_maximality_and_coverage():
+    """v2.4 Invariant: Ammann-Offutt Prime Path Synthesis.
+    
+    Prime paths must represent all maximal simple paths and subsume 100% edge coverage,
+    guaranteeing exhaustive traversal of loops and recovery paths.
+    """
+    from symphony_svts.solver import compute_prime_paths
+
+    nodes = [{"id": "Start"}, {"id": "Breach"}, {"id": "Cure"}]
+    edges = [
+        {"source": "Start", "target": "Breach"},
+        {"source": "Breach", "target": "Cure"},
+        {"source": "Cure", "target": "Breach"},  # Cycle!
+    ]
+    g = build_kg(nodes, edges, allow_cycles=True)
+    prime_paths = compute_prime_paths(g)
+
+    # Prime paths must include the loop recovery trajectory
+    assert ["Start", "Breach", "Cure"] in prime_paths
+    assert ["Breach", "Cure", "Breach"] in prime_paths or ["Cure", "Breach", "Cure"] in prime_paths
+
+    # Verify that all edges in g are covered by the prime paths
+    covered_edges = {
+        (path[i], path[i + 1])
+        for path in prime_paths
+        for i in range(len(path) - 1)
+    }
+    assert covered_edges == set(g.edges()), "Prime paths must cover 100% of graph edges"
+
+
+def test_v24_graph_liveness_and_scc_reversibility():
+    """v2.4 Invariant: Graph Liveness & Absence of Dead-End Trap States.
+    
+    Proves that all non-terminal states can reach a compliant state, eliminating
+    irreversible trap states.
+    """
+    from symphony_svts.graph import verify_liveness
+
+    # Graph 1: Unrecoverable trap state
+    nodes_trap = [{"id": "Compliant"}, {"id": "Breach"}, {"id": "DeadEnd"}]
+    edges_trap = [
+        {"source": "Compliant", "target": "Breach"},
+        {"source": "Breach", "target": "DeadEnd"},
+    ]
+    g_trap = build_kg(nodes_trap, edges_trap)
+    res_trap = verify_liveness(g_trap, compliant_state="Compliant")
+    assert res_trap["is_live"] is False
+    assert "DeadEnd" in res_trap["sink_nodes"]
+    assert "Breach" in res_trap["unrecoverable_states"]
+
+    # Graph 2: Fully reversible restorable workflow
+    nodes_live = [{"id": "Compliant"}, {"id": "Breach"}]
+    edges_live = [
+        {"source": "Compliant", "target": "Breach"},
+        {"source": "Breach", "target": "Compliant"},  # Remediated!
+    ]
+    g_live = build_kg(nodes_live, edges_live, allow_cycles=True)
+    res_live = verify_liveness(g_live, compliant_state="Compliant")
+    assert res_live["is_live"] is True
+    assert len(res_live["sink_nodes"]) == 0
+    assert len(res_live["unrecoverable_states"]) == 0
+
+
+def test_v24_differential_aria_codegen_contract():
+    """v2.4 Invariant: Observable Delta Code Generation.
+    
+    Codegen must emit differential UI checks (status/alert percept locators) when
+    an edge defines an observable_delta.
+    """
+    from symphony_svts.behavior import get_relation_behavior
+
+    edge = {
+        "source": "dashboard",
+        "target": "dashboard",
+        "relation": "PROPOSES_COLLATERAL",
+        "observable_delta": {
+            "role": "status",
+            "contains": "Collateral proposed: Pending Verification",
+        },
+    }
+    code = get_relation_behavior(edge)
+    assert 'expect(page.get_by_role("status").filter(has_text="Collateral proposed: Pending Verification")).to_be_visible()' in code
+
+
+def test_v24_observability_engine_layer1_purity_archrule():
+    """v2.4 Invariant: Layer 1 Analysis & Solver must remain pure and free of Playwright dependencies."""
+    (
+        archrule("v24_layer1_analysis_purity")
+        .match("symphony_svts.solver", "symphony_svts.graph")
+        .should_not_import("playwright.*", "pytest.*")
+        .check("symphony_svts")
+    )
+
+

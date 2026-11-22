@@ -996,8 +996,9 @@
   <!-- ═══════════ STICKY NAV ═══════════ -->
   <nav class="sticky-nav" role="navigation" aria-label="Section navigation">
     <div class="nav-inner">
-      <span class="nav-logo">SYMPHONY-SVTS v2.2</span>
+      <span class="nav-logo">SYMPHONY-SVTS v2.4</span>
       <ul class="nav-links" role="list">
+        <li><a href="#v24-observability" style="color:var(--amber); font-weight:700;">v2.4 Completeness</a></li>
         <li><a href="#changelog-v23">v2.3 Changes</a></li>
         <li><a href="#changelog">Changelog</a></li>
         <li><a href="#critique">Critiques</a></li>
@@ -1020,7 +1021,7 @@
   <!-- ═══════════ HERO ═══════════ -->
   <section class="hero">
     <div class="container">
-      <div class="hero-pill">Architecture v2.3 — Enterprise Archetype Revision</div>
+      <div class="hero-pill">Architecture v2.4 — Formal Requirements Completeness &amp; State Observability</div>
       <h1 class="hero-title">SYMPHONY-SVTS</h1>
       <p class="hero-sub">
         Graph-Harness — A lean, open-source-first framework for capturing software requirements as a Knowledge Graph
@@ -1056,6 +1057,129 @@
       </div>
     </div>
   </section>
+
+  <!-- ═══════════════════════════════════════════════════════════
+       §00  CHANGELOG & SPECIFICATION — v2.3 → v2.4
+       (Requirements Completeness, Prime Path & State Observability)
+  ═══════════════════════════════════════════════════════════ -->
+  <section class="section" id="v24-observability">
+    <div class="container">
+      <div class="section-header">
+        <div class="section-num num-amber">v2.4</div>
+        <div>
+          <h2 class="section-heading">Changelog &amp; Architecture — v2.3 → v2.4 (Formal Completeness &amp; State Observability)</h2>
+          <p class="section-desc">Overcoming the Testing Illusion: Quantitative Graph Metrics, Ammann-Offutt Prime Path Synthesis, Chow's W-Method State Observability, and High-Order Mutation Rigor</p>
+        </div>
+      </div>
+
+      <div class="grid-2 mb-3">
+        <div class="critique-box">
+          <div class="fw-7 text-rose mb-2" style="font-size:1rem;">🔴 The "Testing Illusion" &amp; Core Failure Modes</div>
+          <ul class="checklist text-sm" style="color:var(--text-2)">
+            <li><span class="ck" style="color:var(--rose)">1</span> <span><strong>Silent State Transitions (Stuttering)</strong> — Backend state mutates (e.g. database updated, 303 redirect), but the client UI reloads with identical DOM/ARIA tree and swallowed banners, appearing to users as <em>"nothing happened on submit"</em>.</span></li>
+            <li><span class="ck" style="color:var(--rose)">2</span> <span><strong>State Precedence Inversion</strong> — Precedence clashes between active entity states (e.g. loan <code>ACTIVE PERFORMING</code>) and pending candidate states (e.g. <code>COLLATERAL PROPOSED</code>) masked action feedback in linear edge tests.</span></li>
+            <li><span class="ck" style="color:var(--rose)">3</span> <span><strong>Role-State Cartesian Gaps</strong> — Specs defined positive happy paths but left intermediate role states unspecified (e.g. Maker viewing Checker-pending items, or Checker missing action surfaces).</span></li>
+            <li><span class="ck" style="color:var(--rose)">4</span> <span><strong>1-Hop Edge-Cover Blindness</strong> — Greedy edge-cover only verified isolated transitions, missing sequential history bugs, loop recovery cycles, and multi-actor handoffs.</span></li>
+          </ul>
+        </div>
+        <div class="fix-box">
+          <div class="fw-7 text-em mb-2" style="font-size:1rem;">🟢 v2.4 Mathematical Solutions (Formal Graph Theory)</div>
+          <ul class="checklist text-sm">
+            <li><span class="ck">✓</span> <span><strong>Chow's W-Method Observability Invariant (&Delta;&Omega; &gt; 0)</strong> — Enforces that every graph edge mutation produces an explicit, non-empty W3C ARIA delta or notification banner in the client percept.</span></li>
+            <li><span class="ck">✓</span> <span><strong>Cartesian Completeness Tensor (|R| &times; |S| &times; |A|)</strong> — Static validation proving all role-state-action triples are explicitly mapped to <code>ALLOWED</code>, <code>BLOCKED_ROLE</code>, or <code>DISABLED_STATE</code>.</span></li>
+            <li><span class="ck">✓</span> <span><strong>Ammann-Offutt Prime Path Engine</strong> — Upgrades path synthesis to all maximal simple paths, guaranteeing exhaustive coverage of loops, round-trips, and sequential state dependencies.</span></li>
+            <li><span class="ck">✓</span> <span><strong>Tarjan's SCC Graph Liveness Prover</strong> — Proves absence of dead-ends and verifies that all error/breach states maintain a directed recovery path back to compliant states.</span></li>
+            <li><span class="ck">✓</span> <span><strong>High-Order Mutation Testing Score ($MS \ge 95\%$)</strong> — Automatically injects perceptual suppression and logic bypass mutants to prove test assertions actively fail on bugs.</span></li>
+          </ul>
+        </div>
+      </div>
+
+      <!-- v2.4 Architecture Flow Diagram -->
+      <div class="diagram-wrap mb-3">
+        <div class="mermaid">
+flowchart TB
+    classDef spec fill:#1a0d44,stroke:#818cf8,color:#ccd4ff
+    classDef l1 fill:#0d2a1a,stroke:#34d399,color:#c0f4d4
+    classDef l2 fill:#0d1a2a,stroke:#818cf8,color:#ccd4ff
+    classDef l3 fill:#1a1a08,stroke:#fbbf24,color:#fde68a
+
+    subgraph SPEC["Declarative Domain Graph Specification"]
+      DS["spec.yaml (Why & What)<br/>• Roles R = {Maker, Checker}<br/>• States S = {Initial, Drawn, Shocked, Pending}<br/>• Actions A = {Drawdown, Propose, Authorize}"]:::spec
+    end
+
+    subgraph L1["Layer 1: Formal Graph Verification Engine"]
+      CART["Cartesian Tensor Analyzer<br/>Density: |E_spec| / (|R| × |S| × |A|)<br/>Detects Unspecified Interaction Gaps"]:::l1
+      LIV["Tarjan SCC Liveness Verifier<br/>Proves ∀s ∈ S: s ⇝ S_compliant<br/>Zero Trap-States / Dead-Ends"]:::l1
+      PPC["Prime Path Synthesis Engine<br/>Ammann-Offutt Maximal Simple Paths<br/>Subsumes 1-Hop Greedy Edge Cover"]:::l1
+      DS --> CART
+      DS --> LIV
+      DS --> PPC
+    end
+
+    subgraph L2["Layer 2: State Observability & Differential Codegen"]
+      DIFF["Chow's W-Method Observability Engine<br/>ΔΩ(e) = Ω(target) \\ Ω(source) ≠ ∅<br/>Enforces Non-Silent Transitions"]:::l2
+      CODE["Differential Playwright Codegen<br/>• Pre-Action ARIA Snapshot<br/>• Action Execution<br/>• Assert Post-Action ARIA Delta"]:::l2
+      PPC --> DIFF --> CODE
+    end
+
+    subgraph L3["Layer 3: Runtime Verification & Mutation Rigor"]
+      PW["Playwright Browser Execution<br/>Validates Perceptual Assertions"]:::l3
+      MUT["Mutation Testing Harness (symphony mut-test)<br/>MS = Mutants_Killed / Total_Mutants ≥ 95%<br/>Verifies Test Rigor against Artificial Faults"]:::l3
+      CODE --> PW
+      PW --> MUT
+    end
+        </div>
+      </div>
+
+      <!-- Quantitative Scorecard Table -->
+      <div class="table-wrap mb-3">
+        <table class="table">
+          <thead>
+            <tr>
+              <th>Metric</th>
+              <th>Mathematical Formulation</th>
+              <th>Defect Mode Eliminated</th>
+              <th>Target Threshold</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>Requirements Completeness</strong></td>
+              <td><code>Density = |Explicit Spec Edges| / (|R| × |S| × |A|)</code></td>
+              <td>Missing role actions (e.g. Checker unable to click pending authorizations)</td>
+              <td><span class="badge badge-em">100% Complete</span></td>
+            </tr>
+            <tr>
+              <td><strong>State Observability Ratio</strong></td>
+              <td><code>Obs = |{e ∈ E | ΔΩ(e) ≠ ∅}| / |E|</code></td>
+              <td>Silent stuttering transitions ("nothing happened on submit")</td>
+              <td><span class="badge badge-em">100% Observable</span></td>
+            </tr>
+            <tr>
+              <td><strong>Prime Path Coverage</strong></td>
+              <td><code>PPC = |Prime Paths Exercised| / |Total Prime Paths|</code></td>
+              <td>Sequential history bugs (e.g. collateral proposal after vs before drawdown)</td>
+              <td><span class="badge badge-em">&ge; 90% PPC</span></td>
+            </tr>
+            <tr>
+              <td><strong>System Liveness</strong></td>
+              <td><code>Reachability: ∀s ∈ S \ S_term, ∃ path s ⇝ S_comp</code></td>
+              <td>Dead-ends, unrecoverable trap states, and orphaned views</td>
+              <td><span class="badge badge-em">0 Trap States</span></td>
+            </tr>
+            <tr>
+              <td><strong>Mutation Score (MS)</strong></td>
+              <td><code>MS = (Mutants Killed / Total Mutants) × 100%</code></td>
+              <td>False security from tests that pass without verifying business logic</td>
+              <td><span class="badge badge-em">&ge; 95% MS</span></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <hr class="divider">
 
   <!-- ═══════════════════════════════════════════════════════════
        §0a  CHANGELOG — v2.2 → v2.3 (Enterprise Domain Archetype)

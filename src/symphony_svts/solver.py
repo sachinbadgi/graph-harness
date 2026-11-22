@@ -112,3 +112,62 @@ def compute_coverage(g: nx.DiGraph, skeletons: List[TopologySkeleton]) -> Dict[s
         "topologies": sorted(list({s.topology.value for s in skeletons})),
         "count": len(skeletons),
     }
+
+
+def compute_prime_paths(g: nx.DiGraph) -> List[List[str]]:
+    """SVTS Spec v2.4 (Ammann-Offutt): Computes maximal simple paths (Prime Paths)."""
+    prime = [p for s in g.nodes() for t in g.nodes() if s != t for p in nx.all_simple_paths(g, s, t)]
+    for c in nx.simple_cycles(g):
+        for i in range(len(c)):
+            rot = c[i:] + c[:i]
+            prime.append(rot + [rot[0]])
+    prime.sort(key=len, reverse=True)
+    maximal: List[List[str]] = []
+    for p in prime:
+        p_t = tuple(p)
+        if not any(len(p_t) < len(m) and any(m[i : i + len(p_t)] == p for i in range(len(m) - len(p_t) + 1)) for m in maximal) and p not in maximal:
+            maximal.append(p)
+    return maximal
+
+
+def analyze_cartesian_completeness(
+    roles: List[str], states: List[str], actions: List[str], edges: List[Dict[str, Any]]
+) -> Dict[str, Any]:
+    """SVTS Spec v2.4: Computes |R| x |S| x |A| Cartesian completeness and flags gaps."""
+    specified = set()
+    for e in edges:
+        r, s, a = e.get("role") or e.get("actor"), e.get("source"), e.get("action") or e.get("relation")
+        for ro in ([r] if r else roles):
+            if s and a:
+                specified.add((ro, s, a))
+    total = len(roles) * len(states) * len(actions)
+    gaps = [(ro, st, ac) for ro in roles for st in states for ac in actions if (ro, st, ac) not in specified]
+    return {
+        "total_combinations": total,
+        "specified_combinations": total - len(gaps),
+        "density_score": (total - len(gaps)) / total if total else 1.0,
+        "gaps": gaps,
+    }
+
+
+def verify_state_observability(
+    nodes: List[Dict[str, Any]], edges: List[Dict[str, Any]]
+) -> Dict[str, Any]:
+    """SVTS Spec v2.4 (Chow's W-Method): Ensures every state transition has an observable delta."""
+    nmap = {n["id"]: n for n in nodes}
+    silent = [
+        (e.get("source"), e.get("target")) for e in edges
+        if not (
+            e.get("observable_delta")
+            or e.get("invariant")
+            or (nmap.get(e.get("source"), {}).get("aria_snapshot") != nmap.get(e.get("target"), {}).get("aria_snapshot") and nmap.get(e.get("target"), {}).get("aria_snapshot"))
+            or (nmap.get(e.get("source"), {}).get("route") != nmap.get(e.get("target"), {}).get("route") and nmap.get(e.get("target"), {}).get("route"))
+        )
+    ]
+    obs = len(edges) - len(silent)
+    return {
+        "total_edges": len(edges),
+        "observable_edges": obs,
+        "observability_score": obs / len(edges) if edges else 1.0,
+        "silent_transitions": silent,
+    }

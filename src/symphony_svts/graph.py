@@ -57,3 +57,14 @@ def diagnose_failure(
         "critical_edges": cut_edges,
         "isolated_nodes": list(unreachable),
     }
+
+
+def verify_liveness(g: nx.DiGraph, compliant_state: str) -> Dict[str, Any]:
+    """SVTS Spec v2.4: Proves liveness and absence of dead-end trap states using reachability."""
+    sink_nodes = [n for n in g.nodes() if g.out_degree(n) == 0 and not g.nodes[n].get("is_terminal")]
+    unrecoverable = [n for n in g.nodes() if not nx.has_path(g, n, compliant_state)]
+    return {
+        "is_live": len(sink_nodes) == 0 and len(unrecoverable) == 0,
+        "sink_nodes": sink_nodes,
+        "unrecoverable_states": unrecoverable,
+    }
