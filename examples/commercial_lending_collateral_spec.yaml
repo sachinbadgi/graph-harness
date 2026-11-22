@@ -1,0 +1,76 @@
+domain: Commercial_Lending_Collateral_Management
+version: "1.0.0"
+base_url: "http://localhost:8000"
+
+nodes:
+  - id: CorporateLoan
+    type: ServiceDomain
+    service_domain: CorporateLoan
+    control_record: CorporateLoanFacility
+    contract_type: PAM
+    notional: "2000000.00"
+    nominal_rate: "0.055"
+    day_count: "30E360"
+
+  - id: CollateralAssetAdministration
+    type: ServiceDomain
+    service_domain: CollateralAssetAdministration
+    control_record: CollateralAssetAdministrationFacility
+    assets:
+      - asset_id: UST-TREASURY-01
+        asset_class: SOVEREIGN_BOND
+        currency: USD
+        market_value: "3000000.00"
+        credit_rating: AAA
+        maturity_years: "5.0"
+
+  - id: CollateralAllocationManagement
+    type: ServiceDomain
+    service_domain: CollateralAllocationManagement
+    control_record: CollateralAssetAllocation
+    max_ltv_covenant: "0.75"
+
+  - id: LoanDisbursementGate
+    type: ConvergenceGate
+    pattern: "2i"
+    rule: "ACTUS_EXPOSURE_COVERED_BY_CDM_COLLATERAL"
+
+  - id: DisbursedLoanActive
+    type: ContractState
+    state: ACTIVE_PERFORMING
+
+  - id: MarginDeficitAlert
+    type: AlertBarrier
+    pattern: "pi"
+    rule: "LTV_COVENANT_BREACH_ALERT"
+
+edges:
+  - source: CorporateLoan
+    target: CollateralAllocationManagement
+    relation: REQUESTS_ALLOCATION
+    action: POST
+    endpoint: /CollateralAllocationManagement/initiate
+
+  - source: CollateralAssetAdministration
+    target: CollateralAllocationManagement
+    relation: PROVIDES_VALUATION
+    action: PUT
+    endpoint: /CollateralAllocationManagement/evaluate
+
+  - source: CorporateLoan
+    target: LoanDisbursementGate
+    relation: PROPOSES_DRAWDOWN
+
+  - source: CollateralAllocationManagement
+    target: LoanDisbursementGate
+    relation: CERTIFIES_COLLATERAL_COVERAGE
+
+  - source: LoanDisbursementGate
+    target: DisbursedLoanActive
+    relation: PERMITS_DISBURSEMENT
+
+  - source: CollateralAllocationManagement
+    target: MarginDeficitAlert
+    relation: BLOCKED_BY_DEFICIT
+    invariant:
+      expect_alert: "Margin Call: Pledged collateral LTV exceeds 75% covenant threshold"
