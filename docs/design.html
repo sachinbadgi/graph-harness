@@ -1176,6 +1176,35 @@ flowchart TB
           </tbody>
         </table>
       </div>
+
+      <!-- Formal FSM 5-Tuple & Dual Graph Specification -->
+      <div class="grid-2 mb-3">
+        <div class="card">
+          <div class="card-title text-amber mb-2">📐 Chow's FSM 5-Tuple &amp; Output Percept Law</div>
+          <p class="text-sm text-2 mb-2">Formally grounded in Chow's 1978 FSM equivalence theorem. A reactive web system is modeled as $M = (Q, \Sigma, \Gamma, \delta, \lambda)$ where every user action $a \in \Sigma$ must yield a non-empty output percept $\lambda(q, a) \in \Gamma$:</p>
+          <ul class="checklist text-sm">
+            <li><span class="ck">1</span> <span><strong>Structural Landmark Delta:</strong> Primary accessible heading landmark changes: $\text{Heading}(u) \neq \text{Heading}(v)$ (e.g. <code>LoginScreen</code> &rarr; <code>DashboardScreen</code>).</span></li>
+            <li><span class="ck">2</span> <span><strong>Event Announcement Percept:</strong> Transition emits an explicit semantic notification banner: <code>role="status"</code> or <code>role="alert"</code> (e.g. <em>&check; Collateral proposed: Pending Verification</em>).</span></li>
+            <li><span class="ck">3</span> <span><strong>Control State Mutation:</strong> Target action control mutates its accessible state (e.g. button becomes <code>[disabled]</code> or loading spinner appears).</span></li>
+          </ul>
+          <div class="alert-box alert-amber mt-2 text-xs">
+            <strong>Query-Parameter Escape Hatch Rejected:</strong> Changing browser query params (e.g. <code>?status=collateral_proposed</code>) without updating viewport DOM/ARIA content is mathematically caught as an unobservable ghost transition.
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-title text-cyan mb-2">⚡ The Two-Graph Reality (Zero Layer Leakage)</div>
+          <p class="text-sm text-2 mb-2">Clean architectural separation between temporal user navigation and synchronous backend calculation:</p>
+          <ul class="checklist text-sm">
+            <li><span class="ck">A</span> <span><strong>The State Transition Graph (Client Control Flow):</strong> Directed graph of <code>ViewState</code> nodes. Governs what the user sees and clicks in Playwright.</span></li>
+            <li><span class="ck">B</span> <span><strong>The Service Invocation Graph (Backend Functional Flow):</strong> Directed graph of <code>ServiceDomain</code>, <code>ConvergenceGate</code>, and <code>ContractState</code> nodes. Governs ACTUS PAM and FINOS CDM math.</span></li>
+            <li><span class="ck">C</span> <span><strong>Integration Traceability via <code>endpoint:</code></strong> UI action edges declare their backend target (e.g. <code>endpoint: /collateral/propose</code>), linking the two graphs without artificial cross-layer edges.</span></li>
+          </ul>
+          <div class="alert-box alert-em mt-2 text-xs">
+            <strong>Zero Heuristics:</strong> No string guessing on <code>"propose"</code>, <code>"pending"</code>, or <code>"form"</code>. Dual control is enforced via path-based trajectory actor disjointness: $\text{Actor}(e_{\text{propose}}) \cap \text{Actor}(e_{\text{approve}}) = \emptyset$.
+          </div>
+        </div>
+      </div>
     </div>
   </section>
 
