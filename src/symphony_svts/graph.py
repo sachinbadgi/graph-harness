@@ -8,7 +8,7 @@ class CycleDetectedError(ValueError):
     """Raised when the requirements graph contains cycles."""
 
 
-def build_kg(nodes: List[Dict[str, Any]], edges: List[Dict[str, Any]]) -> nx.DiGraph:
+def build_kg(nodes: List[Dict[str, Any]], edges: List[Dict[str, Any]], allow_cycles: bool = False) -> nx.DiGraph:
     """Builds an in-memory DiGraph from node and edge dictionaries."""
     g = nx.DiGraph()
     for node in nodes:
@@ -21,7 +21,8 @@ def build_kg(nodes: List[Dict[str, Any]], edges: List[Dict[str, Any]]) -> nx.DiG
         props = {k: v for k, v in edge.items() if k not in ("source", "target")}
         g.add_edge(source, target, **props)
 
-    validate_dag(g)
+    if not allow_cycles:
+        validate_dag(g)
     return g
 
 

@@ -29,9 +29,12 @@ def test_layer1_graph_engine_must_not_depend_on_upper_layers():
     (
         archrule("layer1_isolation")
         .match("symphony_svts.graph")
+        .may_import("networkx", "networkx.*")
         .should_not_import(
             "symphony_svts.schema",
             "symphony_svts.codegen",
+            "symphony_svts.behavior",
+            "symphony_svts.loader",
             "symphony_svts.plugin",
             "symphony_svts.runtime",
             "playwright.*",
@@ -45,9 +48,12 @@ def test_layer1_solver_must_not_depend_on_upper_layers():
     (
         archrule("layer1_solver_isolation")
         .match("symphony_svts.solver")
+        .may_import("networkx", "networkx.*")
         .should_not_import(
             "symphony_svts.schema",
             "symphony_svts.codegen",
+            "symphony_svts.behavior",
+            "symphony_svts.loader",
             "symphony_svts.plugin",
             "symphony_svts.runtime",
             "playwright.*",
@@ -60,7 +66,7 @@ def test_layer2_codegen_must_not_depend_on_execution_layer():
     """Layer 2 (Domain Schema & Code Gen) may import Layer 1, but must NOT depend on Layer 3."""
     (
         archrule("layer2_no_layer3_dependency")
-        .match("symphony_svts.codegen", "symphony_svts.schema")
+        .match("symphony_svts.codegen", "symphony_svts.schema", "symphony_svts.behavior")
         .should_not_import(
             "symphony_svts.plugin",
             "symphony_svts.runtime",
@@ -94,6 +100,40 @@ def test_no_banned_or_llm_dependencies(banned_package: str):
         archrule(f"no_{banned_package}")
         .match("symphony_svts.*")
         .should_not_import(f"{banned_package}*")
+        .check("symphony_svts")
+    )
+
+
+@pytest.mark.parametrize(
+    "unapproved_dep",
+    [
+        "jsonref",
+        "dirty_equals",
+        "json_logic",
+        "asteval",
+        "simpleeval",
+        "requests",
+        "httpx",
+        "fastapi",
+        "flask",
+    ],
+)
+def test_no_unapproved_third_party_dependencies(unapproved_dep: str):
+    """Enforce lean dependency budget: zero new third-party packages beyond the core 5."""
+    (
+        archrule(f"no_{unapproved_dep}")
+        .match("symphony_svts.*")
+        .should_not_import(f"{unapproved_dep}*")
+        .check("symphony_svts")
+    )
+
+
+def test_framework_must_be_strictly_domain_agnostic():
+    """Framework core (Layer 1, Layer 2, Layer 3) must never import domain-specific code."""
+    (
+        archrule("domain_agnosticism")
+        .match("symphony_svts.*")
+        .should_not_import("example_app.*", "lalkitab.*")
         .check("symphony_svts")
     )
 
@@ -141,12 +181,56 @@ def test_test_suite_minimization_contract():
     assert len(minimized) <= len(all_skeletons), "Minimized suite must be <= total sampled skeletons"
 
 
+def test_svts_synthesis_determinism_contract():
+    """SVTS topology synthesis and code generation must be 100% deterministic and idempotent."""
+    from symphony_svts.codegen import render_skeleton_test
+    nodes = [{"id": "r", "type": "Actor"}, {"id": "p", "type": "ViewState", "route": "/"}]
+    edges = [{"source": "r", "target": "p", "relation": "VISITS"}]
+    g = build_kg(nodes, edges)
+    skels1 = sample_topologies(g)
+    skels2 = sample_topologies(g)
+    assert [s.name for s in skels1] == [s.name for s in skels2]
+    assert render_skeleton_test(skels1[0]) == render_skeleton_test(skels2[0])
+
+
+def test_behavior_registry_extensibility_contract():
+    """Behavior registry must allow dynamic extension without mutating Layer 1 engine."""
+    from symphony_svts.behavior import register_node_handler, get_node_behavior, NODE_HANDLERS
+
+    @register_node_handler("CustomWidget")
+    def custom_handler(node, ctx):
+        return f'# CustomWidget: {node.get("widget_id")}'
+
+    assert "CustomWidget" in NODE_HANDLERS
+    rendered = get_node_behavior({"id": "w1", "type": "CustomWidget", "widget_id": "test_id"})
+    assert rendered == "# CustomWidget: test_id"
+
+
+def test_zero_flake_semantic_locators_invariant():
+    """Default ViewState behavior must emit semantic aria or url checks, never raw brittle CSS selectors."""
+    from symphony_svts.behavior import get_node_behavior
+    code = get_node_behavior({"id": "home", "type": "ViewState", "aria_snapshot": "- heading 'Home'"})
+    assert "to_match_aria_snapshot" in code
+    assert "#" not in code and "//" not in code
+
+
+def test_min_cut_fault_isolation_contract():
+    """Diagnose failure must partition graph such that root cannot reach failed node across critical edges."""
+    nodes = [{"id": "root"}, {"id": "mid"}, {"id": "fail"}]
+    edges = [{"source": "root", "target": "mid"}, {"source": "mid", "target": "fail"}]
+    g = build_kg(nodes, edges)
+    diag = diagnose_failure(g, "fail", "root")
+    assert "critical_edges" in diag
+    assert ("mid", "fail") in diag["critical_edges"]
+    assert "fail" in diag["isolated_nodes"]
+
+
 # ─────────────────────────────────────────────────────────────────────────────
-# 4. LEAN GLUE CODE BUDGET INVARIANT (< 350 Lines Total)
+# 4. LEAN GLUE CODE BUDGET INVARIANT (< 450 Lines Total for v2.3)
 # ─────────────────────────────────────────────────────────────────────────────
 
 def test_lean_glue_code_budget():
-    """The entire framework's glue code must remain lean (< 350 lines across Python source)."""
+    """The entire framework's glue code must remain lean (< 450 lines across Python source)."""
     src_dir = Path(symphony_svts.__file__).parent
     py_files = list(src_dir.glob("*.py"))
     assert len(py_files) > 0
@@ -158,7 +242,217 @@ def test_lean_glue_code_budget():
         code_lines = [line for line in lines if line and not line.startswith("#")]
         total_lines += len(code_lines)
 
-    assert total_lines < 350, (
-        f"Glue code budget exceeded! Expected < 350 LOC, found {total_lines}. "
+    assert total_lines < 450, (
+        f"Glue code budget exceeded! Expected < 450 LOC, found {total_lines}. "
         "Do not over-engineer; keep standard open-source libraries doing the heavy lifting."
     )
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# 5. CORE OBJECTIVE & LAYER RESPONSIBILITY TESTS
+# ─────────────────────────────────────────────────────────────────────────────
+
+def test_requirements_schema_pure_why_and_what_contract():
+    """Layer 2 Schema must strictly capture 'Why & What' semantics without operational code."""
+    (
+        archrule("schema_pure_semantics")
+        .match("symphony_svts.schema")
+        .should_not_import("playwright.*", "pytest.*")
+        .check("symphony_svts")
+    )
+
+    spec_data = {
+        "domain": "SampleWhyWhatDomain",
+        "base_url": "http://127.0.0.1:8000",
+        "nodes": [
+            {"id": "user", "type": "Actor", "role": "customer"},
+            {"id": "catalog", "type": "ViewState", "route": "/catalog", "aria_snapshot": "- heading 'Catalog'"},
+        ],
+        "edges": [
+            {"source": "user", "target": "catalog", "relation": "VIEWS_CATALOG"}
+        ],
+    }
+    spec = DomainSpec(**spec_data)
+    assert spec.domain == "SampleWhyWhatDomain"
+    assert len(spec.nodes) == 2
+    dumped = spec.model_dump()
+    assert "nodes" in dumped and "edges" in dumped
+
+
+def test_codegen_adds_operational_how_contract():
+    """Layer 2 Codegen must translate semantic topology skeletons into valid, executable Playwright tests."""
+    import ast
+    from symphony_svts.codegen import render_skeleton_test
+
+    nodes = [
+        {"id": "actor", "type": "Actor"},
+        {"id": "page_home", "type": "ViewState", "route": "/home", "aria_snapshot": "- heading 'Welcome'"},
+    ]
+    edges = [{"source": "actor", "target": "page_home", "relation": "OPENS"}]
+    g = build_kg(nodes, edges)
+    skel = sample_topologies(g)[0]
+
+    code = render_skeleton_test(skel)
+
+    # 1. Must parse as valid Python AST without syntax errors
+    parsed_ast = ast.parse(code)
+    assert isinstance(parsed_ast, ast.Module)
+
+    # 2. Must inject operational Playwright fixtures and test runner markers
+    assert "import pytest" in code
+    assert "from playwright.sync_api import Page, expect" in code
+    assert "@pytest.mark.one_p" in code or f"@pytest.mark.{skel.topology.value}" in code
+    assert "def test_svts_" in code
+    assert "(page: Page)" in code
+
+    # 3. Must contain operational execution and assertion logic
+    assert 'page.goto("/home")' in code
+    assert 'expect(page.locator("body")).to_match_aria_snapshot' in code
+
+
+def test_behavior_extension_tiers_generic_and_app_specific():
+    """Behavior registry must support both generic defaults and app-specific extensions with fallback."""
+    from symphony_svts.behavior import (
+        get_node_behavior,
+        get_relation_behavior,
+        register_node_handler,
+        register_relation_handler,
+        NODE_HANDLERS,
+        RELATION_HANDLERS,
+    )
+
+    # Tier 1: Generic level default dispatch
+    generic_node = {"id": "v1", "type": "ViewState", "route": "/generic"}
+    generic_code = get_node_behavior(generic_node)
+    assert 'page.goto("/generic")' in generic_code
+
+    # Tier 2: App-specific extension registration
+    @register_node_handler("CustomDomainWidget")
+    def custom_domain_handler(node, ctx):
+        return 'page.locator("#widget").wait_for(state="attached")'
+
+    @register_relation_handler("EXECUTES_CUSTOM_STEP")
+    def custom_rel_handler(edge, ctx):
+        return f'# Custom step iteration: {edge.get("step", 1)}'
+
+    assert "CustomDomainWidget" in NODE_HANDLERS
+    assert "EXECUTES_CUSTOM_STEP" in RELATION_HANDLERS
+
+    app_node = {"id": "widget_view", "type": "CustomDomainWidget"}
+    app_code = get_node_behavior(app_node)
+    assert 'page.locator("#widget").wait_for(state="attached")' in app_code
+
+    app_edge = {"source": "a", "target": "b", "relation": "EXECUTES_CUSTOM_STEP", "step": 5}
+    app_edge_code = get_relation_behavior(app_edge)
+    assert "# Custom step iteration: 5" in app_edge_code
+
+    # Tier 3: Unhandled custom node gracefully falls back to ViewState default
+    unknown_node = {"id": "unknown_box", "type": "NonExistentNodeType", "route": "/fallback"}
+    fallback_code = get_node_behavior(unknown_node)
+    assert 'page.goto("/fallback")' in fallback_code
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# 6. ARCHITECTURAL CAPABILITY CONTRACT TESTS (v2.3 Enterprise Extensions)
+# ─────────────────────────────────────────────────────────────────────────────
+
+def test_gap1_contract_viewstate_form_interaction_codegen():
+    """GAP 1: ViewState with form fields must emit semantic Playwright fill and click actions."""
+    from symphony_svts.behavior import get_node_behavior
+    node = {
+        "id": "scr_input",
+        "type": "ViewState",
+        "route": "/form/new",
+        "form": {
+            "fields": [
+                {"label": "Full Name", "value": "Subject A"},
+                {"label": "Date of Birth", "value": "1985-05-15"},
+            ],
+            "submit_button": "Submit Registration",
+        },
+    }
+    code = get_node_behavior(node)
+    assert 'page.goto("/form/new")' in code
+    assert 'page.get_by_label("Full Name").fill("Subject A")' in code
+    assert 'page.get_by_label("Date of Birth").fill("1985-05-15")' in code
+    assert 'page.get_by_role("button", name="Submit Registration").click()' in code
+
+
+def test_gap2_contract_modular_spec_directory_aggregation(tmp_path):
+    """GAP 2: Spec loader must aggregate modular YAML files into one unified DomainSpec."""
+    from symphony_svts.schema import load_spec_directory
+    (tmp_path / "01_screens.yaml").write_text("""
+nodes:
+  - id: screen_a
+    type: ViewState
+    route: "/a"
+edges: []
+""")
+    (tmp_path / "02_apis.yaml").write_text("""
+nodes:
+  - id: api_b
+    type: Endpoint
+    endpoint: "/b"
+edges:
+  - source: screen_a
+    target: api_b
+    relation: CALLS
+""")
+    spec = load_spec_directory(str(tmp_path), domain="ModularDomain")
+    assert spec.domain == "ModularDomain"
+    assert len(spec.nodes) == 2
+    assert len(spec.edges) == 1
+
+
+def test_gap3_contract_negative_guardrail_invariant_barrier():
+    """GAP 3: Negative guardrails on pi barrier edges must emit semantic alert assertions."""
+    from symphony_svts.behavior import get_relation_behavior
+    edge = {
+        "source": "resource_panel",
+        "target": "resource_panel",
+        "relation": "BLOCKED_BY",
+        "invariant": {
+            "expect_alert": "Anti-Pattern Guardrail: Action forbidden under current security policy"
+        },
+    }
+    code = get_relation_behavior(edge)
+    assert 'expect(page.get_by_role("alert")).to_contain_text("Anti-Pattern Guardrail: Action forbidden under current security policy")' in code
+
+
+def test_gap4_contract_endpoint_payload_assertions():
+    """GAP 4: Endpoint nodes with assert_payload must emit structured JSON validation code."""
+    from symphony_svts.behavior import get_node_behavior
+    node = {
+        "id": "api_calc",
+        "type": "Endpoint",
+        "method": "post",
+        "endpoint": "/api/calculate",
+        "assert_payload": {
+            "status": "success",
+            "score": 100,
+        },
+    }
+    code = get_node_behavior(node)
+    assert "expect(response).to_be_ok()" in code
+    assert 'payload = response.json()' in code
+    assert 'assert payload.get("status") == "success"' in code
+    assert 'assert payload.get("score") == 100' in code
+
+
+def test_gap5_contract_state_graph_cycles_produce_acyclic_trajectories():
+    """GAP 5: State graphs with user loops must be accepted and synthesized into acyclic simple paths."""
+    nodes = [
+        {"id": "scr_input", "type": "ViewState", "route": "/input"},
+        {"id": "scr_review", "type": "ViewState", "route": "/review"},
+    ]
+    edges = [
+        {"source": "scr_input", "target": "scr_review", "relation": "PROCEEDS"},
+        {"source": "scr_review", "target": "scr_input", "relation": "EDITS_INPUT"},  # Cycle!
+    ]
+    # In v2.3, build_kg allows state machine cycles when allow_cycles=True
+    g = build_kg(nodes, edges, allow_cycles=True)
+    skels = sample_topologies(g)
+    assert len(skels) > 0
+    # Every synthesized execution skeleton must be strictly acyclic (simple path)
+    for skel in skels:
+        assert len(skel.path) == len(set(skel.path)), f"Trajectory {skel.path} must be strictly acyclic!"

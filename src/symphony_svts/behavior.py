@@ -27,6 +27,12 @@ def default_viewstate_handler(node: Dict[str, Any], context: Dict[str, Any]) -> 
     lines = []
     if node.get("route"):
         lines.append(f'page.goto("{node["route"]}")')
+    if "form" in node:
+        form = node["form"]
+        for field in form.get("fields", []):
+            lines.append(f'page.get_by_label("{field["label"]}").fill("{field["value"]}")')
+        if form.get("submit_button"):
+            lines.append(f'page.get_by_role("button", name="{form["submit_button"]}").click()')
     if node.get("aria_snapshot"):
         snap = node["aria_snapshot"].strip()
         lines.append(f'expect(page.locator("body")).to_match_aria_snapshot("""\n{snap}\n""")')
@@ -38,7 +44,13 @@ def default_viewstate_handler(node: Dict[str, Any], context: Dict[str, Any]) -> 
 @register_node_handler("Endpoint")
 def default_endpoint_handler(node: Dict[str, Any], context: Dict[str, Any]) -> str:
     method = node.get("method", "get").lower()
-    return f'response = page.request.{method}("{node.get("endpoint", "")}")\nexpect(response).to_be_ok()'
+    lines = [f'response = page.request.{method}("{node.get("endpoint", "")}")', 'expect(response).to_be_ok()']
+    if "assert_payload" in node:
+        lines.append('payload = response.json()')
+        for k, v in node["assert_payload"].items():
+            val_repr = f'"{v}"' if isinstance(v, str) else v
+            lines.append(f'assert payload.get("{k}") == {val_repr}')
+    return "\n".join(lines)
 
 
 @register_node_handler("ExternalService")
@@ -55,6 +67,8 @@ def default_invariant_handler(edge: Dict[str, Any], context: Dict[str, Any]) -> 
     lines = [f'expect(page).to_have_url("{inv["expect_url"]}")'] if inv.get("expect_url") else []
     if inv.get("expect_text"):
         lines.append(f'expect(page.locator("body")).to_contain_text("{inv["expect_text"]}")')
+    if inv.get("expect_alert"):
+        lines.append(f'expect(page.get_by_role("alert")).to_contain_text("{inv["expect_alert"]}")')
     return "\n".join(lines)
 
 

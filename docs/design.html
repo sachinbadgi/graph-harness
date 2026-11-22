@@ -4,9 +4,9 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>SYMPHONY-SVTS v2.2 — Final Architecture Design</title>
+  <title>SYMPHONY-SVTS v2.3 — Enterprise Domain &amp; Archetype Architecture Design</title>
   <meta name="description"
-    content="Final architecture for SYMPHONY-SVTS: a lean, open-source-first framework for graph-driven deterministic test generation using networkx, pytest-playwright, Jinja2, and Hypothesis.">
+    content="Final architecture for SYMPHONY-SVTS: a lean, open-source-first framework for graph-driven deterministic test generation using networkx, pytest-playwright, Jinja2, and Hypothesis. Includes v2.3 Lal Kitab v4 Enterprise Domain Archetype.">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link
@@ -998,6 +998,7 @@
     <div class="nav-inner">
       <span class="nav-logo">SYMPHONY-SVTS v2.2</span>
       <ul class="nav-links" role="list">
+        <li><a href="#changelog-v23">v2.3 Changes</a></li>
         <li><a href="#changelog">Changelog</a></li>
         <li><a href="#critique">Critiques</a></li>
         <li><a href="#overview">Overview</a></li>
@@ -1008,6 +1009,7 @@
         <li><a href="#gcl">GCL</a></li>
         <li><a href="#quickstart">Quick Start</a></li>
         <li><a href="#workflow">Workflow</a></li>
+        <li><a href="#archetype-enterprise">Enterprise Archetype</a></li>
         <li><a href="#code-gen">Code Gen</a></li>
         <li><a href="#coverage">Coverage</a></li>
         <li><a href="#phases">Phases</a></li>
@@ -1018,7 +1020,7 @@
   <!-- ═══════════ HERO ═══════════ -->
   <section class="hero">
     <div class="container">
-      <div class="hero-pill">Architecture v2.2 — Final Revision</div>
+      <div class="hero-pill">Architecture v2.3 — Enterprise Archetype Revision</div>
       <h1 class="hero-title">SYMPHONY-SVTS</h1>
       <p class="hero-sub">
         Graph-Harness — A lean, open-source-first framework for capturing software requirements as a Knowledge Graph
@@ -1056,7 +1058,47 @@
   </section>
 
   <!-- ═══════════════════════════════════════════════════════════
-       §0  CHANGELOG — v2.1 → v2.2
+       §0a  CHANGELOG — v2.2 → v2.3 (Enterprise Domain Archetype)
+  ═══════════════════════════════════════════════════════════ -->
+  <section class="section" id="changelog-v23">
+    <div class="container">
+      <div class="section-header">
+        <div class="section-num num-em">Δ+</div>
+        <div>
+          <h2 class="section-heading">Changelog — v2.2 → v2.3 (Enterprise Domain &amp; Lal Kitab Archetype)</h2>
+          <p class="section-desc">Audited against /Users/sachinbadgi/code/lal-kitab-v4 application requirements — 5 critical real-world gaps closed with 0 new third-party dependencies</p>
+        </div>
+      </div>
+
+      <div class="grid-2 mb-3">
+        <div class="critique-box">
+          <div class="fw-7 text-rose mb-2" style="font-size:1rem;">🔴 5 Real-World Gaps Identified in v2.2</div>
+          <ul class="checklist text-sm" style="color:var(--text-2)">
+            <li><span class="ck" style="color:var(--rose)">1</span> <span><strong>No Form Interaction Semantics</strong> — <code>ViewState</code> only handled <code>page.goto()</code> and snapshots. Forms with DatePickers, TimePickers, coordinate bounds, and inputs could not be filled or submitted.</span></li>
+            <li><span class="ck" style="color:var(--rose)">2</span> <span><strong>Monolithic Spec Constraint</strong> — <code>DomainSpec</code> required a single YAML file, failing on modular multi-file BIAN architectures (e.g. <code>ux_screens.yaml</code>, <code>service_domains.yaml</code>).</span></li>
+            <li><span class="ck" style="color:var(--rose)">3</span> <span><strong>Shallow API Verification</strong> — <code>Endpoint</code> only verified <code>expect(response).to_be_ok()</code>, lacking structural or deep mathematical payload checks.</span></li>
+            <li><span class="ck" style="color:var(--rose)">4</span> <span><strong>Weak Negative Invariant Guards</strong> — <code>pi</code> topology only checked simple URL redirects/text, unable to assert business anti-patterns (e.g. forbidden malefic remedies).</span></li>
+            <li><span class="ck" style="color:var(--rose)">5</span> <span><strong>Static DAG Rejection of State Cycles</strong> — Real apps loop (Form $\leftrightarrow$ Validation Error, Chart $\leftrightarrow$ Varshphal), causing naive static DAG checks to reject valid specifications.</span></li>
+          </ul>
+        </div>
+        <div class="fix-box">
+          <div class="fw-7 text-em mb-2" style="font-size:1rem;">🟢 v2.3 Solutions (Open-Source First · 0 New Dependencies)</div>
+          <ul class="checklist text-sm">
+            <li><span class="ck">✓</span> <span><strong>Semantic Form Engine</strong> — Form fields mapped via <code>pytest-playwright</code>'s zero-flake accessibility locators: <code>page.get_by_label()</code>, <code>fill()</code>, <code>select_option()</code>, and <code>get_by_role("button")</code>.</span></li>
+            <li><span class="ck">✓</span> <span><strong>Multi-File Spec Aggregator</strong> — Directory spec scanner merging modular requirements into a unified in-memory graph without third-party package overhead.</span></li>
+            <li><span class="ck">✓</span> <span><strong>Deep Payload Assertions</strong> — Pydantic/dict subset matching for complex astrological/financial calculation responses on <code>Endpoint</code> nodes.</span></li>
+            <li><span class="ck">✓</span> <span><strong>Semantic Guardrail Verification</strong> — Enhanced <code>pi</code> barrier handler asserting domain alert dialogs, validation banners, and HTTP 422 rejections.</span></li>
+            <li><span class="ck">✓</span> <span><strong>Temporal Trajectory Acyclicity</strong> — Relaxed static graph to general <code>DiGraph</code> while guaranteeing strictly acyclic execution traces via <code>nx.all_simple_paths</code>.</span></li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <hr class="divider">
+
+  <!-- ═══════════════════════════════════════════════════════════
+       §0b  CHANGELOG — v2.1 → v2.2
   ═══════════════════════════════════════════════════════════ -->
   <section class="section" id="changelog">
     <div class="container">
@@ -1498,7 +1540,7 @@ flowchart LR
           </tbody>
         </table>
         <p class="text-xs text-muted mt-2" style="text-align:center;font-weight:600;">
-          Total framework glue code: <span style="color:var(--emerald)">~200 lines of Python</span> + ~50
+          Total framework glue code: <span style="color:var(--emerald)">&lt; 450 lines of Python</span> (v2.3: includes semantic form actions, directory spec loader, and payload assertions) + ~50
           lines of Jinja2 templates — the rest is open source.
         </p>
       </div>
@@ -2455,6 +2497,102 @@ flowchart LR
         expect(page.<span class="fn">locator</span>(<span class="str">'[data-testid="ok"]'</span>)).<span class="fn">to_be_visible</span>()
     <span class="kw">else</span>:
         expect(page.<span class="fn">locator</span>(<span class="str">'[data-testid="breach"]'</span>)).<span class="fn">to_be_visible</span>()</pre>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <hr class="divider">
+
+  <!-- ═══════════════════════════════════════════════════════════
+       §10b ENTERPRISE ARCHETYPE (Lal Kitab v4 Calculation & Safeguards)
+  ═══════════════════════════════════════════════════════════ -->
+  <section class="section" id="archetype-enterprise">
+    <div class="container">
+      <div class="section-header">
+        <div class="section-num num-em">10b</div>
+        <div>
+          <h2 class="section-heading">Enterprise Archetype — Form Actions, Deep Payloads &amp; Security Safeguards</h2>
+          <p class="section-desc">Complex real-world domain capabilities: accessible multi-field forms, response payload assertions, and negative policy guardrails</p>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-title"><span class="dot" style="background:var(--cyan)"></span><span
+              class="text-cyan">Enterprise Requirements Graph (enterprise_spec.yaml)</span></div>
+          <pre><span class="cm"># enterprise_spec.yaml — Enterprise Domain Archetype</span>
+<span class="vr">domain</span>: <span class="str">"Enterprise_Platform"</span>
+<span class="vr">base_url</span>: <span class="str">"http://127.0.0.1:8000"</span>
+
+<span class="vr">nodes</span>:
+  - <span class="vr">id</span>: <span class="str">role_user</span>
+    <span class="vr">type</span>: <span class="str">Actor</span>
+    <span class="vr">role</span>: <span class="str">registered_user</span>
+
+  - <span class="vr">id</span>: <span class="str">scr_registration</span>
+    <span class="vr">type</span>: <span class="str">ViewState</span>
+    <span class="vr">route</span>: <span class="str">"/register"</span>
+    <span class="vr">form</span>:
+      <span class="vr">fields</span>:
+        - <span class="vr">label</span>: <span class="str">"Full Name"</span>
+          <span class="vr">value</span>: <span class="str">"Jane Doe"</span>
+        - <span class="vr">label</span>: <span class="str">"Email Address"</span>
+          <span class="vr">value</span>: <span class="str">"jane@example.com"</span>
+        - <span class="vr">label</span>: <span class="str">"Department"</span>
+          <span class="vr">value</span>: <span class="str">"Finance"</span>
+      <span class="vr">submit_button</span>: <span class="str">"Submit Registration"</span>
+
+  - <span class="vr">id</span>: <span class="str">api_validate</span>
+    <span class="vr">type</span>: <span class="str">Endpoint</span>
+    <span class="vr">method</span>: <span class="str">"post"</span>
+    <span class="vr">endpoint</span>: <span class="str">"/api/validate"</span>
+    <span class="vr">assert_payload</span>:
+      <span class="vr">status</span>: <span class="str">"success"</span>
+      <span class="vr">verified</span>: <span class="kw">true</span>
+
+  - <span class="vr">id</span>: <span class="str">scr_restricted_panel</span>
+    <span class="vr">type</span>: <span class="str">ViewState</span>
+    <span class="vr">route</span>: <span class="str">"/restricted"</span>
+
+<span class="vr">edges</span>:
+  - <span class="vr">source</span>: <span class="str">scr_registration</span>
+    <span class="vr">target</span>: <span class="str">api_validate</span>
+    <span class="vr">relation</span>: <span class="str">SUBMITS_TO</span>
+
+  - <span class="vr">source</span>: <span class="str">scr_restricted_panel</span>
+    <span class="vr">target</span>: <span class="str">scr_restricted_panel</span>
+    <span class="vr">relation</span>: <span class="str">BLOCKED_BY</span>
+    <span class="vr">invariant</span>:
+      <span class="vr">expect_alert</span>: <span class="str">"Security Guardrail: Access forbidden under current organization policy"</span></pre>
+        </div>
+
+        <div class="card">
+          <div class="card-title"><span class="dot" style="background:var(--emerald)"></span><span
+              class="text-em">Generated Semantic Playwright Test</span></div>
+          <pre><span class="cm"># Generated by SYMPHONY-SVTS: Topology pi</span>
+<span class="kw">import</span> pytest
+<span class="kw">from</span> playwright.sync_api <span class="kw">import</span> Page, expect
+
+<span class="dec">@pytest.mark.pi</span>
+<span class="kw">def</span> <span class="fn">test_svts_pi_security_guardrail_breach</span>(page: Page):
+    <span class="str">"""Verifies domain safeguard rejects unauthorized policy breach."""</span>
+    <span class="cm"># Step 1: Fill registration via zero-flake semantic locators</span>
+    page.<span class="fn">goto</span>(<span class="str">"/register"</span>)
+    page.<span class="fn">get_by_label</span>(<span class="str">"Full Name"</span>).<span class="fn">fill</span>(<span class="str">"Jane Doe"</span>)
+    page.<span class="fn">get_by_label</span>(<span class="str">"Email Address"</span>).<span class="fn">fill</span>(<span class="str">"jane@example.com"</span>)
+    page.<span class="fn">get_by_role</span>(<span class="str">"button"</span>, name=<span class="str">"Submit Registration"</span>).<span class="fn">click</span>()
+
+    <span class="cm"># Step 2: Attempt restricted access</span>
+    page.<span class="fn">goto</span>(<span class="str">"/restricted"</span>)
+
+    <span class="cm"># Invariant Barrier Assertion</span>
+    expect(page.<span class="fn">get_by_role</span>(<span class="str">"alert"</span>)).<span class="fn">to_contain_text</span>(
+        <span class="str">"Security Guardrail: Access forbidden under current organization policy"</span>
+    )</pre>
+          <p class="text-xs text-muted mt-2" style="text-align:center;font-weight:600;">
+            Zero custom CSS/XPath selectors. 100% W3C accessibility semantic compliance.
+          </p>
         </div>
       </div>
     </div>
