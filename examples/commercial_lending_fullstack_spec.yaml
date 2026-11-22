@@ -1,0 +1,131 @@
+domain: Commercial_Lending_FullStack
+version: "1.0.0"
+base_url: "http://localhost:8000"
+
+nodes:
+  # --- Backend Financial Domain Nodes ---
+  - id: CorporateLoan
+    type: ServiceDomain
+    service_domain: CorporateLoan
+    control_record: CorporateLoanFacility
+    contract_type: PAM
+    notional: "2000000.00"
+    nominal_rate: "0.055"
+    day_count: "30E360"
+
+  - id: CollateralAssetAdministration
+    type: ServiceDomain
+    service_domain: CollateralAssetAdministration
+    control_record: CollateralAssetAdministrationFacility
+    assets:
+      - asset_id: UST-TREASURY-01
+        asset_class: SOVEREIGN_BOND
+        currency: USD
+        market_value: "3000000.00"
+        credit_rating: AAA
+        maturity_years: "5.0"
+
+  - id: CollateralAllocationManagement
+    type: ServiceDomain
+    service_domain: CollateralAllocationManagement
+    control_record: CollateralAssetAllocation
+    max_ltv_covenant: "0.75"
+
+  - id: LoanDisbursementGate
+    type: ConvergenceGate
+    pattern: "2i"
+    rule: "ACTUS_EXPOSURE_COVERED_BY_CDM_COLLATERAL"
+
+  - id: DisbursedLoanActive
+    type: ContractState
+    state: ACTIVE_PERFORMING
+
+  - id: MarginDeficitAlert
+    type: AlertBarrier
+    pattern: "pi"
+    rule: "LTV_COVENANT_BREACH_ALERT"
+
+  # --- Full-Stack UI ViewState Nodes ---
+  - id: LendingCockpitScreen
+    type: ViewState
+    properties:
+      route: "/"
+      aria_snapshot: |
+        - heading "Commercial Lending & Collateral Cockpit" [level=1]
+        - heading "Corporate Loan Facility" [level=2]
+        - button "Request $2M Drawdown"
+        - heading "Pledged Collateral Assets" [level=2]
+        - button "Simulate Market Price Shock (-20%)"
+
+  - id: DisbursedLoanScreen
+    type: ViewState
+    properties:
+      route: "/?status=disbursed"
+      aria_snapshot: |
+        - heading "Commercial Lending & Collateral Cockpit" [level=1]
+        - heading "Corporate Loan Facility" [level=2]
+        - status "ACTIVE PERFORMING"
+        - heading "Pledged Collateral Assets" [level=2]
+        - button "Simulate Market Price Shock (-20%)"
+
+  - id: CovenantBreachAlertScreen
+    type: ViewState
+    properties:
+      route: "/?status=shocked"
+      aria_snapshot: |
+        - heading "Commercial Lending & Collateral Cockpit" [level=1]
+        - alert: "Margin Call Deficit: Pledged collateral LTV (81.63%) exceeds 75.00% covenant! Shortfall: $216,666.67"
+        - heading "Corporate Loan Facility" [level=2]
+        - button "Request $2M Drawdown" [disabled]
+        - heading "Pledged Collateral Assets" [level=2]
+
+edges:
+  # Backend edges
+  - source: CorporateLoan
+    target: CollateralAllocationManagement
+    relation: REQUESTS_ALLOCATION
+    action: POST
+    endpoint: /CollateralAllocationManagement/initiate
+
+  - source: CollateralAssetAdministration
+    target: CollateralAllocationManagement
+    relation: PROVIDES_VALUATION
+    action: PUT
+    endpoint: /CollateralAllocationManagement/evaluate
+
+  - source: CorporateLoan
+    target: LoanDisbursementGate
+    relation: PROPOSES_EXPOSURE
+    action: EVALUATE
+
+  - source: CollateralAllocationManagement
+    target: LoanDisbursementGate
+    relation: PROVIDES_COVERAGE
+    action: EVALUATE
+
+  - source: LoanDisbursementGate
+    target: DisbursedLoanActive
+    relation: TRANSITIONS_TO
+    action: EXECUTE_IED
+    endpoint: /CorporateLoan/disburse
+
+  - source: CollateralAllocationManagement
+    target: MarginDeficitAlert
+    relation: TRIGGERS_ON_DEFICIT
+    action: NOTIFY_COVENANT_BREACH
+    invariant:
+      rule: "CURRENT_LTV <= 0.75"
+      on_violation: "RAISE_MARGIN_CALL"
+
+  # Full-Stack UI Transitions
+  - source: LendingCockpitScreen
+    target: DisbursedLoanScreen
+    relation: TRANSITIONS_TO
+    action: CLICKS_DRAWDOWN
+    endpoint: /drawdown
+
+  - source: DisbursedLoanScreen
+    target: CovenantBreachAlertScreen
+    relation: TRANSITIONS_TO
+    action: CLICKS_MARKET_SHOCK
+    endpoint: /shock
