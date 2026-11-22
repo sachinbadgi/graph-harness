@@ -188,36 +188,31 @@ class LendingAppModel:
     </style>
 </head>
 <body>
-    <main>
-        <h1>Commercial Lending & Collateral Cockpit</h1>
-        {alert_html}
-        <section aria-labelledby="loan-heading">
-            <h2 id="loan-heading">Corporate Loan Facility</h2>
-            <div class="metric">Facility ID: <strong>{loan["contract_id"]}</strong></div>
-            <div class="metric">Notional Limit: <strong>${notional:,.2f}</strong></div>
-            <div class="metric">Interest Rate: <strong>5.50% Fixed</strong></div>
-            <div class="metric">Outstanding Balance: <strong>${nom_val:,.2f}</strong></div>
-            {status_html}
-            <div>
-                {button_form}
-            </div>
-        </section>
+    <h1>Commercial Lending & Collateral Cockpit</h1>
+    {alert_html}
+    <div>
+        <h2>Corporate Loan Facility</h2>
+        <div class="metric">Facility ID: <strong>{loan["contract_id"]}</strong></div>
+        <div class="metric">Notional Limit: <strong>${notional:,.2f}</strong></div>
+        <div class="metric">Interest Rate: <strong>5.50% Fixed</strong></div>
+        <div class="metric">Outstanding Balance: <strong>${nom_val:,.2f}</strong></div>
+        {status_html}
+        <div>
+            {button_form}
+        </div>
+    </div>
 
-        <section aria-labelledby="collateral-heading">
-            <h2 id="collateral-heading">Pledged Collateral Assets</h2>
-            <div class="metric">Asset: <strong>{collateral["asset_id"]} (US Sovereign Bond, AAA)</strong></div>
-            <div class="metric">Market Value: <strong>${mkt_val:,.2f}</strong></div>
-            <div class="metric">FINOS CDM Haircut: <strong>2.00%</strong></div>
-            <div class="metric">Net Collateral Value: <strong>${net_val:,.2f}</strong></div>
-            <div class="metric">Current LTV: <strong>{ltv_val:.2f}%</strong> (Max Covenant: {cov_val:.2f}%)</div>
-            <form action="/shock" method="POST" style="margin: 12px 0;">
-                <button type="submit">Simulate Market Price Shock (-20%)</button>
-            </form>
-            <form action="/reset" method="POST" style="margin: 12px 0;">
-                <button type="submit">Reset Baseline</button>
-            </form>
-        </section>
-    </main>
+    <div>
+        <h2>Pledged Collateral Assets</h2>
+        <div class="metric">Asset: <strong>{collateral["asset_id"]} (US Sovereign Bond, AAA)</strong></div>
+        <div class="metric">Market Value: <strong>${mkt_val:,.2f}</strong></div>
+        <div class="metric">FINOS CDM Haircut: <strong>2.00%</strong></div>
+        <div class="metric">Net Collateral Value: <strong>${net_val:,.2f}</strong></div>
+        <div class="metric">Current LTV: <strong>{ltv_val:.2f}%</strong> (Max Covenant: {cov_val:.2f}%)</div>
+        <form action="/shock" method="POST" style="margin: 12px 0;">
+            <button type="submit">Simulate Market Price Shock (-20%)</button>
+        </form>
+    </div>
 </body>
 </html>"""
 

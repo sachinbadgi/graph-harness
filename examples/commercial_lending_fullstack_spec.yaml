@@ -64,7 +64,7 @@ nodes:
       aria_snapshot: |
         - heading "Commercial Lending & Collateral Cockpit" [level=1]
         - heading "Corporate Loan Facility" [level=2]
-        - status "ACTIVE PERFORMING"
+        - status: ACTIVE PERFORMING
         - heading "Pledged Collateral Assets" [level=2]
         - button "Simulate Market Price Shock (-20%)"
 
