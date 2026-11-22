@@ -10,6 +10,14 @@ from symphony_svts.finance.actus import (
     ActusCLM,
     ContractPerformance,
 )
+from symphony_svts.finance.cdm import (
+    AssetClass,
+    CollateralAsset,
+    EligibleCollateralSchedule,
+    HaircutMatrix,
+    CdmCollateralEvaluator,
+    MarginStatus,
+)
 
 __all__ = [
     "ActusContractState",
@@ -17,4 +25,10 @@ __all__ = [
     "ActusPAM",
     "ActusCLM",
     "ContractPerformance",
+    "AssetClass",
+    "CollateralAsset",
+    "EligibleCollateralSchedule",
+    "HaircutMatrix",
+    "CdmCollateralEvaluator",
+    "MarginStatus",
 ]
