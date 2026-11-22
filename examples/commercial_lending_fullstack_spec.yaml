@@ -45,7 +45,53 @@ nodes:
     pattern: "pi"
     rule: "LTV_COVENANT_BREACH_ALERT"
 
+  # --- Maker-Checker Governance & Role Nodes ---
+  - id: RoleMaker
+    type: Role
+    role: MAKER
+    properties:
+      role: MAKER
+
+  - id: RoleChecker
+    type: Role
+    role: CHECKER
+    properties:
+      role: CHECKER
+
   # --- Full-Stack UI ViewState Nodes ---
+  - id: LoginScreen
+    type: ViewState
+    properties:
+      route: "/login"
+      aria_snapshot: |
+        - heading "Institutional Single Sign-On (SSO) Portal" [level=1]
+        - text: "Select Institutional Persona to Authenticate"
+        - button "Sign in as Maker (Credit Analyst)"
+        - button "Sign in as Checker (Risk Officer)"
+
+  - id: MakerDashboardScreen
+    type: ViewState
+    properties:
+      route: "/dashboard"
+      aria_snapshot: |
+        - heading "Commercial Lending & Collateral Cockpit" [level=1]
+        - status: "Active Role: Maker"
+        - heading "Corporate Loan Facility" [level=2]
+        - button "Propose $2M Drawdown"
+        - heading "Pledged Collateral Assets" [level=2]
+        - button "Propose Curative Collateral"
+
+  - id: CheckerApprovalQueueScreen
+    type: ViewState
+    properties:
+      route: "/dashboard"
+      aria_snapshot: |
+        - heading "Commercial Lending & Collateral Cockpit" [level=1]
+        - status: "Active Role: Checker"
+        - heading "Pending Authorizations (Four-Eyes Principle)" [level=2]
+        - button "Authorize Disbursement"
+        - button "Authorize Collateral Allocation"
+
   - id: LendingCockpitScreen
     type: ViewState
     properties:
@@ -173,3 +219,22 @@ edges:
     relation: TRANSITIONS_TO
     action: PLEDGES_CURATIVE_COLLATERAL
     endpoint: /collateral/create
+
+  # Dual-Control & Maker-Checker Transitions
+  - source: RoleMaker
+    target: MakerDashboardScreen
+    relation: AUTHENTICATES
+    action: AUTHENTICATES
+    endpoint: /login
+
+  - source: RoleChecker
+    target: CheckerApprovalQueueScreen
+    relation: AUTHENTICATES
+    action: AUTHENTICATES
+    endpoint: /login
+
+  - source: MakerDashboardScreen
+    target: CheckerApprovalQueueScreen
+    relation: SUBMITS_PROPOSAL
+    action: SUBMITS_PROPOSAL
+    endpoint: /dashboard

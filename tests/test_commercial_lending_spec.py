@@ -109,3 +109,72 @@ def test_commercial_lending_collateral_creation_spec():
     edge_cured = g.get_edge_data("CovenantBreachAlertScreen", "CovenantCuredScreen")
     assert edge_cured.get("action") == "PLEDGES_CURATIVE_COLLATERAL"
 
+
+def test_commercial_lending_maker_checker_spec():
+    """Verify Maker-Checker roles, dual-control ViewStates, and authentication transitions."""
+    with open(SPEC_PATH, "r", encoding="utf-8") as f:
+        data = yaml.safe_load(f)
+
+    spec = DomainSpec(**data)
+    nodes_by_id = {n["id"]: n for n in spec.nodes}
+    g = build_kg(spec.nodes, spec.edges)
+
+    # 1. Role nodes exist in spec: RoleMaker (role: "MAKER"), RoleChecker (role: "CHECKER")
+    assert "RoleMaker" in nodes_by_id, "Missing RoleMaker node"
+    assert "RoleChecker" in nodes_by_id, "Missing RoleChecker node"
+    assert nodes_by_id["RoleMaker"].get("role") == "MAKER" or nodes_by_id["RoleMaker"].get("properties", {}).get("role") == "MAKER"
+    assert nodes_by_id["RoleChecker"].get("role") == "CHECKER" or nodes_by_id["RoleChecker"].get("properties", {}).get("role") == "CHECKER"
+
+    # 2. ViewState screens exist:
+    # LoginScreen (route: "/login") with non-empty aria_snapshot containing SSO sign-in options.
+    assert "LoginScreen" in nodes_by_id, "Missing LoginScreen node"
+    login_node = nodes_by_id["LoginScreen"]
+    assert login_node.get("type") == "ViewState"
+    login_props = login_node.get("properties", {})
+    login_route = login_props.get("route") or login_node.get("route")
+    assert login_route == "/login"
+    login_aria = login_props.get("aria_snapshot") or login_node.get("aria_snapshot")
+    assert login_aria and len(login_aria.strip()) > 0
+    assert any(term in login_aria.lower() for term in ["sso", "sign in", "login", "maker", "checker"])
+
+    # MakerDashboardScreen (route: "/dashboard") with non-empty aria_snapshot showing Active Role: Maker and proposal controls.
+    assert "MakerDashboardScreen" in nodes_by_id, "Missing MakerDashboardScreen node"
+    maker_node = nodes_by_id["MakerDashboardScreen"]
+    assert maker_node.get("type") == "ViewState"
+    maker_props = maker_node.get("properties", {})
+    maker_route = maker_props.get("route") or maker_node.get("route")
+    assert maker_route == "/dashboard"
+    maker_aria = maker_props.get("aria_snapshot") or maker_node.get("aria_snapshot")
+    assert maker_aria and len(maker_aria.strip()) > 0
+    assert "Maker" in maker_aria
+    assert any(term in maker_aria.lower() for term in ["propose", "proposal", "drawdown", "pledge"])
+
+    # CheckerApprovalQueueScreen (route: "/dashboard") with non-empty aria_snapshot showing Active Role: Checker and authorization actions.
+    assert "CheckerApprovalQueueScreen" in nodes_by_id, "Missing CheckerApprovalQueueScreen node"
+    checker_node = nodes_by_id["CheckerApprovalQueueScreen"]
+    assert checker_node.get("type") == "ViewState"
+    checker_props = checker_node.get("properties", {})
+    checker_route = checker_props.get("route") or checker_node.get("route")
+    assert checker_route == "/dashboard"
+    checker_aria = checker_props.get("aria_snapshot") or checker_node.get("aria_snapshot")
+    assert checker_aria and len(checker_aria.strip()) > 0
+    assert "Checker" in checker_aria
+    assert any(term in checker_aria.lower() for term in ["authorize", "approval", "approve", "pending"])
+
+    # 3. UI transition edges exist:
+    # RoleMaker -> MakerDashboardScreen (action: "AUTHENTICATES")
+    assert g.has_edge("RoleMaker", "MakerDashboardScreen"), "Missing edge RoleMaker -> MakerDashboardScreen"
+    edge_maker_auth = g.get_edge_data("RoleMaker", "MakerDashboardScreen")
+    assert edge_maker_auth.get("action") == "AUTHENTICATES"
+
+    # RoleChecker -> CheckerApprovalQueueScreen (action: "AUTHENTICATES")
+    assert g.has_edge("RoleChecker", "CheckerApprovalQueueScreen"), "Missing edge RoleChecker -> CheckerApprovalQueueScreen"
+    edge_checker_auth = g.get_edge_data("RoleChecker", "CheckerApprovalQueueScreen")
+    assert edge_checker_auth.get("action") == "AUTHENTICATES"
+
+    # MakerDashboardScreen -> CheckerApprovalQueueScreen (action: "SUBMITS_PROPOSAL")
+    assert g.has_edge("MakerDashboardScreen", "CheckerApprovalQueueScreen"), "Missing edge MakerDashboardScreen -> CheckerApprovalQueueScreen"
+    edge_proposal = g.get_edge_data("MakerDashboardScreen", "CheckerApprovalQueueScreen")
+    assert edge_proposal.get("action") == "SUBMITS_PROPOSAL"
+
+
