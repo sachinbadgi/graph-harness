@@ -79,6 +79,38 @@ nodes:
         - button "Request $2M Drawdown" [disabled]
         - heading "Pledged Collateral Assets" [level=2]
 
+  - id: PledgeCollateralFormScreen
+    type: ViewState
+    properties:
+      route: "/#pledge-collateral"
+      aria_snapshot: |
+        - heading "Commercial Lending & Collateral Cockpit" [level=1]
+        - heading "Pledge New Collateral Asset" [level=2]
+        - combobox "Asset Type"
+        - textbox "Market Value ($)"
+        - textbox "Credit Rating (Optional)"
+        - button "Pledge Collateral Asset"
+
+  - id: CollateralEligibilityRejectionAlertScreen
+    type: ViewState
+    properties:
+      route: "/?error=ineligible"
+      aria_snapshot: |
+        - heading "Commercial Lending & Collateral Cockpit" [level=1]
+        - alert: "Collateral Ineligible: Credit rating BB is below required investment grade BBB"
+        - heading "Pledge New Collateral Asset" [level=2]
+        - button "Pledge Collateral Asset"
+
+  - id: CovenantCuredScreen
+    type: ViewState
+    properties:
+      route: "/?status=cured"
+      aria_snapshot: |
+        - heading "Commercial Lending & Collateral Cockpit" [level=1]
+        - status: "Covenant Restored: Collateral pledged successfully. Current LTV (72.73%) compliant."
+        - heading "Corporate Loan Facility" [level=2]
+        - button "Request $2M Drawdown"
+
 edges:
   # Backend edges
   - source: CorporateLoan
@@ -129,3 +161,15 @@ edges:
     relation: TRANSITIONS_TO
     action: CLICKS_MARKET_SHOCK
     endpoint: /shock
+
+  - source: LendingCockpitScreen
+    target: CollateralEligibilityRejectionAlertScreen
+    relation: TRANSITIONS_TO
+    action: PLEDGES_INVALID_COLLATERAL
+    endpoint: /collateral/create
+
+  - source: CovenantBreachAlertScreen
+    target: CovenantCuredScreen
+    relation: TRANSITIONS_TO
+    action: PLEDGES_CURATIVE_COLLATERAL
+    endpoint: /collateral/create
