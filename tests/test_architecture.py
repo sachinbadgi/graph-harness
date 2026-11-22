@@ -654,7 +654,7 @@ def test_v24_chow_fsm_output_percept_law():
 
 
 def test_v24_query_parameter_escape_hatch_rejection():
-    """v2.4 Contract: Query-Parameter Escape Hatch Rejection.
+    """v2.4 ArchUnit Invariant (FAILS until implemented): Query-Parameter Escape Hatch Rejection.
     
     A transition that only alters URL query parameters (e.g. ?status=collateral_proposed)
     without mutating the ARIA tree or emitting an event percept MUST be rejected
@@ -680,14 +680,13 @@ def test_v24_query_parameter_escape_hatch_rejection():
         {"source": "Dash_Base", "target": "Dash_QueryParamOnly", "action": "SUBMIT_PROPOSAL"}
     ]
 
-    # Must detect that although route has a query param, the primary heading & content did not mutate
-    # without an observable delta
     report = verify_state_observability(nodes, edges)
-    # When route differs only by query string and aria_snapshot is identical, it requires an observable_delta
-    # To enforce this, verify that a transition without observable delta on identical snapshot is flagged
-    assert report["total_edges"] == 1
-    # Verify that query-param only update without delta or distinct snapshot is handled
-    assert "silent_transitions" in report
+    # Must fail because query-param update without DOM change or observable_delta is a ghost click!
+    assert report["observability_score"] == 0.0, (
+        "Query-param change without DOM/event delta was incorrectly permitted! "
+        "Must enforce Chow's FSM Output Law."
+    )
+    assert ("Dash_Base", "Dash_QueryParamOnly") in report["silent_transitions"]
 
 
 def test_v24_two_graph_decoupling_invariant():
@@ -705,6 +704,52 @@ def test_v24_two_graph_decoupling_invariant():
     assert "endpoint" in ui_edge
     assert ui_edge["target"] == "CheckerApprovalQueueScreen"
     assert ui_edge["target"] != "CollateralAllocationManagement"
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# 8. SPECIFIC v2.4 RED ARCHUNIT TESTS (Targeting Unimplemented Enhancements)
+# ─────────────────────────────────────────────────────────────────────────────
+
+def test_v24_archunit_commercial_lending_fullstack_spec_must_have_zero_ghost_transitions():
+    """v2.4 ArchUnit Invariant (FAILS until spec & engine updated): Real spec must have 100% Observability.
+    
+    Validates that every single mutation in examples/commercial_lending_fullstack_spec.yaml
+    satisfies Chow's FSM Output Percept Law with non-empty lambda(q, a).
+    """
+    import yaml
+    from symphony_svts.solver import verify_state_observability
+
+    with open("examples/commercial_lending_fullstack_spec.yaml") as f:
+        spec = yaml.safe_load(f)
+
+    report = verify_state_observability(spec["nodes"], spec["edges"])
+    assert report["silent_transitions"] == [], (
+        f"Specification contains {len(report['silent_transitions'])} unobservable ghost transitions: "
+        f"{report['silent_transitions']}. Every state mutation must declare an observable_delta!"
+    )
+    assert report["observability_score"] == 1.0
+
+
+def test_v24_archunit_multidimensional_health_analyzer_api():
+    """v2.4 ArchUnit Invariant (FAILS until implemented): Slicing API must be exposed in solver.py."""
+    from symphony_svts.solver import analyze_multidimensional_health
+
+    nodes = [{"id": "s1", "type": "ViewState"}, {"id": "b1", "type": "ServiceDomain"}]
+    edges = [{"source": "s1", "target": "s1", "action": "CLICK", "observable_delta": {"role": "status"}}]
+    report = analyze_multidimensional_health(nodes, edges)
+    assert "ui_perspective" in report
+    assert "governance_perspective" in report
+
+
+def test_v24_archunit_trajectory_based_sod_enforcement():
+    """v2.4 ArchUnit Invariant (FAILS until implemented): Trajectory-level Separation of Duties."""
+    from symphony_svts.solver import verify_trajectory_sod
+
+    # Trajectory where same actor proposes and approves
+    bad_path = ["MakerScreen", "PendingScreen", "ApprovedScreen"]
+    res = verify_trajectory_sod(bad_path)
+    assert res["is_sod_compliant"] is False
+
 
 
 
