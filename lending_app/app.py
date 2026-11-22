@@ -7,6 +7,7 @@ Coordinates:
 """
 
 from decimal import Decimal, ROUND_HALF_UP
+import html
 from http.server import HTTPServer, BaseHTTPRequestHandler
 import json
 import threading
@@ -239,7 +240,7 @@ class LendingAppModel:
 
         alert_html = ""
         if error_param == "ineligible":
-            reason = reason_param or self.last_error or "Credit rating BB is below required investment grade BBB"
+            reason = html.escape(reason_param or self.last_error or "Credit rating BB is below required investment grade BBB")
             alert_html = f'<div role="alert">Collateral Ineligible: {reason}</div>'
         elif is_breach:
             ltv_pct = Decimal(covenant["current_ltv"]) * Decimal("100")
@@ -282,9 +283,10 @@ class LendingAppModel:
             a_mkt = Decimal(a["market_value"])
             a_h = Decimal(a["haircut_pct"]) * Decimal("100")
             a_net = Decimal(a["net_value"])
+            safe_id = html.escape(str(a["asset_id"]))
             assets_list_html += (
                 f'<div class="metric" style="margin-left: 12px;">'
-                f'• Asset ID: <strong>{a["asset_id"]}</strong> ({a["asset_class"]}) | '
+                f'• Asset ID: <strong>{safe_id}</strong> ({a["asset_class"]}) | '
                 f'Market Value: <strong>${a_mkt:,.2f}</strong> | Haircut: <strong>{a_h:.2f}%</strong> | '
                 f'Net Value: <strong>${a_net:,.2f}</strong>'
                 f'</div>'
