@@ -4,9 +4,9 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>SYMPHONY-SVTS v2.3 — Enterprise Domain &amp; Archetype Architecture Design</title>
+  <title>SYMPHONY-SVTS v2.5 — Lean Architecture, Dynamic Runner &amp; Financial Standards</title>
   <meta name="description"
-    content="Final architecture for SYMPHONY-SVTS: a lean, open-source-first framework for graph-driven deterministic test generation using networkx, pytest-playwright, Jinja2, and Hypothesis. Includes v2.3 Lal Kitab v4 Enterprise Domain Archetype.">
+    content="Architecture for SYMPHONY-SVTS v2.5: a lean, open-source-first framework for graph-driven deterministic test generation using networkx, pydantic v2, Jinja2, pytest-playwright, and pytest-archon. Includes in-memory dynamic test execution, Chow FSM observability, and BIAN/ACTUS/CDM financial standards.">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link
@@ -996,23 +996,23 @@
   <!-- ═══════════ STICKY NAV ═══════════ -->
   <nav class="sticky-nav" role="navigation" aria-label="Section navigation">
     <div class="nav-inner">
-      <span class="nav-logo">SYMPHONY-SVTS v2.4</span>
+      <span class="nav-logo">SYMPHONY-SVTS v2.5</span>
       <ul class="nav-links" role="list">
+        <li><a href="#v25-modernization" style="color:var(--emerald); font-weight:700;">v2.5 OSS</a></li>
         <li><a href="#v24-observability" style="color:var(--amber); font-weight:700;">v2.4 Completeness</a></li>
+        <li><a href="#finance-layer" style="color:var(--cyan); font-weight:700;">Finance Layer</a></li>
         <li><a href="#changelog-v23">v2.3 Changes</a></li>
-        <li><a href="#changelog">Changelog</a></li>
-        <li><a href="#critique">Critiques</a></li>
         <li><a href="#overview">Overview</a></li>
         <li><a href="#architecture">Architecture</a></li>
         <li><a href="#oss">Open-Source Map</a></li>
         <li><a href="#svts">SVTS Engine</a></li>
         <li><a href="#data-gen">Data Gen</a></li>
         <li><a href="#gcl">GCL</a></li>
+        <li><a href="#code-gen">Code Gen</a></li>
+        <li><a href="#coverage">Coverage</a></li>
         <li><a href="#quickstart">Quick Start</a></li>
         <li><a href="#workflow">Workflow</a></li>
         <li><a href="#archetype-enterprise">Enterprise Archetype</a></li>
-        <li><a href="#code-gen">Code Gen</a></li>
-        <li><a href="#coverage">Coverage</a></li>
         <li><a href="#phases">Phases</a></li>
       </ul>
     </div>
@@ -1021,7 +1021,7 @@
   <!-- ═══════════ HERO ═══════════ -->
   <section class="hero">
     <div class="container">
-      <div class="hero-pill">Architecture v2.4 — Formal Requirements Completeness &amp; State Observability</div>
+      <div class="hero-pill">Architecture v2.5 — OSS Modernization, In-Memory Dynamic Runner &amp; Financial Standards</div>
       <h1 class="hero-title">SYMPHONY-SVTS</h1>
       <p class="hero-sub">
         Graph-Harness — A lean, open-source-first framework for capturing software requirements as a Knowledge Graph
@@ -1057,6 +1057,65 @@
       </div>
     </div>
   </section>
+
+  <!-- ═══════════════════════════════════════════════════════════
+       §00a  CHANGELOG & ARCHITECTURE — v2.4 → v2.5
+       (OSS Modernization, Dynamic Runner & Strict Quality Gates)
+  ═══════════════════════════════════════════════════════════ -->
+  <section class="section" id="v25-modernization">
+    <div class="container">
+      <div class="section-header">
+        <div class="section-num num-em">v2.5</div>
+        <div>
+          <h2 class="section-heading">Changelog &amp; Architecture — v2.4 → v2.5 (OSS Modernization &amp; Dynamic Runner)</h2>
+          <p class="section-desc">Zero disk codegen by default via <code>pytest_generate_tests</code>, bounded DFS solver, true greedy edge set-cover, strict Pydantic edge validation, and ArchUnit-style <code>pytest-archon</code> enforcement</p>
+        </div>
+      </div>
+
+      <div class="grid-2 mb-3">
+        <div class="fix-box">
+          <div class="fw-7 text-em mb-2" style="font-size:1rem;">🟢 Core Framework Upgrades (v2.5)</div>
+          <ul class="checklist text-sm">
+            <li><span class="ck">✓</span> <span><strong>In-Memory Dynamic Test Runner (<code>svts_case</code>)</strong> — <code>pytest --spec=spec.yaml</code> compiles the spec in-memory via <code>compile_spec()</code> and dynamically parameterizes <code>tests/test_svts_spec_runner.py</code> through <code>pytest_generate_tests</code>. Disk emission is now opt-in via <code>--emit-tests</code> or <code>--generate-only</code>.</span></li>
+            <li><span class="ck">✓</span> <span><strong><code>--strict-spec</code> Quality Gate</strong> — Enforces <code>verify_state_observability()</code> and <code>verify_liveness()</code> at compile time, failing fast with <code>ValueError</code> on silent transitions or dead-end trap states.</span></li>
+            <li><span class="ck">✓</span> <span><strong>Bounded DFS &amp; True Greedy Set-Cover</strong> — <code>solver.py</code> replaces ad-hoc loops with bounded DFS (<code>_dfs_chains</code>) for <code>2p</code>/<code>3p</code>, extended Role-to-terminal paths (<code>cutoff=6</code>), and true greedy edge set-cover in <code>minimize_tests()</code> (preserving all <code>pi</code> &amp; invariant skeletons).</span></li>
+            <li><span class="ck">✓</span> <span><strong>Schema &amp; Escaping Hardening</strong> — <code>DomainSpec</code> flattens nested <code>properties</code> via <code>_flatten_properties()</code> and validates every edge through <code>EdgeModel</code>. <code>behavior.py</code> escapes all generated Playwright strings with <code>json.dumps()</code>.</span></li>
+          </ul>
+        </div>
+        <div class="card">
+          <div class="card-title text-blue mb-2">🛡️ Architectural &amp; Multi-Actor Guarantees</div>
+          <ul class="checklist text-sm">
+            <li><span class="ck">1</span> <span><strong>ArchUnit-Style Isolation (<code>pytest-archon</code>)</strong> — <code>tests/test_architecture.py</code> &amp; <code>tests/test_finance_architecture.py</code> enforce strict 3-layer dependency direction, zero LLM/banned imports, and core-to-finance decoupling.</span></li>
+            <li><span class="ck">2</span> <span><strong>Multi-Actor Context Switching</strong> — <code>behavior.py</code> provisions isolated browser contexts (<code>new_context().new_page()</code>) per role (e.g., <code>page_maker</code>, <code>page_checker</code>) for dual-control workflows without session bleed.</span></li>
+            <li><span class="ck">3</span> <span><strong>Cardinality Pyramid Boundary Cases</strong> — <code>cardinality_cases()</code> expands <code>1:1</code> endpoints into <code>[(1, True), (2, False)]</code> and <code>1:N</code> / <code>0..N</code> into <code>[(1, True), (2, True)]</code>.</span></li>
+            <li><span class="ck">4</span> <span><strong>Parameterized SoD Verification</strong> — <code>verify_trajectory_sod()</code> accepts configurable <code>maker_role</code>, <code>checker_role</code>, and <code>approval_keywords</code>, removing hardcoded domain strings.</span></li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="diagram-wrap">
+        <div class="mermaid">
+flowchart LR
+    classDef spec fill:#1a0d44,stroke:#818cf8,color:#ccd4ff
+    classDef mem fill:#0d2a1a,stroke:#34d399,color:#c0f4d4
+    classDef run fill:#0d1a2a,stroke:#4fc3f7,color:#cfe8ff
+    classDef disk fill:#1a1a08,stroke:#fbbf24,color:#fde68a
+
+    SPEC["spec.yaml<br/>--spec=..."]:::spec
+    GATE["compile_spec(strict=...)<br/>Pydantic EdgeModel + Observability + Liveness"]:::mem
+    MIN["sample_topologies() → minimize_tests()<br/>Bounded DFS + Greedy Edge Set-Cover"]:::mem
+    GEN["pytest_generate_tests()<br/>Parametrizes svts_case + cardinality_cases()"]:::run
+    EXEC["test_svts_spec_runner.py<br/>In-Memory exec() + Lazy Playwright Page"]:::run
+    EMIT["--emit-tests / --generate-only<br/>Standalone .py files in --out"]:::disk
+
+    SPEC --> GATE --> MIN --> GEN --> EXEC
+    MIN -. "optional" .-> EMIT
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <hr class="divider">
 
   <!-- ═══════════════════════════════════════════════════════════
        §00  CHANGELOG & SPECIFICATION — v2.3 → v2.4
@@ -1204,6 +1263,48 @@ flowchart TB
             <strong>Zero Heuristics:</strong> No string guessing on <code>"propose"</code>, <code>"pending"</code>, or <code>"form"</code>. Dual control is enforced via path-based trajectory actor disjointness: $\text{Actor}(e_{\text{propose}}) \cap \text{Actor}(e_{\text{approve}}) = \emptyset$.
           </div>
         </div>
+      </div>
+    </div>
+  </section>
+
+  <hr class="divider">
+
+  <!-- ═══════════════════════════════════════════════════════════
+       §00b  FINANCIAL SERVICES EXTENSION LAYER (symphony_svts.finance)
+  ═══════════════════════════════════════════════════════════ -->
+  <section class="section" id="finance-layer">
+    <div class="container">
+      <div class="section-header">
+        <div class="section-num num-cyan">FIN</div>
+        <div>
+          <h2 class="section-heading">Financial Services Extension Layer (<code>symphony_svts.finance</code>)</h2>
+          <p class="section-desc">Domain-isolated deterministic oracles for BIAN OpenAPI Service Domains, ACTUS Cashflow Contracts, and FINOS CDM Collateral Schedules</p>
+        </div>
+      </div>
+
+      <div class="grid-3 mb-3">
+        <div class="card" style="border-left: 4px solid var(--blue);">
+          <div class="card-title text-blue mb-2">🏛️ BIAN OpenAPI Parser (<code>finance/bian.py</code>)</div>
+          <p class="text-sm text-2 mb-2">Parses BIAN Service Domain YAML specs (<code>CorporateLoan</code>, <code>CollateralAssetAdministration</code>, <code>CollateralAllocationManagement</code>) into typed <code>BianServiceDomain</code> / <code>BianOperation</code> models and builds scenario subgraphs via <code>build_bian_scenario_graph()</code>.</p>
+          <span class="badge badge-blue">standards/bian/*.yaml</span>
+        </div>
+        <div class="card" style="border-left: 4px solid var(--emerald);">
+          <div class="card-title text-em mb-2">📈 ACTUS Contract Math (<code>finance/actus.py</code>)</div>
+          <p class="text-sm text-2 mb-2">Deterministic state-transition simulation for <code>ActusPAM</code> (Principal at Maturity) and <code>ActusCLM</code> (Call Money) contracts with <code>ActusContractState</code>, <code>ActusEventType</code>, and <code>ContractPerformance</code>.</p>
+          <span class="badge badge-em">standards/actus/*.json</span>
+        </div>
+        <div class="card" style="border-left: 4px solid var(--amber);">
+          <div class="card-title text-amber mb-2">🛡️ FINOS CDM Collateral (<code>finance/cdm.py</code>)</div>
+          <p class="text-sm text-2 mb-2">Evaluates collateral eligibility, haircuts, and margin deficits using <code>EligibleCollateralSchedule</code>, <code>HaircutMatrix</code>, <code>CollateralAsset</code>, and <code>CdmCollateralEvaluator</code> returning <code>MarginStatus</code>.</p>
+          <span class="badge badge-amber">standards/cdm/*.json</span>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title text-indig mb-2">🔀 Convergence Dispatcher &amp; Isolation Boundary (<code>finance/dispatcher.py</code>)</div>
+        <p class="text-sm text-2 mb-2">
+          <code>FinancialStandardDispatcher</code> and <code>FinancialInvariantComposer</code> coordinate multi-standard <code>ConvergenceGateResult</code> checks across BIAN, ACTUS, and CDM without leaking domain logic into the core engine. Enforced by <code>pytest-archon</code>: core modules (<code>graph</code>, <code>solver</code>, <code>schema</code>, <code>behavior</code>, <code>codegen</code>, <code>plugin</code>) never import <code>symphony_svts.finance.*</code>, and <code>finance.*</code> never imports Playwright or pytest.
+        </p>
       </div>
     </div>
   </section>
@@ -1458,13 +1559,12 @@ flowchart TB
           style="background:rgba(79,195,247,0.06); border-color: rgba(79,195,247,0.25); border-radius: 0.75rem 0.75rem 0 0;">
           <div class="layer-num" style="background:rgba(79,195,247,0.15); color:var(--blue);">3</div>
           <div class="layer-body">
-            <div class="layer-name text-blue">Layer 3 — pytest + playwright Execution</div>
-            <div class="layer-sub">pytest-playwright fixtures · Page Object Models · Boundary data ·
-              Playwright trace.zip audit</div>
+            <div class="layer-name text-blue">Layer 3 — pytest Plugin &amp; Playwright Execution</div>
+            <div class="layer-sub"><code>symphony_svts.plugin</code> (<code>--spec</code>, <code>--strict-spec</code>, <code>--emit-tests</code>, <code>--generate-only</code>) · in-memory <code>svts_case</code> runner · lazy Playwright <code>page</code> / <code>new_context</code> · <code>pytest-archon</code> boundaries</div>
           </div>
           <div class="pill-grid" style="flex-shrink:0;">
             <span class="pill pill-blue">pytest-playwright</span>
-            <span class="pill pill-blue">pytest-json-report</span>
+            <span class="pill pill-blue">pytest-archon</span>
           </div>
         </div>
         <div class="layer-arrow">↕</div>
@@ -1591,29 +1691,27 @@ flowchart LR
 
       <div class="card mb-3">
         <div class="card-title mb-2"><span class="dot" style="background:var(--emerald)"></span>
-          <span class="text-em">pyproject.toml — The Complete Dependency Set (Phase 1 MVP)</span>
+          <span class="text-em">pyproject.toml — The Complete Dependency Set (7 Runtime Deps)</span>
         </div>
-        <pre><span class="cm"># pyproject.toml — that's every dependency</span>
+        <pre><span class="cm"># pyproject.toml — actual runtime dependencies</span>
 [project]
 <span class="vr">name</span> = <span class="str">"symphony-svts"</span>
+<span class="vr">version</span> = <span class="str">"0.1.0"</span>
+<span class="vr">requires-python</span> = <span class="str">">=3.10"</span>
 <span class="vr">dependencies</span> = [
-    <span class="str">"networkx>=3.2"</span>,           <span class="cm"># Graph store + all algorithms (replaces pyDatalog too)</span>
-    <span class="str">"pydantic>=2.0"</span>,            <span class="cm"># Schema validation for YAML → typed Python models</span>
-    <span class="str">"Jinja2>=3.1"</span>,              <span class="cm"># Template engine — .py.j2 → test_svts_*.py</span>
-    <span class="str">"PyYAML>=6.0"</span>,              <span class="cm"># Parse spec.yaml</span>
-    <span class="str">"pytest>=8.0"</span>,               <span class="cm"># Test runner</span>
-    <span class="str">"pytest-playwright>=0.5"</span>,    <span class="cm"># Playwright fixtures + auto-install browsers</span>
-    <span class="str">"pytest-json-report>=1.5"</span>,   <span class="cm"># Structured JSON test reports</span>
+    <span class="str">"networkx>=3.2"</span>,           <span class="cm"># Graph store + DFS, simple_paths, minimum_cut, liveness</span>
+    <span class="str">"pydantic>=2.0"</span>,            <span class="cm"># DomainSpec, NodeModel &amp; EdgeModel validation</span>
+    <span class="str">"Jinja2>=3.1"</span>,              <span class="cm"># UNIFIED_TEST_TEMPLATE rendering</span>
+    <span class="str">"PyYAML>=6.0"</span>,              <span class="cm"># Parse spec.yaml &amp; modular spec directories</span>
+    <span class="str">"pytest>=8.0"</span>,              <span class="cm"># Test runner + pytest11 plugin entry point</span>
+    <span class="str">"pytest-playwright>=0.5"</span>,   <span class="cm"># Playwright page/new_context fixtures &amp; ARIA snapshots</span>
+    <span class="str">"pytest-archon>=0.0.6"</span>,     <span class="cm"># ArchUnit-style layer &amp; purity invariant enforcement</span>
 ]
 
-[project.optional-dependencies]
-<span class="vr">phase2</span> = [
-    <span class="str">"hypothesis>=6.0"</span>,           <span class="cm"># Phase 2: property-based boundary testing</span>
-]</pre>
+[project.entry-points.pytest11]
+<span class="vr">symphony_svts</span> = <span class="str">"symphony_svts.plugin"</span></pre>
         <p class="text-xs text-muted mt-2" style="text-align:center;font-weight:600;">
-          v2.2 removes <span style="color:var(--rose);">pyDatalog</span> (unmaintained, last release 2019) and
-          <span style="color:var(--rose);">click</span> (unnecessary CLI).
-          Down to <span style="color:var(--emerald)">7 runtime deps</span> from 10.
+          Zero LLM packages. Zero <code>click</code> CLI. Zero <code>pyDatalog</code>. Enforced automatically by <code>pytest-archon</code> in <code>tests/test_architecture.py</code>.
         </p>
       </div>
 
@@ -2126,82 +2224,53 @@ flowchart LR
       <div class="grid-2 mb-3">
         <div class="card">
           <div class="card-title"><span class="dot" style="background:var(--amber)"></span><span
-              class="text-amber">Unified Jinja2 Template (test_template.py.j2)</span></div>
-          <pre><span class="cm">{# Unified UI (Aria Snapshot) & API test template #}</span>
+              class="text-amber">Unified Jinja2 Template (<code>codegen.UNIFIED_TEST_TEMPLATE</code>)</span></div>
+          <pre><span class="cm">{# Rendered in-memory by render_skeleton_test() or emitted with --emit-tests #}</span>
 <span class="kw">import</span> pytest
+{% <span class="kw">if</span> needs_browser %}
 <span class="kw">from</span> playwright.sync_api <span class="kw">import</span> Page, expect
+{% <span class="kw">endif</span> %}
 
-<span class="fn">@pytest.mark.{{ skeleton.topology.value }}</span>
-<span class="kw">def</span> <span class="fn">test_svts_{{ skeleton.topology.value }}_{{ skeleton.name }}</span>(page: <span class="tp">Page</span>):
-    <span class="str">"""Path: {{ skeleton.path }}"""</span>
-    <span class="cm">{% for step in skeleton.step_nodes %}</span>
-    <span class="cm"># Step: {{ step.id }}</span>
-    <span class="cm">{% if step.get("channel") == "api" %}</span>
-    response = page.request.<span class="fn">{{ step.get("method", "get").lower() }}</span>(
-        <span class="str">"{{ step.get("endpoint", "") }}"</span>,
-        <span class="cm">{% if step.get("data") %}</span>data={{ step.get("data") }},<span class="cm">{% endif %}</span>
-    )
-    expect(response).<span class="fn">to_be_ok</span>()
-    <span class="cm">{% else %}</span>
-    <span class="cm">{% if step.get("route") %}</span>
-    page.<span class="fn">goto</span>(<span class="str">"{{ step.get("route") }}"</span>)
-    <span class="cm">{% endif %}</span>
-    <span class="cm">{% if step.get("aria_snapshot") %}</span>
-    expect(page.<span class="fn">locator</span>(<span class="str">"body"</span>)).<span class="fn">to_match_aria_snapshot</span>(<span class="str">"""
-{{ step.get("aria_snapshot") | indent(4, first=True) }}
-    """</span>)
-    <span class="cm">{% endif %}</span>
-    <span class="cm">{% endif %}</span>
-    <span class="cm">{% endfor %}</span></pre>
+<span class="fn">@pytest.mark.{{ marker }}</span>
+{% <span class="kw">if not</span> has_body %}
+<span class="fn">@pytest.mark.skip</span>(reason=<span class="str">"No behavior handler registered"</span>)
+{% <span class="kw">endif</span> %}
+<span class="kw">def</span> <span class="fn">test_svts_{{ skeleton.topology.value }}_{{ safe_name }}</span>({{ (<span class="str">"new_context, "</span> <span class="kw">if</span> multi_role <span class="kw">else</span> <span class="str">""</span>) + <span class="str">"page: Page"</span> <span class="kw">if</span> needs_browser <span class="kw">else</span> <span class="str">""</span> }}):
+    <span class="str">"""Verification for path: {{ skeleton.path }}"""</span>
+{% <span class="kw">if</span> reset_endpoint <span class="kw">and</span> needs_browser %}
+    page.request.<span class="fn">post</span>(<span class="str">"{{ reset_endpoint }}"</span>)
+{% <span class="kw">endif</span> %}
+{% <span class="kw">for</span> step <span class="kw">in</span> steps %}
+    <span class="cm"># Step: {{ step.node.id }} (Type: {{ step.node.type }})</span>
+{{ step.code | indent(4, first=True) }}
+{% <span class="kw">endfor</span> %}
+{% <span class="kw">if</span> barrier_code %}
+    <span class="cm"># Barrier Invariant Assertion</span>
+{{ barrier_code | indent(4, first=True) }}
+{% <span class="kw">endif</span> %}</pre>
         </div>
 
         <div class="card">
           <div class="card-title"><span class="dot" style="background:var(--emerald)"></span><span
-              class="text-em">Generated E2E Test (UI + API in One File)</span></div>
+              class="text-em">Multi-Actor &amp; Dynamic Execution (<code>behavior.py</code>)</span></div>
           <pre><span class="kw">import</span> pytest
 <span class="kw">from</span> playwright.sync_api <span class="kw">import</span> Page, expect
 
-<span class="fn">@pytest.mark.two_p</span>
-<span class="kw">def</span> <span class="fn">test_svts_2p_auth_then_dashboard</span>(page: <span class="tp">Page</span>):
-    <span class="cm"># Step 1: UI Navigation & Accessible Tree Verification</span>
-    page.<span class="fn">goto</span>(<span class="str">"/login"</span>)
-    expect(page.<span class="fn">locator</span>(<span class="str">"body"</span>)).<span class="fn">to_match_aria_snapshot</span>(<span class="str">"""
-        - heading "Sign In" [level=1]
-        - textbox "Email"
-        - button "Continue"
-    """</span>)
+<span class="fn">@pytest.mark.three_p</span>
+<span class="kw">def</span> <span class="fn">test_svts_3p_RoleMaker_to_CheckerApprovalQueue</span>(new_context, page: <span class="tp">Page</span>):
+    <span class="cm"># Step 1: Maker logs in (isolated context) &amp; submits proposal</span>
+    page_maker = new_context().<span class="fn">new_page</span>()
+    page_maker.<span class="fn">goto</span>(<span class="str">"/login"</span>)
+    page_maker.<span class="fn">get_by_role</span>(<span class="str">"button"</span>, name=<span class="str">"Sign in as Maker"</span>).<span class="fn">click</span>()
 
-    <span class="cm"># Step 2: Native API verification in the same flow</span>
-    response = page.request.<span class="fn">get</span>(<span class="str">"/api/user/session"</span>)
-    expect(response).<span class="fn">to_be_ok</span>()</pre>
-          <p class="text-xs text-muted mt-2" style="font-weight:600;">No Page Object Models. No XPath selectors. Pure native Playwright aria tree & APIRequestContext.</p>
-        </div>
-      </div>
-<span class="cm"># A* Keys:  expect_url, expect_text, expect_selector</span>
+    <span class="cm"># Step 2: Checker logs in (separate context) &amp; authorizes</span>
+    page_checker = new_context().<span class="fn">new_page</span>()
+    page_checker.<span class="fn">goto</span>(<span class="str">"/login"</span>)
+    page_checker.<span class="fn">get_by_role</span>(<span class="str">"button"</span>, name=<span class="str">"Sign in as Checker"</span>).<span class="fn">click</span>()
 
-<span class="fn">@pytest.mark.pi</span>
-<span class="fn">@pytest.mark.parametrize</span>(
-    <span class="str">"route, expected_redirect, expected_msg"</span>,
-    [
-        (<span class="str">"/admin"</span>, <span class="str">"/login?redirect=%2Fadmin"</span>, <span class="str">"Access Denied"</span>),
-    ],
-)
-<span class="kw">def</span> <span class="fn">test_svts_pi_guest_blocked_from_admin</span>(
-    page: <span class="tp">Page</span>,
-    route: <span class="tp">str</span>,
-    expected_redirect: <span class="tp">str</span>,
-    expected_msg: <span class="tp">str</span>,
-):
-    <span class="cm"># Edge: role_guest→page_admin_panel</span>
-    page.<span class="fn">goto</span>(route)
-
-    <span class="cm"># A* Assertions</span>
-    expect(page).<span class="fn">to_have_url</span>(expected_redirect)
-    el = page.<span class="fn">locator</span>(<span class="str">'[data-testid="auth-alert"]'</span>)
-    expect(el).<span class="fn">to_be_visible</span>()
-    expect(el).<span class="fn">to_contain_text</span>(expected_msg)</pre>
-          <p class="text-xs text-muted mt-2" style="font-weight:600;">100% deterministic — same YAML → same .py every
-            time. Zero LLM tokens. The test name encodes the KG edge for traceability.</p>
+    <span class="cm"># Barrier Invariant / Observable Delta</span>
+    expect(page_checker.<span class="fn">get_by_role</span>(<span class="str">"status"</span>).<span class="fn">filter</span>(has_text=<span class="str">"Authorized"</span>)).<span class="fn">to_be_visible</span>()</pre>
+          <p class="text-xs text-muted mt-2" style="font-weight:600;">All strings escaped via <code>json.dumps()</code>. Runs in-memory via <code>test_svts_spec_case</code> or emits to disk on demand.</p>
         </div>
       </div>
 
@@ -2294,36 +2363,31 @@ flowchart LR
 
         <div class="card">
           <div class="card-title mb-2"><span class="dot" style="background:var(--violet)"></span><span
-              class="text-violet">Test-Suite Minimization (SVTS Spec §10)</span></div>
-          <pre><span class="cm"># SVTS Spec §10: "minimum set of distinct test</span>
-<span class="cm"># sets" with "formal coverage criteria"</span>
-<span class="cm">#</span>
-<span class="cm"># Greedy set-cover over edges — ~10 lines</span>
-
+              class="text-violet">Test-Suite Minimization (<code>solver.minimize_tests</code>)</span></div>
+          <pre><span class="cm"># SVTS Spec §10: Greedy edge set-cover preserving all PI &amp; invariant barriers</span>
 <span class="kw">def</span> <span class="fn">minimize_tests</span>(
-    G: <span class="tp">nx.DiGraph</span>,
-    all_skeletons: <span class="tp">list</span>[<span class="tp">Skeleton</span>],
-) -> <span class="tp">list</span>[<span class="tp">Skeleton</span>]:
+    g: <span class="tp">nx.DiGraph</span>,
+    skeletons: <span class="tp">List[TopologySkeleton]</span>,
+) -> <span class="tp">List[TopologySkeleton]</span>:
     <span class="str">"""Select minimum skeletons for 100% edge cover."""</span>
-    uncovered = set(G.<span class="fn">edges</span>())
-    selected = []
-
-    <span class="cm"># Sort by edge coverage (most edges first)</span>
-    ranked = sorted(
-        all_skeletons,
-        key=<span class="kw">lambda</span> s: len(s.edges & uncovered),
-        reverse=<span class="kw">True</span>,
-    )
-    <span class="kw">for</span> skel <span class="kw">in</span> ranked:
-        <span class="kw">if</span> skel.edges & uncovered:
+    uncovered, selected, remaining = set(g.<span class="fn">edges</span>()), [], []
+    <span class="kw">for</span> skel <span class="kw">in</span> skeletons:
+        <span class="kw">if</span> skel.topology == TopologyPattern.PI <span class="kw">or</span> <span class="str">"invariant"</span> <span class="kw">in</span> skel.answer_set:
             selected.append(skel)
             uncovered -= skel.edges
-        <span class="kw">if not</span> uncovered:
+        <span class="kw">else</span>:
+            remaining.append(skel)
+    <span class="kw">while</span> uncovered <span class="kw">and</span> remaining:
+        best = max(remaining, key=<span class="kw">lambda</span> s: len(s.edges &amp; uncovered))
+        gain = best.edges &amp; uncovered
+        <span class="kw">if not</span> gain:
             <span class="kw">break</span>
-
+        selected.append(best)
+        uncovered -= gain
+        remaining.remove(best)
     <span class="kw">return</span> selected</pre>
           <p class="text-xs text-muted mt-2" style="font-weight:600;">
-            Reduces test count while maintaining 100% edge coverage. Uses greedy set-cover — optimal for small graphs.
+            True greedy set-cover: re-evaluates marginal edge gain at each step while always keeping security/invariant barrier tests.
           </p>
         </div>
       </div>
@@ -2412,20 +2476,11 @@ flowchart LR
         <div class="tree">
           <span class="dir">my-project/</span><br>
           ├── <span class="file">spec.yaml</span> <span class="note">← you write this (requirements graph)</span><br>
-          ├── <span class="file">conftest.py</span> <span class="note">← you write this (base URL, auth
-            fixtures)</span><br>
-          ├── <span class="dir">tests/</span> <span class="note">← generated by framework</span><br>
-          │&nbsp;&nbsp; ├── <span class="gen">test_svts_1p_*.py</span><br>
-          │&nbsp;&nbsp; ├── <span class="gen">test_svts_2p_*.py</span><br>
-          │&nbsp;&nbsp; ├── <span class="gen">test_svts_2i_*.py</span><br>
-          │&nbsp;&nbsp; ├── <span class="gen">test_svts_pi_*.py</span><br>
-          │&nbsp;&nbsp; └── <span class="dir">pages/</span><br>
-          │&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; ├── <span class="gen">login_page.py</span><br>
-          │&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; └── <span class="gen">admin_page.py</span><br>
-          ├── <span class="dir">results/</span> <span class="note">← generated after run</span><br>
-          │&nbsp;&nbsp; ├── <span class="gen">trace.zip</span><br>
-          │&nbsp;&nbsp; ├── <span class="gen">.report.json</span><br>
-          │&nbsp;&nbsp; └── <span class="gen">coverage_report.json</span><br>
+          ├── <span class="dir">src/symphony_svts/</span> <span class="note">← core 3-layer engine + finance/</span><br>
+          ├── <span class="dir">tests/</span><br>
+          │&nbsp;&nbsp; ├── <span class="file">test_svts_spec_runner.py</span> <span class="note">← executes svts_case in-memory (no disk clutter)</span><br>
+          │&nbsp;&nbsp; ├── <span class="file">test_architecture.py</span> <span class="note">← pytest-archon layer &amp; purity invariants</span><br>
+          │&nbsp;&nbsp; └── <span class="dir">generated/</span> <span class="note">← optional: only written with --emit-tests / --generate-only</span><br>
           └── <span class="file">pyproject.toml</span>
         </div>
       </div>
@@ -2503,57 +2558,42 @@ flowchart LR
           <div class="step-num"
             style="background:rgba(52,211,153,0.15); color:var(--emerald); border-color:var(--emerald);">3</div>
           <div class="step-body">
-            <div class="step-title text-em">Run (just pytest — no separate CLI)</div>
-            <pre style="margin-top:0.75rem;"><span class="cm"># Generate + run in one command</span>
-<span class="fn">pytest</span> <span class="str">--spec=spec.yaml</span> <span class="str">--tracing on</span> <span class="str">--json-report</span>
+            <div class="step-title text-em">Run (in-memory dynamic execution or optional disk emit)</div>
+            <pre style="margin-top:0.75rem;"><span class="cm"># Compile in-memory &amp; execute dynamically via svts_case (zero disk codegen)</span>
+<span class="fn">pytest</span> <span class="str">tests/test_svts_spec_runner.py</span> <span class="str">--spec=examples/commercial_lending_fullstack_spec.yaml</span> <span class="str">--tracing=on</span>
 
-<span class="cm"># Or generate only (inspect before running)</span>
-<span class="fn">pytest</span> <span class="str">--spec=spec.yaml</span> <span class="str">--generate-only</span> <span class="str">--out tests/</span>
+<span class="cm"># Fail fast if spec has silent transitions or liveness traps</span>
+<span class="fn">pytest</span> <span class="str">tests/test_svts_spec_runner.py</span> <span class="str">--spec=spec.yaml</span> <span class="str">--strict-spec</span>
 
-<span class="cm"># ✅ test_svts_2p_admin_login_to_dashboard      PASSED  (1.2s)</span>
-<span class="cm"># ✅ test_svts_1p_dashboard_nav                  PASSED  (0.4s)</span>
-<span class="cm"># ✅ test_svts_pi_guest_blocked_from_admin[/admin] PASSED  (0.8s)</span>
-<span class="cm"># ✅ test_svts_2i_checkout_gate[100.00]           PASSED  (0.6s)</span>
-<span class="cm"># Trace files: results/trace.zip</span>
-<span class="cm"># JSON report: results/.report.json</span></pre>
+<span class="cm"># Optional: emit standalone .py test files to disk</span>
+<span class="fn">pytest</span> <span class="str">--spec=spec.yaml</span> <span class="str">--generate-only</span> <span class="str">--out=tests/generated</span></pre>
           </div>
         </div>
       </div>
 
-      <!-- conftest.py pytest plugin -->
+      <!-- symphony_svts.plugin pytest plugin -->
       <div class="card">
         <div class="card-title mb-2"><span class="dot" style="background:var(--indigo)"></span><span
-            class="text-indig">conftest.py — The pytest Plugin (replaces click CLI)</span></div>
-        <pre><span class="cm"># conftest.py — this IS the framework entry point</span>
-<span class="cm"># No separate CLI needed. Just pytest flags.</span>
-
-<span class="kw">def</span> <span class="fn">pytest_addoption</span>(parser):
-    parser.<span class="fn">addoption</span>(
-        <span class="str">"--spec"</span>, action=<span class="str">"store"</span>,
-        help=<span class="str">"Path to spec.yaml requirements graph"</span>,
-    )
-    parser.<span class="fn">addoption</span>(
-        <span class="str">"--generate-only"</span>, action=<span class="str">"store_true"</span>,
-        help=<span class="str">"Generate test files without running"</span>,
-    )
-    parser.<span class="fn">addoption</span>(
-        <span class="str">"--out"</span>, action=<span class="str">"store"</span>, default=<span class="str">"tests/"</span>,
-        help=<span class="str">"Output directory for generated tests"</span>,
-    )
-
+            class="text-indig"><code>symphony_svts/plugin.py</code> — The pytest11 Entry Point</span></div>
+        <pre><span class="cm"># Registered via [project.entry-points.pytest11] in pyproject.toml</span>
 <span class="kw">def</span> <span class="fn">pytest_configure</span>(config):
     spec_path = config.<span class="fn">getoption</span>(<span class="str">"--spec"</span>)
-    <span class="kw">if</span> spec_path:
-        <span class="cm"># Load YAML → pydantic → networkx → SVTS → Jinja2</span>
-        <span class="kw">from</span> symphony_svts <span class="kw">import</span> generate_tests
-        <span class="fn">generate_tests</span>(
-            spec_path,
-            output_dir=config.<span class="fn">getoption</span>(<span class="str">"--out"</span>),
-        )
+    <span class="kw">if not</span> spec_path:
+        <span class="kw">return</span>
+    strict = bool(config.<span class="fn">getoption</span>(<span class="str">"--strict-spec"</span>))
+    <span class="kw">if</span> config.<span class="fn">getoption</span>(<span class="str">"--generate-only"</span>) <span class="kw">or</span> config.<span class="fn">getoption</span>(<span class="str">"--emit-tests"</span>):
+        <span class="fn">generate_tests</span>(spec_path, output_dir=config.<span class="fn">getoption</span>(<span class="str">"--out"</span>), strict=strict)
         <span class="kw">if</span> config.<span class="fn">getoption</span>(<span class="str">"--generate-only"</span>):
-            config.option.collectonly = <span class="kw">True</span></pre>
+            config.option.collectonly = <span class="kw">True</span>
+    <span class="kw">else</span>:
+        config._svts_compiled = <span class="fn">compile_spec</span>(spec_path, strict=strict)
+
+<span class="kw">def</span> <span class="fn">pytest_generate_tests</span>(metafunc):
+    <span class="kw">if</span> <span class="str">"svts_case"</span> <span class="kw">in</span> metafunc.fixturenames <span class="kw">and</span> getattr(metafunc.config, <span class="str">"_svts_compiled"</span>, <span class="kw">None</span>):
+        spec, skeletons, roles = metafunc.config._svts_compiled
+        <span class="cm"># Parameterizes svts_case with cardinality_cases() directly in-memory</span></pre>
         <p class="text-xs text-muted mt-2" style="text-align:center;font-weight:600;">
-          ~30 lines. No <code>click</code> dependency. Users already know pytest.
+          53 lines in <code>plugin.py</code>. No <code>click</code> dependency. In-memory by default, disk emission on demand.
         </p>
       </div>
     </div>
@@ -2886,8 +2926,8 @@ flowchart LR
   <footer>
     <div class="container">
       <p style="margin-bottom:0.5rem;">
-        <strong>SYMPHONY-SVTS Architecture v2.2</strong>
-        &nbsp;·&nbsp; Final Lean Design
+        <strong>SYMPHONY-SVTS Architecture v2.5</strong>
+        &nbsp;·&nbsp; Lean OSS-First Design &amp; Dynamic Runner
       </p>
       <p style="font-size:0.78rem; color:var(--text-3);">
         References:

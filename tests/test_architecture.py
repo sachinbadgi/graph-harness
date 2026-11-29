@@ -1113,5 +1113,184 @@ def test_composed_standards_pipeline_emits_valid_ast(tmp_path):
         ast.parse(_P(f).read_text(encoding="utf-8"))
 
 
+# ─────────────────────────────────────────────────────────────────────────────
+# 8. ENHANCED TRUSTABLE ARCHUNIT INVARIANTS (v2.5)
+# ─────────────────────────────────────────────────────────────────────────────
+
+def test_all_pyproject_dependencies_are_used_and_no_dead_core_modules():
+    """Every runtime dep in pyproject.toml (except pytest plugins) must be imported, and no dead core modules may exist."""
+    import ast
+    import re
+    import tomllib
+
+    root = Path(__file__).resolve().parent.parent
+    pyproject = tomllib.loads((root / "pyproject.toml").read_text(encoding="utf-8"))
+    deps = pyproject["project"]["dependencies"]
+
+    pkg_to_import = {"pyyaml": "yaml", "jinja2": "jinja2", "networkx": "networkx", "pydantic": "pydantic", "pytest": "pytest"}
+    plugin_deps = {"pytest-playwright", "pytest-archon"}
+
+    src_dir = Path(symphony_svts.__file__).parent
+    all_py = list(src_dir.rglob("*.py")) + list((root / "tests").glob("test_*.py"))
+    imported_roots = set()
+    for py_file in all_py:
+        tree = ast.parse(py_file.read_text(encoding="utf-8"))
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Import):
+                imported_roots.update(alias.name.split(".")[0].lower() for alias in node.names)
+            elif isinstance(node, ast.ImportFrom) and node.module:
+                imported_roots.add(node.module.split(".")[0].lower())
+
+    for dep in deps:
+        pkg = re.split(r"[<>=!~;\[]", dep, maxsplit=1)[0].strip().lower()
+        if pkg in plugin_deps:
+            continue
+        mod = pkg_to_import.get(pkg, pkg.replace("-", "_"))
+        assert mod in imported_roots, f"Unused dependency in pyproject.toml: {dep}"
+
+    core_texts = "\n".join(p.read_text(encoding="utf-8") for p in all_py)
+    core_texts += "\n" + (root / "pyproject.toml").read_text(encoding="utf-8")
+    for mod_file in src_dir.glob("*.py"):
+        if mod_file.name == "__init__.py":
+            continue
+        mod_name = f"symphony_svts.{mod_file.stem}"
+        assert mod_name in core_texts, f"Dead/unreferenced core module detected: {mod_name}"
+
+
+def test_minimize_tests_greedy_optimality_and_pi_preservation():
+    """minimize_tests must beat static sorting on asymmetric overlaps and always retain PI/invariant barriers."""
+    from symphony_svts.solver import TopologySkeleton
+
+    # Asymmetric graph: skel_x covers {e1,e2,e3}, skel_y covers {e1,e4}, skel_z covers {e4,e5}.
+    # Static sort sees x(3), y(2), z(2) -> picks x, then y (1 new), then z (1 new) = 3 non-PI skeletons.
+    # Dynamic greedy picks x, then sees y(1) < z(2) -> picks z and finishes in 2 non-PI skeletons (+1 PI = 3).
+    g = build_kg(
+        [{"id": "n1"}, {"id": "n2"}, {"id": "n3"}, {"id": "n4"}, {"id": "n5"}, {"id": "n6"}],
+        [
+            {"source": "n1", "target": "n2"},
+            {"source": "n2", "target": "n3"},
+            {"source": "n3", "target": "n4"},
+            {"source": "n4", "target": "n5"},
+            {"source": "n5", "target": "n6"},
+            {"source": "n1", "target": "n6", "relation": "BLOCKED_BY", "invariant": {"expect_alert": "Denied"}},
+        ],
+    )
+    skel_x = TopologySkeleton(TopologyPattern.THREE_P, "x", ["n1", "n2", "n3", "n4"], {("n1", "n2"), ("n2", "n3"), ("n3", "n4")}, {})
+    skel_y = TopologySkeleton(TopologyPattern.TWO_P, "y", ["n1", "n2", "n5"], {("n1", "n2"), ("n4", "n5")}, {})
+    skel_z = TopologySkeleton(TopologyPattern.TWO_P, "z", ["n4", "n5", "n6"], {("n4", "n5"), ("n5", "n6")}, {})
+    skel_pi = TopologySkeleton(TopologyPattern.PI, "pi", ["n1", "n6"], {("n1", "n6")}, {"invariant": {"expect_alert": "Denied"}})
+
+    minimized = minimize_tests(g, [skel_x, skel_y, skel_z, skel_pi])
+    assert skel_pi in minimized, "PI / invariant barrier skeletons must never be dropped"
+    covered = set().union(*(s.edges for s in minimized))
+    assert covered == set(g.edges())
+    assert minimized == [skel_pi, skel_x, skel_z]
+
+
+def test_codegen_escaping_adversarial_strings():
+    """Codegen and behavior handlers must safely escape quotes, newlines, backslashes, and braces."""
+    import ast
+    from symphony_svts.codegen import render_skeleton_test
+    from symphony_svts.solver import TopologySkeleton
+
+    nasty = 'He said "hello" & \'bye\' \\ {0}\nline2'
+    skel = TopologySkeleton(
+        TopologyPattern.PI,
+        "escape_test",
+        ["RoleA", "ViewB", "EpC"],
+        {("RoleA", "ViewB"), ("ViewB", "EpC")},
+        {"invariant": {"expect_alert": nasty, "expect_text": nasty}},
+        step_nodes=[
+            {"id": "RoleA", "type": "Role", "login_url": "/login?next='a'", "login_button": 'Sign "In"'},
+            {"id": "ViewB", "type": "ViewState", "route": "/b", "within": nasty, "click": 'Go "Now"', "expect_text": nasty},
+            {"id": "EpC", "type": "Endpoint", "method": "post", "endpoint": '/api/"test"', "assert_payload": {"msg": nasty}},
+        ],
+        step_edges=[
+            {"source": "RoleA", "target": "ViewB"},
+            {"source": "ViewB", "target": "EpC", "observable_delta": {"role": "status", "contains": nasty}},
+        ],
+    )
+    code = render_skeleton_test(skel, roles={"RoleA": skel.step_nodes[0]})
+    ast.parse(code)
+
+
+def test_all_motifs_populate_step_nodes_and_step_edges():
+    """Every synthesized skeleton across all 6 motifs must carry consistent step_nodes and step_edges."""
+    g = build_kg(
+        [{"id": "r1"}, {"id": "r2"}, {"id": "a"}, {"id": "b"}, {"id": "c"}, {"id": "d"}],
+        [
+            {"source": "r1", "target": "a"},
+            {"source": "r2", "target": "a"},
+            {"source": "a", "target": "b"},
+            {"source": "b", "target": "c"},
+            {"source": "c", "target": "d"},
+            {"source": "r1", "target": "d", "relation": "BLOCKED_BY", "invariant": {"expect_alert": "Blocked"}},
+        ],
+    )
+    skeletons = sample_topologies(g)
+    motifs_seen = {s.topology.value for s in skeletons}
+    assert motifs_seen == {"1p", "2p", "3p", "2i", "ip", "pi"}
+    for skel in skeletons:
+        assert len(skel.step_nodes) >= 2
+        assert len(skel.step_edges) == len(skel.edges), f"step_edges mismatch for {skel.topology.value}:{skel.name}"
+
+
+def test_domain_spec_rejects_malformed_edges_via_edge_model():
+    """DomainSpec must enforce EdgeModel validation rather than accepting arbitrary unvalidated dicts."""
+    from pydantic import ValidationError
+
+    with pytest.raises(ValidationError):
+        DomainSpec(domain="BadSpec", nodes=[{"id": "a"}], edges=[{"source": "a"}])  # missing target
+
+    with pytest.raises(ValidationError):
+        DomainSpec(domain="BadSpec2", nodes=[{"id": "a"}], edges=["not_a_dict"])
+
+
+def test_compile_spec_strict_gate_and_plugin_options(tmp_path):
+    """compile_spec(strict=True) must fail on silent transitions/liveness traps; plugin must expose all CLI flags."""
+    from symphony_svts.codegen import compile_spec
+    from symphony_svts.plugin import pytest_addoption
+
+    spec_file = tmp_path / "silent.yaml"
+    spec_file.write_text(
+        "domain: Silent\nnodes:\n  - id: v1\n    type: ViewState\n    route: /a\n  - id: v2\n    type: ViewState\n    route: /a\nedges:\n  - source: v1\n    target: v2\n",
+        encoding="utf-8",
+    )
+    with pytest.warns(UserWarning, match="silent transitions"):
+        compile_spec(str(spec_file), strict=False)
+    with pytest.raises(ValueError, match="silent transitions"):
+        compile_spec(str(spec_file), strict=True)
+
+    registered = []
+
+    class DummyParser:
+        def addoption(self, flag, **kwargs):
+            registered.append(flag)
+
+    pytest_addoption(DummyParser())
+    for required in ("--spec", "--generate-only", "--emit-tests", "--strict-spec", "--out"):
+        assert required in registered
+
+
+def test_all_core_modules_must_not_hardcode_domain_terms():
+    """All core modules (not just codegen/behavior) must remain free of domain/app-specific identifiers."""
+    src_dir = Path(symphony_svts.__file__).parent
+    forbidden = ("lending_app", "example_app", "cr-reference-id", "bq-reference-id", "ActusPAM", "CdmCollateral")
+    for py_file in src_dir.glob("*.py"):
+        text = py_file.read_text(encoding="utf-8")
+        for term in forbidden:
+            assert term not in text, f"{py_file.name} must remain domain-agnostic (found {term})"
+
+
+def test_edge_actor_does_not_leak_across_steps():
+    """Unconsumed ctx['edge_actor'] must be cleared after get_node_behavior() so it never bleeds to later steps."""
+    from symphony_svts.behavior import get_node_behavior
+
+    ctx = {"actor": "page", "edge_actor": "MAKER", "roles": {}}
+    get_node_behavior({"id": "ev1", "type": "ContractEvent"}, ctx)
+    assert "edge_actor" not in ctx
+
+
+
 
 
