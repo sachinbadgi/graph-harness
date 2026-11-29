@@ -7,7 +7,7 @@ from playwright.sync_api import Page, expect
 from symphony_svts.codegen import render_skeleton_test
 
 
-def test_svts_spec_case(svts_case: Dict[str, Any], page: Page, new_context: Any) -> None:
+def test_svts_spec_case(svts_case: Dict[str, Any], request: pytest.FixtureRequest) -> None:
     """Executes a synthesized topology skeleton directly in-memory without disk codegen."""
     skel = svts_case["skeleton"]
     spec = svts_case["spec"]
@@ -23,5 +23,9 @@ def test_svts_spec_case(svts_case: Dict[str, Any], page: Page, new_context: Any)
     ns: Dict[str, Any] = {"pytest": pytest, "Page": Page, "expect": expect}
     exec(compile(code, f"<svts:{skel.topology.value}:{skel.name}>", "exec"), ns)
     fn = next(v for k, v in ns.items() if k.startswith("test_svts_"))
-    args = (new_context, page) if "new_context, page: Page" in code else ((page,) if "page: Page" in code else ())
+    args = (
+        (request.getfixturevalue("new_context"), request.getfixturevalue("page"))
+        if "new_context, page: Page" in code
+        else ((request.getfixturevalue("page"),) if "page: Page" in code else ())
+    )
     fn(*args)

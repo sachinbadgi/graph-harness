@@ -98,10 +98,10 @@ def default_endpoint_handler(node: Dict[str, Any], context: Dict[str, Any]) -> s
         status_line = f"assert response.status == {exp_status}"
     else:
         status_line = "expect(response).to_be_ok()"
-    lines += [f'response = {p}.request.{method}("{node.get("endpoint", "")}"{kwargs})', status_line]
+    lines += [f'response = {p}.request.{method}({json.dumps(node.get("endpoint", ""))}{kwargs})', status_line]
     if "assert_payload" in node:
         lines.append('payload = response.json()')
-        lines.extend(f'assert payload.get("{k}") == ' + (f'"{v}"' if isinstance(v, str) else f'{v}') for k, v in node["assert_payload"].items())
+        lines.extend(f'assert payload.get({json.dumps(k)}) == {json.dumps(v) if isinstance(v, str) else repr(v)}' for k, v in node["assert_payload"].items())
     return "\n".join(lines)
 
 
@@ -118,16 +118,16 @@ def default_external_service_handler(node: Dict[str, Any], context: Dict[str, An
 def default_invariant_handler(edge: Dict[str, Any], context: Dict[str, Any]) -> str:
     p = context.get("actor", "page")
     inv = edge.get("invariant") or {}
-    lines = [f'expect({p}).to_have_url("{inv["expect_url"]}")'] if inv.get("expect_url") else []
+    lines = [f'expect({p}).to_have_url({json.dumps(inv["expect_url"])})'] if inv.get("expect_url") else []
     if inv.get("expect_text"):
-        lines.append(f'expect({p}.locator("body")).to_contain_text("{inv["expect_text"]}")')
+        lines.append(f'expect({p}.locator("body")).to_contain_text({json.dumps(inv["expect_text"])})')
     if inv.get("expect_alert"):
-        lines.append(f'expect({p}.get_by_role("alert")).to_contain_text("{inv["expect_alert"]}")')
+        lines.append(f'expect({p}.get_by_role("alert")).to_contain_text({json.dumps(inv["expect_alert"])})')
     if edge.get("observable_delta"):
         d = edge["observable_delta"]
         role = d.get("role", "status")
         text = d.get("contains", "")
-        lines.append(f'expect({p}.get_by_role("{role}").filter(has_text="{text}")).to_be_visible()')
+        lines.append(f'expect({p}.get_by_role({json.dumps(role)}).filter(has_text={json.dumps(text)})).to_be_visible()')
     return "\n".join(lines)
 
 
