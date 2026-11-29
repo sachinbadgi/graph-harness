@@ -1,6 +1,7 @@
 domain: Commercial_Lending_FullStack
 version: "1.0.0"
 base_url: "http://localhost:8000"
+reset_endpoint: "/reset"
 
 nodes:
   # --- Backend Financial Domain Nodes ---
@@ -49,12 +50,18 @@ nodes:
   - id: RoleMaker
     type: Role
     role: MAKER
+    login_url: "/login"
+    login_button: "Sign In as Maker (Lending Operations)"
+    post_login_route: "/dashboard"
     properties:
       role: MAKER
 
   - id: RoleChecker
     type: Role
     role: CHECKER
+    login_url: "/login"
+    login_button: "Sign In as Checker (Credit Risk Officer)"
+    post_login_route: "/dashboard"
     properties:
       role: CHECKER
 
@@ -71,29 +78,37 @@ nodes:
 
   - id: MakerDashboardScreen
     type: ViewState
+    actor: MAKER
+    click: "Propose $2M Drawdown"
     properties:
       route: "/dashboard"
       aria_snapshot: |
         - heading "Commercial Lending & Collateral Cockpit" [level=1]
-        - status: "Active Role: Maker"
+        - status:
+          - text: "Active Role:"
+          - strong: Maker
         - heading "Corporate Loan Facility" [level=2]
         - button "Propose $2M Drawdown"
         - heading "Pledged Collateral Assets" [level=2]
-        - button "Propose Curative Collateral"
+        - button "Submit Collateral Proposal"
 
   - id: CheckerApprovalQueueScreen
     type: ViewState
+    actor: CHECKER
     properties:
       route: "/dashboard"
       aria_snapshot: |
         - heading "Commercial Lending & Collateral Cockpit" [level=1]
-        - status: "Active Role: Checker"
-        - heading "Pending Authorizations (Four-Eyes Principle)" [level=2]
+        - status:
+          - text: "Active Role:"
+          - strong: Checker
         - button "Authorize Disbursement"
-        - button "Authorize Collateral Allocation"
+        - heading "Pending Authorizations" [level=2]
 
   - id: LendingCockpitScreen
     type: ViewState
+    route: "/"
+    expect_text: "Corporate Loan Facility"
     properties:
       route: "/"
       aria_snapshot: |
@@ -105,6 +120,9 @@ nodes:
 
   - id: DisbursedLoanScreen
     type: ViewState
+    route: "/"
+    click: "Request $2M Drawdown"
+    expect_text: "ACTIVE PERFORMING"
     properties:
       route: "/?status=disbursed"
       aria_snapshot: |
@@ -116,6 +134,9 @@ nodes:
 
   - id: CovenantBreachAlertScreen
     type: ViewState
+    route: "/"
+    click: "Simulate Market Price Shock (-20%)"
+    expect_alert: "Margin Call Deficit"
     properties:
       route: "/?status=shocked"
       aria_snapshot: |
@@ -139,6 +160,17 @@ nodes:
 
   - id: CollateralEligibilityRejectionAlertScreen
     type: ViewState
+    route: "/"
+    form:
+      fields:
+        - label: "Asset Identifier"
+          value: "JUNK-SVTS-01"
+        - label: "Market Value ($)"
+          value: "500000.00"
+        - label: "Credit Rating (Optional)"
+          value: "BB"
+      submit_button: "Pledge Collateral Asset"
+    expect_alert: "Collateral Ineligible"
     properties:
       route: "/?error=ineligible"
       aria_snapshot: |
@@ -149,6 +181,16 @@ nodes:
 
   - id: CovenantCuredScreen
     type: ViewState
+    is_terminal: true
+    route: "/"
+    form:
+      fields:
+        - label: "Asset Identifier"
+          value: "CASH-CURE-SVTS"
+        - label: "Market Value ($)"
+          value: "300000.00"
+      submit_button: "Pledge Collateral Asset"
+    expect_text: "Covenant Restored"
     properties:
       route: "/?status=cured"
       aria_snapshot: |
@@ -156,6 +198,223 @@ nodes:
         - status: "Covenant Restored: Collateral pledged successfully. Current LTV (72.73%) compliant."
         - heading "Corporate Loan Facility" [level=2]
         - button "Request $2M Drawdown"
+
+  # --- Extended Commercial Lending Journeys (Recall, Reject, Release, Principal Cure, 403 Barriers) ---
+  - id: DrawdownProposedScreen
+    type: ViewState
+    route: "/dashboard"
+    click: "Propose $2M Drawdown"
+    expect_text: "Drawdown proposed: Pending Checker Authorization"
+    properties:
+      route: "/dashboard"
+      aria_snapshot: |
+        - heading "Commercial Lending & Collateral Cockpit" [level=1]
+        - status: "✓ Drawdown proposed: Pending Checker Authorization"
+
+  - id: DrawdownRecalledScreen
+    type: ViewState
+    route: "/dashboard"
+    click: "Withdraw Drawdown Proposal"
+    expect_text: "Drawdown proposal recalled by Maker"
+    properties:
+      route: "/dashboard"
+      aria_snapshot: |
+        - heading "Commercial Lending & Collateral Cockpit" [level=1]
+        - status: "Drawdown proposal recalled by Maker"
+
+  - id: DrawdownRejectedScreen
+    type: ViewState
+    route: "/dashboard"
+    fill:
+      Rejection reason (optional): "Incomplete covenant memo"
+    click: "Reject Drawdown"
+    expect_text: "Drawdown proposal rejected by Checker"
+    properties:
+      route: "/dashboard"
+      aria_snapshot: |
+        - heading "Commercial Lending & Collateral Cockpit" [level=1]
+        - status: "Drawdown proposal rejected by Checker"
+
+  - id: CollateralProposedScreen
+    type: ViewState
+    route: "/dashboard"
+    form:
+      fields:
+        - label: "Asset Identifier"
+          value: "CASH-SVTS-01"
+        - label: "Market Value ($)"
+          value: "3000000.00"
+      submit_button: "Submit Collateral Proposal"
+    expect_text: "Pending Verification"
+    properties:
+      route: "/dashboard"
+      aria_snapshot: |
+        - heading "Commercial Lending & Collateral Cockpit" [level=1]
+        - status: "Collateral proposed: Pending Verification"
+
+  - id: CollateralRecalledScreen
+    type: ViewState
+    route: "/dashboard"
+    click: "Withdraw Proposal"
+    expect_text: "Collateral proposal recalled by Maker"
+    properties:
+      route: "/dashboard"
+      aria_snapshot: |
+        - heading "Commercial Lending & Collateral Cockpit" [level=1]
+        - status: "Collateral proposal recalled by Maker"
+
+  - id: BlockedReleaseScreen
+    type: ViewState
+    route: "/dashboard"
+    click: "Propose Release"
+    expect_alert: "Release blocked"
+    properties:
+      route: "/dashboard"
+      aria_snapshot: |
+        - heading "Commercial Lending & Collateral Cockpit" [level=1]
+        - alert: /Release blocked/
+
+  - id: MakerDirectDrawdownScreen
+    type: ViewState
+    route: "/"
+    click:
+      - "Request $2M Drawdown"
+      - "Simulate Market Price Shock (-20%)"
+    expect_alert: "Margin Call Deficit"
+    properties:
+      route: "/"
+      aria_snapshot: |
+        - heading "Commercial Lending & Collateral Cockpit" [level=1]
+        - alert: /Margin Call Deficit/
+
+  - id: PrincipalRepaymentCuredScreen
+    type: ViewState
+    route: "/"
+    fill:
+      Principal Repayment ($): "200000.00"
+    click: "Repay Principal"
+    expect_text: "Outstanding Balance: $1,800,000.00"
+    properties:
+      route: "/"
+      aria_snapshot: |
+        - heading "Commercial Lending & Collateral Cockpit" [level=1]
+        - status: /Covenant Restored/
+
+  - id: EndpointCheckerDrawdownProposeBlocked
+    type: Endpoint
+    method: post
+    endpoint: "/loan/drawdown/propose"
+    headers:
+      Cookie: "session_role=CHECKER"
+    expect_status: 403
+
+  - id: EndpointCheckerCollateralProposeBlocked
+    type: Endpoint
+    method: post
+    endpoint: "/collateral/propose"
+    data:
+      asset_id: "X"
+      asset_class: "CASH"
+      market_value: "100"
+    headers:
+      Cookie: "session_role=CHECKER"
+    expect_status: 403
+
+  - id: EndpointCheckerReleaseProposeBlocked
+    type: Endpoint
+    method: post
+    endpoint: "/collateral/release/propose"
+    data:
+      asset_id: "UST-5Y-001"
+    headers:
+      Cookie: "session_role=CHECKER"
+    expect_status: 403
+
+  - id: EndpointInitialState
+    type: Endpoint
+    method: get
+    endpoint: "/api/state"
+    assert_payload:
+      pending_drawdown: false
+
+  - id: EndpointCollateralCreate
+    type: Endpoint
+    method: post
+    endpoint: "/collateral/create"
+    cardinality: "1:N"
+    data:
+      asset_id: "CASH-CARD-01"
+      asset_class: "CASH"
+      market_value: "300000.00"
+
+  - id: CheckerRejectDrawdownScreen
+    type: ViewState
+    route: "/dashboard"
+    fill:
+      Rejection reason (optional): "Insufficient cashflow"
+    click: "Reject Drawdown"
+    expect_text: "Drawdown proposal rejected by Checker"
+    properties:
+      route: "/dashboard"
+      aria_snapshot: |
+        - heading "Commercial Lending & Collateral Cockpit" [level=1]
+        - status: "Drawdown proposal rejected by Checker"
+
+  - id: SurplusPledgedScreen
+    type: ViewState
+    actor: MAKER
+    route: "/dashboard"
+    form:
+      fields:
+        - label: "Asset Identifier"
+          value: "CASH-SURP-01"
+        - label: "Market Value ($)"
+          value: "3000000.00"
+      submit_button: "Submit Collateral Proposal"
+    expect_text: "Pending Verification"
+    properties:
+      route: "/dashboard"
+      aria_snapshot: |
+        - heading "Commercial Lending & Collateral Cockpit" [level=1]
+        - status: "Collateral proposed: Pending Verification"
+
+  - id: SurplusApprovedScreen
+    type: ViewState
+    actor: CHECKER
+    route: "/dashboard"
+    click: "Approve Allocation"
+    expect_text: "Collateral allocation approved by Checker"
+    properties:
+      route: "/dashboard"
+      aria_snapshot: |
+        - heading "Commercial Lending & Collateral Cockpit" [level=1]
+        - status: "Collateral allocation approved by Checker"
+
+  - id: ReleaseProposedScreen
+    type: ViewState
+    actor: MAKER
+    route: "/dashboard"
+    within: "UST-5Y-001"
+    click: "Propose Release"
+    expect_text: "Collateral release proposed: Pending Verification"
+    properties:
+      route: "/dashboard"
+      aria_snapshot: |
+        - heading "Commercial Lending & Collateral Cockpit" [level=1]
+        - status: "Collateral release proposed: Pending Verification"
+
+  - id: ReleaseAuthorizedScreen
+    type: ViewState
+    actor: CHECKER
+    is_terminal: true
+    route: "/dashboard"
+    click: "Approve Release"
+    expect_text: "AUTHORIZE_RELEASE"
+    properties:
+      route: "/dashboard"
+      aria_snapshot: |
+        - heading "Commercial Lending & Collateral Cockpit" [level=1]
+        - status: "Collateral release processed by Checker"
 
 edges:
   # Backend edges
@@ -259,3 +518,142 @@ edges:
     observable_delta:
       role: status
       contains: "Pending Verification"
+
+  # Extended Journey Edges
+  - source: RoleMaker
+    target: DrawdownProposedScreen
+    relation: PROPOSES_DRAWDOWN
+    endpoint: /loan/drawdown/propose
+    observable_delta:
+      role: status
+      contains: "Drawdown proposed"
+
+  - source: DrawdownProposedScreen
+    target: DrawdownRecalledScreen
+    relation: RECALLS_DRAWDOWN
+    endpoint: /loan/drawdown/cancel
+    observable_delta:
+      role: status
+      contains: "Drawdown proposal recalled by Maker"
+
+  - source: RoleMaker
+    target: CollateralProposedScreen
+    relation: PROPOSES_COLLATERAL
+    endpoint: /collateral/propose
+    observable_delta:
+      role: status
+      contains: "Pending Verification"
+
+  - source: CollateralProposedScreen
+    target: CollateralRecalledScreen
+    relation: RECALLS_COLLATERAL
+    endpoint: /collateral/cancel
+    observable_delta:
+      role: status
+      contains: "Collateral proposal recalled by Maker"
+
+  - source: RoleMaker
+    target: BlockedReleaseScreen
+    relation: BLOCKED_BY
+    endpoint: /collateral/release/propose
+    invariant:
+      expect_alert: "Release blocked"
+
+  - source: RoleMaker
+    target: MakerDirectDrawdownScreen
+    relation: DIRECT_DRAWDOWN_AND_SHOCK
+    endpoint: /shock
+    observable_delta:
+      role: alert
+      contains: "Margin Call Deficit"
+
+  - source: MakerDirectDrawdownScreen
+    target: PrincipalRepaymentCuredScreen
+    relation: CURES_BY_REPAYMENT
+    endpoint: /loan/repay
+    observable_delta:
+      role: status
+      contains: "Covenant Restored"
+
+  - source: RoleChecker
+    target: EndpointCheckerDrawdownProposeBlocked
+    relation: BLOCKED_BY
+    invariant:
+      expect_status: 403
+
+  - source: RoleChecker
+    target: EndpointCheckerCollateralProposeBlocked
+    relation: BLOCKED_BY
+    invariant:
+      expect_status: 403
+
+  - source: RoleChecker
+    target: EndpointCheckerReleaseProposeBlocked
+    relation: BLOCKED_BY
+    invariant:
+      expect_status: 403
+
+  - source: RoleMaker
+    target: LendingCockpitScreen
+    relation: OPENS_COCKPIT
+    observable_delta:
+      role: button
+      contains: "Request $2M Drawdown"
+
+  - source: RoleMaker
+    target: EndpointInitialState
+    relation: VERIFIES_STATE
+    invariant:
+      expect_status: 200
+
+  - source: RoleMaker
+    target: EndpointCollateralCreate
+    relation: PLEDGES_COLLATERAL_1N
+    invariant:
+      expect_status: 200
+
+  - source: RoleMaker
+    target: SurplusPledgedScreen
+    relation: PROPOSES_SURPLUS
+    observable_delta:
+      role: status
+      contains: "Pending Verification"
+
+  - source: SurplusPledgedScreen
+    target: SurplusApprovedScreen
+    relation: APPROVES_SURPLUS
+    actor: CHECKER
+    observable_delta:
+      role: status
+      contains: "Collateral allocation approved by Checker"
+
+  - source: SurplusApprovedScreen
+    target: ReleaseProposedScreen
+    relation: PROPOSES_ROW_RELEASE
+    actor: MAKER
+    observable_delta:
+      role: status
+      contains: "Collateral release proposed"
+
+  - source: ReleaseProposedScreen
+    target: ReleaseAuthorizedScreen
+    relation: AUTHORIZES_ROW_RELEASE
+    actor: CHECKER
+    observable_delta:
+      role: status
+      contains: "Collateral release processed by Checker"
+
+  - source: DrawdownProposedScreen
+    target: RoleChecker
+    relation: ESCALATES_TO_CHECKER
+    observable_delta:
+      role: button
+      contains: "Reject Drawdown"
+
+  - source: RoleChecker
+    target: CheckerRejectDrawdownScreen
+    relation: REJECTS_DRAWDOWN
+    endpoint: /loan/drawdown/authorize
+    observable_delta:
+      role: status
+      contains: "Drawdown proposal rejected by Checker"

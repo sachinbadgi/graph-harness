@@ -125,3 +125,31 @@ def test_zero_float_policy_invariant():
     assert isinstance(state.nominal_value, Decimal)
     assert isinstance(state.accrued_interest, Decimal)
     assert isinstance(state.nominal_rate, Decimal)
+
+
+def test_load_actus_event_spec_from_standards():
+    """Load official ACTUS event dictionary JSON directly into a DomainSpec."""
+    from pathlib import Path
+    from symphony_svts.finance.actus import load_actus_event_spec
+
+    dict_path = Path(__file__).parent.parent / "standards" / "actus" / "actus-dictionary-event.json"
+    spec = load_actus_event_spec(str(dict_path))
+    acronyms = {n["acronym"] for n in spec.nodes if n["type"] == "ContractEvent"}
+    assert {"IED", "IP", "PR", "MD", "AD"}.issubset(acronyms)
+
+
+@pytest.mark.parametrize(
+    "days_elapsed,expected_accrued",
+    [
+        (0, Decimal("0.00")),
+        (1, Decimal("305.56")),
+        (30, Decimal("9166.67")),
+        (360, Decimal("110000.00")),
+    ],
+)
+def test_actus_pam_interest_accrual_boundaries(days_elapsed: int, expected_accrued: Decimal):
+    """Parametrized 30E360 boundary checks for ActusPAM interest accrual."""
+    pam = ActusPAM("LOAN-BOUNDARY", notional=Decimal("2000000.00"), nominal_rate=Decimal("0.055"))
+    state, _ = pam.apply_event(pam.initial_state(), ActusEventType.IED)
+    accrued_state = pam.accrue_interest(state, days_elapsed=days_elapsed)
+    assert accrued_state.accrued_interest == expected_accrued

@@ -197,3 +197,19 @@ class CdmCollateralEvaluator:
                 margin_deficit=required - summary.net_collateral_value,
                 excess_collateral=Decimal("0.00"),
             )
+
+
+def load_cdm_schedule_spec(json_path: str) -> "DomainSpec":
+    """Ingest a FINOS CDM EligibleCollateralSpecification JSON into a DomainSpec."""
+    import json
+    from pathlib import Path
+    from symphony_svts.schema import DomainSpec
+
+    data, sid = json.loads(Path(json_path).read_text(encoding="utf-8")), Path(json_path).stem
+    rules = data.get("criteria", [])
+    nodes = [{"id": sid, "type": "ReferenceData", "standard": "FINOS_CDM", "version": data.get("@version", "")}] + [
+        {"id": f"{sid}_rule_{i}", "type": "EligibilityRule", "margin_percentage": c.get("treatment", {}).get("valuationTreatment", {}).get("marginPercentage"), "concentration_limits": c.get("treatment", {}).get("concentrationLimit", [])}
+        for i, c in enumerate(rules, 1)
+    ]
+    edges = [{"source": sid, "target": f"{sid}_rule_{i}", "relation": "DEFINES_RULE"} for i in range(1, len(rules) + 1)]
+    return DomainSpec(domain=f"CDM_{sid}", nodes=nodes, edges=edges)

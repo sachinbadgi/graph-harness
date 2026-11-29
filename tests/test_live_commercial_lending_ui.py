@@ -320,3 +320,99 @@ def test_live_maker_checker_collateral_cure_workflow(page: Page, live_lending_ur
     page.get_by_role("button", name="Sign In as Maker (Lending Operations)").click()
     page.wait_for_url(f"{live_lending_url}/dashboard*")
     expect(page.get_by_role("button", name="Propose $2M Drawdown")).to_be_enabled()
+
+
+def test_live_drawdown_recall_and_checker_rejection(page: Page, live_lending_url: str):
+    """Live UI: Maker recalls drawdown proposal, re-proposes, and Checker rejects with reason."""
+    page.goto(f"{live_lending_url}/login")
+    page.get_by_role("button", name="Sign In as Maker (Lending Operations)").click()
+    page.wait_for_url(f"{live_lending_url}/dashboard*")
+
+    page.get_by_role("button", name="Propose $2M Drawdown").click()
+    page.wait_for_url(f"{live_lending_url}/dashboard?status=drawdown_proposed*")
+    page.get_by_role("button", name="Withdraw Drawdown Proposal").click()
+    page.wait_for_url(f"{live_lending_url}/dashboard?status=drawdown_cancelled*")
+    expect(page.get_by_role("status").filter(has_text="Drawdown proposal recalled by Maker")).to_be_visible()
+    expect(page.get_by_role("button", name="Propose $2M Drawdown")).to_be_enabled()
+
+    # Re-propose and reject as Checker
+    page.get_by_role("button", name="Propose $2M Drawdown").click()
+    page.wait_for_url(f"{live_lending_url}/dashboard?status=drawdown_proposed*")
+    page.get_by_role("link", name="Sign Out").click()
+    page.get_by_role("button", name="Sign In as Checker (Credit Risk Officer)").click()
+    page.wait_for_url(f"{live_lending_url}/dashboard*")
+
+    page.get_by_placeholder("Rejection reason (optional)").fill("Incomplete covenant memo")
+    page.get_by_role("button", name="Reject Drawdown").click()
+    page.wait_for_url(f"{live_lending_url}/dashboard?status=drawdown_rejected*")
+    expect(page.get_by_role("status").filter(has_text="Drawdown proposal rejected by Checker")).to_be_visible()
+    expect(page.locator("body")).to_contain_text("REJECT_DRAWDOWN")
+    expect(page.locator("body")).to_contain_text("Incomplete covenant memo")
+
+
+def test_live_collateral_recall_and_gated_release(page: Page, live_lending_url: str):
+    """Live UI: Maker recalls proposal, release is blocked on breach, and succeeds after surplus pledge."""
+    page.goto(f"{live_lending_url}/login")
+    page.get_by_role("button", name="Sign In as Maker (Lending Operations)").click()
+    page.wait_for_url(f"{live_lending_url}/dashboard*")
+
+    # 1. Propose and withdraw collateral
+    page.get_by_role("combobox", name="Asset Type").select_option("CASH")
+    page.get_by_role("textbox", name="Asset Identifier").fill("CASH-RECALL-01")
+    page.get_by_role("textbox", name="Market Value ($)").fill("100000.00")
+    page.get_by_role("button", name="Submit Collateral Proposal").click()
+    page.wait_for_url(f"{live_lending_url}/dashboard?status=collateral_proposed*")
+    page.get_by_role("button", name="Withdraw Proposal").click()
+    page.wait_for_url(f"{live_lending_url}/dashboard?status=collateral_cancelled*")
+    expect(page.get_by_role("status").filter(has_text="Collateral proposal recalled by Maker")).to_be_visible()
+
+    # 2. Propose release of UST-5Y-001 without surplus -> blocked
+    page.get_by_role("button", name="Propose Release").click()
+    page.wait_for_url(f"{live_lending_url}/dashboard?error=ineligible*")
+    expect(page.get_by_role("alert")).to_contain_text("Release blocked")
+
+    # 3. Pledge $3M cash surplus, approve as Checker, then release UST-5Y-001
+    page.get_by_role("combobox", name="Asset Type").select_option("CASH")
+    page.get_by_role("textbox", name="Asset Identifier").fill("CASH-SURPLUS-01")
+    page.get_by_role("textbox", name="Market Value ($)").fill("3000000.00")
+    page.get_by_role("button", name="Submit Collateral Proposal").click()
+    page.wait_for_url(f"{live_lending_url}/dashboard?status=collateral_proposed*")
+
+    page.get_by_role("link", name="Sign Out").click()
+    page.get_by_role("button", name="Sign In as Checker (Credit Risk Officer)").click()
+    page.get_by_role("button", name="Approve Allocation").click()
+    page.wait_for_url(f"{live_lending_url}/dashboard?status=collateral_authorized*")
+
+    page.get_by_role("link", name="Sign Out").click()
+    page.get_by_role("button", name="Sign In as Maker (Lending Operations)").click()
+    page.locator('form[action="/collateral/release/propose"]').filter(has=page.locator('input[value="UST-5Y-001"]')).get_by_role("button", name="Propose Release").click()
+    page.wait_for_url(f"{live_lending_url}/dashboard?status=release_proposed*")
+
+    page.get_by_role("link", name="Sign Out").click()
+    page.get_by_role("button", name="Sign In as Checker (Credit Risk Officer)").click()
+    page.get_by_role("button", name="Approve Release").click()
+    page.wait_for_url(f"{live_lending_url}/dashboard?status=release_authorized*")
+    expect(page.locator("body")).to_contain_text("AUTHORIZE_RELEASE")
+    expect(page.locator("body")).to_contain_text("CASH-SURPLUS-01 (CASH, 1 active)")
+
+
+def test_live_principal_repayment_cures_shock_breach(page: Page, live_lending_url: str):
+    """Live UI: Market shock breach after drawdown is cured via ACTUS PR principal repayment."""
+    page.goto(f"{live_lending_url}/login")
+    page.get_by_role("button", name="Sign In as Maker (Lending Operations)").click()
+    page.get_by_role("button", name="Propose $2M Drawdown").click()
+    page.get_by_role("link", name="Sign Out").click()
+    page.get_by_role("button", name="Sign In as Checker (Credit Risk Officer)").click()
+    page.get_by_role("button", name="Authorize Disbursement").click()
+    page.wait_for_url(f"{live_lending_url}/dashboard?status=disbursed*")
+
+    page.get_by_role("button", name="Simulate Market Price Shock (-20%)").click()
+    page.wait_for_url(f"{live_lending_url}/dashboard?status=shocked*")
+    expect(page.get_by_role("alert")).to_contain_text("Margin Call Deficit")
+
+    page.get_by_label("Principal Repayment ($)").fill("200000.00")
+    page.get_by_role("button", name="Repay Principal").click()
+    page.wait_for_url(f"{live_lending_url}/dashboard?status=cured*")
+    expect(page.get_by_role("alert")).to_have_count(0)
+    expect(page.get_by_role("status").filter(has_text="Covenant Restored")).to_be_visible()
+    expect(page.locator("body")).to_contain_text("Outstanding Balance: $1,800,000.00")

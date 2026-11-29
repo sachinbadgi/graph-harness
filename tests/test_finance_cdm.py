@@ -122,3 +122,39 @@ def test_cdm_margin_call_and_deficit_detection():
     assert check_b.status == MarginStatus.DEFICIT
     assert check_b.margin_deficit == Decimal("220000.00")
     assert check_b.excess_collateral == Decimal("0.00")
+
+
+def test_load_cdm_schedule_spec_from_standards():
+    """Load official FINOS CDM eligible collateral schedule JSON directly into a DomainSpec."""
+    from pathlib import Path
+    from symphony_svts.finance.cdm import load_cdm_schedule_spec
+
+    sched_path = Path(__file__).parent.parent / "standards" / "cdm" / "eligible-collateral-schedule-1.json"
+    spec = load_cdm_schedule_spec(str(sched_path))
+    rules = [n for n in spec.nodes if n["type"] == "EligibilityRule"]
+    assert len(rules) >= 1
+    assert rules[0]["margin_percentage"] == 1.08
+    assert len(rules[0]["concentration_limits"]) >= 1
+
+
+@pytest.mark.parametrize("count", [0, 1, 2])
+@pytest.mark.parametrize("asset_class", [AssetClass.CASH, AssetClass.SOVEREIGN_BOND, AssetClass.CORPORATE_BOND, AssetClass.EQUITY])
+@pytest.mark.parametrize("currency", ["USD", "EUR", "GBP"])
+def test_cdm_cardinality_and_reference_data_matrix(count: int, asset_class: AssetClass, currency: str):
+    """Use pytest.mark.parametrize + Pydantic to verify 0/1/N CollateralAsset multiplicity and reference-data sets."""
+    from pydantic import BaseModel, Field
+
+    class PortfolioModel(BaseModel):
+        assets: list[CollateralAsset] = Field(min_length=1)
+
+    assets = [
+        CollateralAsset(f"A-{i}", asset_class, currency, Decimal("100000.00"), credit_rating="AAA")
+        for i in range(count)
+    ]
+    if count == 0:
+        with pytest.raises(Exception):
+            PortfolioModel(assets=assets)
+    else:
+        model = PortfolioModel(assets=assets)
+        summary = CdmCollateralEvaluator().evaluate_portfolio(model.assets)
+        assert summary.net_collateral_value <= summary.gross_market_value

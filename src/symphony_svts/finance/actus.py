@@ -231,3 +231,18 @@ class ActusCLM:
             accrued_commitment_fee=state.accrued_commitment_fee + commitment_fee,
             performance=state.performance,
         )
+
+
+def load_actus_event_spec(json_path: str) -> "DomainSpec":
+    """Ingest ACTUS event dictionary JSON into a DomainSpec of allowed contract events."""
+    import json
+    from pathlib import Path
+    from symphony_svts.schema import DomainSpec
+
+    events = json.loads(Path(json_path).read_text(encoding="utf-8")).get("event", {}).get("eventType", {}).get("allowedValues", [])
+    nodes = [{"id": "ACTUS_Contract_Lifecycle", "type": "ContractState", "standard": "ACTUS"}] + [
+        {"id": f"ACTUS_{ev['acronym']}", "type": "ContractEvent", "acronym": ev["acronym"], "name": ev.get("name", "")}
+        for ev in events
+    ]
+    edges = [{"source": "ACTUS_Contract_Lifecycle", "target": f"ACTUS_{ev['acronym']}", "relation": "PERMITS_EVENT"} for ev in events]
+    return DomainSpec(domain="ACTUS_Events", nodes=nodes, edges=edges)

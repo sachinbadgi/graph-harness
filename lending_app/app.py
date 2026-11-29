@@ -69,6 +69,18 @@ class LendingAppModel:
         self.was_shocked_and_cured: bool = False
         self.pending_drawdown: bool = False
         self.pending_collateral: List[CollateralAsset] = []
+        self.pending_releases: List[str] = []
+        self.audit_log: List[Dict[str, str]] = []
+
+    def _record_audit(self, role: str, action: str, detail: str) -> None:
+        gate = self.evaluate_gate()
+        self.audit_log.append({
+            "seq": str(len(self.audit_log) + 1),
+            "role": role,
+            "action": action,
+            "detail": detail,
+            "ltv": f"{(gate.current_ltv * Decimal('100')):.2f}%",
+        })
 
     def propose_drawdown(self) -> Tuple[bool, str]:
         """Propose loan drawdown under Maker-Checker dual control."""
@@ -76,16 +88,27 @@ class LendingAppModel:
             return False, "Loan is already drawn"
         self.pending_drawdown = True
         self.loan_status = "DRAWDOWN_PROPOSED"
+        self._record_audit("MAKER", "PROPOSE_DRAWDOWN", f"Proposed ${self.loan.notional:,.2f} PAM drawdown")
         return True, "Drawdown proposed successfully"
 
-    def authorize_drawdown(self, approved: bool = True, role: str = "CHECKER") -> ConvergenceGateResult:
-        """Authorize loan drawdown under Four-Eyes Principle (CHECKER role required)."""
+    def cancel_drawdown(self) -> Tuple[bool, str]:
+        """Recall a pending drawdown proposal before Checker authorization."""
+        if not self.pending_drawdown:
+            return False, "No pending drawdown proposal"
+        self.pending_drawdown = False
+        self.loan_status = "INITIAL"
+        self._record_audit("MAKER", "CANCEL_DRAWDOWN", "Recalled pending drawdown proposal")
+        return True, "Drawdown proposal recalled"
+
+    def authorize_drawdown(self, approved: bool = True, role: str = "CHECKER", reason: str = "") -> ConvergenceGateResult:
+        """Authorize or reject loan drawdown under Four-Eyes Principle (CHECKER role required)."""
         if role != "CHECKER":
             raise PermissionError("Only CHECKER role can authorize drawdown proposals")
 
         if not approved:
             self.pending_drawdown = False
             self.loan_status = "INITIAL"
+            self._record_audit("CHECKER", "REJECT_DRAWDOWN", reason or "Drawdown proposal rejected")
             return self.evaluate_gate()
 
         # Check projected gate before drawdown
@@ -107,6 +130,7 @@ class LendingAppModel:
         self.is_drawn = True
         self.pending_drawdown = False
         self.loan_status = "ACTIVE PERFORMING"
+        self._record_audit("CHECKER", "AUTHORIZE_DRAWDOWN", f"Disbursed ${self.loan.notional:,.2f} (ACTUS IED)")
         return gate
 
     def propose_collateral(self, asset: CollateralAsset) -> Tuple[bool, str]:
@@ -136,7 +160,62 @@ class LendingAppModel:
 
         self.pending_collateral.append(asset)
         self.last_error = None
+        self._record_audit("MAKER", "PROPOSE_COLLATERAL", f"Proposed {asset.asset_id} (${asset.market_value:,.2f})")
         return True, "OK"
+
+    def cancel_collateral(self, asset_id: str) -> Tuple[bool, str]:
+        """Recall a pending collateral proposal before Checker review."""
+        for a in self.pending_collateral:
+            if a.asset_id == asset_id:
+                self.pending_collateral.remove(a)
+                self._record_audit("MAKER", "CANCEL_COLLATERAL", f"Recalled {asset_id}")
+                return True, "Proposal recalled"
+        return False, f"Asset {asset_id} not found in pending collateral"
+
+    def propose_release_collateral(self, asset_id: str) -> Tuple[bool, str]:
+        """Propose releasing an active collateral asset, gated by projected 2i LTV check."""
+        remaining = [a for a in self.collateral_assets if a.asset_id != asset_id]
+        if len(remaining) == len(self.collateral_assets):
+            return False, f"Asset {asset_id} not found in active collateral"
+        if asset_id in self.pending_releases:
+            return False, f"Release already pending for {asset_id}"
+
+        exposure = (
+            self.loan_state
+            if self.is_drawn
+            else ActusContractState(nominal_value=self.loan.notional, accrued_interest=Decimal("0.00"), nominal_rate=self.loan.nominal_rate)
+        )
+        projected = self.composer.evaluate_2i_collateral_gate(
+            loan_state=exposure,
+            collateral_portfolio=remaining,
+            max_ltv_covenant=self.max_ltv_covenant,
+            schedule=self.schedule,
+        )
+        if not projected.is_satisfied:
+            msg = f"Release blocked: releasing {asset_id} would breach {self.max_ltv_covenant * 100:.2f}% LTV (projected {(projected.current_ltv * 100):.2f}%, shortfall ${projected.collateral_shortfall:,.2f})"
+            self.last_error = msg
+            return False, msg
+
+        self.pending_releases.append(asset_id)
+        self.last_error = None
+        self._record_audit("MAKER", "PROPOSE_RELEASE", f"Proposed release of {asset_id}")
+        return True, "Release proposed"
+
+    def authorize_release_collateral(self, asset_id: str, approved: bool = True, role: str = "CHECKER") -> Tuple[bool, str]:
+        """Authorize or reject a pending collateral release under Four-Eyes Principle."""
+        if role != "CHECKER":
+            raise PermissionError("Only CHECKER role can authorize collateral release")
+        if asset_id not in self.pending_releases:
+            return False, f"No pending release for {asset_id}"
+
+        self.pending_releases.remove(asset_id)
+        if not approved:
+            self._record_audit("CHECKER", "REJECT_RELEASE", f"Rejected release of {asset_id}")
+            return True, "Release rejected"
+
+        self.collateral_assets = [a for a in self.collateral_assets if a.asset_id != asset_id]
+        self._record_audit("CHECKER", "AUTHORIZE_RELEASE", f"Released {asset_id} from collateral pool")
+        return True, "Collateral released"
 
     def authorize_collateral(self, asset_id: str, approved: bool = True, role: str = "CHECKER") -> Tuple[bool, str]:
         """Authorize proposed collateral under Four-Eyes Principle (CHECKER role required)."""
@@ -154,6 +233,7 @@ class LendingAppModel:
 
         self.pending_collateral.remove(target)
         if not approved:
+            self._record_audit("CHECKER", "REJECT_COLLATERAL", f"Rejected {asset_id}")
             return True, "Collateral rejected"
 
         self.collateral_assets.append(target)
@@ -161,6 +241,7 @@ class LendingAppModel:
         self.last_error = None
         if self.is_shocked and gate.is_satisfied:
             self.was_shocked_and_cured = True
+        self._record_audit("CHECKER", "AUTHORIZE_COLLATERAL", f"Approved {asset_id} (${target.market_value:,.2f})")
         return True, "OK"
 
     def pledge_collateral(self, asset: CollateralAsset) -> Tuple[bool, str]:
@@ -217,21 +298,47 @@ class LendingAppModel:
         self.loan_status = "ACTIVE PERFORMING"
         return gate
 
+    def repay_principal(self, amount: Decimal, role: str = "MAKER") -> Tuple[bool, str]:
+        """Execute principal paydown (ACTUS PR) to reduce exposure or cure an LTV breach."""
+        if not self.is_drawn or self.loan_state.nominal_value <= Decimal("0.00"):
+            return False, "No active drawn balance to repay"
+        pay = Decimal(str(amount)).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+        if pay <= Decimal("0.00") or pay > self.loan_state.nominal_value:
+            return False, f"Repayment amount must be between $0.01 and ${self.loan_state.nominal_value:,.2f}"
+
+        new_nominal = (self.loan_state.nominal_value - pay).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+        self.loan_state = ActusContractState(
+            nominal_value=new_nominal,
+            accrued_interest=self.loan_state.accrued_interest,
+            nominal_rate=self.loan_state.nominal_rate,
+            performance=self.loan_state.performance,
+        )
+        if new_nominal == Decimal("0.00"):
+            self.loan_status = "REPAID"
+        gate = self.evaluate_gate()
+        if self.is_shocked and gate.is_satisfied:
+            self.was_shocked_and_cured = True
+        self._record_audit(role, "PRINCIPAL_REPAYMENT", f"Repaid ${pay:,.2f} (ACTUS PR); remaining ${new_nominal:,.2f}")
+        return True, f"Repaid ${pay:,.2f}"
+
     def shock_market(self) -> ConvergenceGateResult:
-        """Simulate market price shock reducing collateral value by 16.67% (from $3.0M to $2.5M)."""
+        """Simulate market price shock reducing existing collateral values by 16.67%."""
+        factor = Decimal("5") / Decimal("6")
         self.collateral_assets = [
             CollateralAsset(
-                asset_id="UST-5Y-001",
-                asset_class=AssetClass.SOVEREIGN_BOND,
-                currency="USD",
-                market_value=Decimal("2500000.00"),
-                credit_rating="AAA",
-                maturity_years=Decimal("5.0"),
+                asset_id=a.asset_id,
+                asset_class=a.asset_class,
+                currency=a.currency,
+                market_value=(Decimal(str(a.market_value)) * factor).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP),
+                credit_rating=a.credit_rating,
+                maturity_years=a.maturity_years,
             )
+            for a in self.collateral_assets
         ]
         self.is_shocked = True
         self.was_shocked_and_cured = False
         self.last_error = None
+        self._record_audit("SYSTEM", "MARKET_SHOCK", "Applied -16.67% mark-to-market shock to collateral pool")
         return self.evaluate_gate()
 
     def evaluate_gate(self) -> ConvergenceGateResult:
@@ -303,6 +410,8 @@ class LendingAppModel:
         return {
             "pending_drawdown": self.pending_drawdown,
             "pending_collateral": pending_collateral_list,
+            "pending_releases": list(self.pending_releases),
+            "audit_log": list(self.audit_log),
             "loan": {
                 "contract_id": self.loan.contract_id,
                 "notional_limit": f"{self.loan.notional:.2f}",
@@ -420,6 +529,18 @@ class LendingAppModel:
             status_html = '<div role="status">Collateral proposed: Pending Verification</div>'
         elif status_param == "collateral_authorized":
             status_html = '<div role="status">Collateral allocation approved by Checker</div>'
+        elif status_param == "drawdown_rejected":
+            status_html = '<div role="status">Drawdown proposal rejected by Checker</div>'
+        elif status_param == "drawdown_cancelled":
+            status_html = '<div role="status">Drawdown proposal recalled by Maker</div>'
+        elif status_param == "collateral_cancelled":
+            status_html = '<div role="status">Collateral proposal recalled by Maker</div>'
+        elif status_param == "release_proposed":
+            status_html = '<div role="status">Collateral release proposed: Pending Verification</div>'
+        elif status_param == "release_authorized":
+            status_html = '<div role="status">Collateral release processed by Checker</div>'
+        elif status_param == "repaid":
+            status_html = '<div role="status">Principal repayment applied (ACTUS PR)</div>'
 
         # Role bar (Dashboard header)
         if is_dashboard:
@@ -436,19 +557,38 @@ class LendingAppModel:
                 if self.pending_drawdown and not self.is_drawn:
                     if not is_breach:
                         button_form = (
-                            '<form action="/loan/drawdown/authorize" method="POST" style="margin: 12px 0;">'
+                            '<form action="/loan/drawdown/authorize" method="POST" style="display:inline-block; margin: 12px 6px 12px 0;">'
+                            '<input type="hidden" name="action" value="approve">'
                             '<button type="submit" style="background:#2b6cb0; color:white;">Authorize Disbursement</button>'
+                            '</form>'
+                            '<form action="/loan/drawdown/authorize" method="POST" style="display:inline-block; margin: 12px 0;">'
+                            '<input type="hidden" name="action" value="reject">'
+                            '<input type="text" name="reason" aria-label="Rejection reason (optional)" placeholder="Rejection reason (optional)" style="padding:6px; margin-right:4px;" />'
+                            '<button type="submit" style="background:#e53e3e; color:white;">Reject Drawdown</button>'
                             '</form>'
                         )
                     else:
-                        button_form = '<button disabled style="background:#edf2f7; color:#a0aec0;">Authorize Disbursement (Blocked: LTV Breach)</button>'
+                        button_form = (
+                            '<button disabled style="background:#edf2f7; color:#a0aec0;">Authorize Disbursement (Blocked: LTV Breach)</button>'
+                            '<form action="/loan/drawdown/authorize" method="POST" style="display:inline-block; margin-left: 8px;">'
+                            '<input type="hidden" name="action" value="reject">'
+                            '<button type="submit" style="background:#e53e3e; color:white;">Reject Drawdown</button>'
+                            '</form>'
+                        )
                 elif self.is_drawn:
                     button_form = '<button disabled>Disbursed</button>'
                 else:
                     button_form = '<span style="color: #718096; font-size: 13px;">Awaiting drawdown proposal from Maker</span>'
             else:
                 # Maker view on dashboard
-                if self.is_drawn or is_breach or self.pending_drawdown:
+                if self.pending_drawdown and not self.is_drawn:
+                    button_form = (
+                        '<button disabled>Propose $2M Drawdown</button>'
+                        '<form action="/loan/drawdown/cancel" method="POST" style="display:inline-block; margin-left: 8px;">'
+                        '<button type="submit">Withdraw Drawdown Proposal</button>'
+                        '</form>'
+                    )
+                elif self.is_drawn or is_breach:
                     button_form = '<button disabled>Propose $2M Drawdown</button>'
                 else:
                     button_form = (
@@ -473,13 +613,24 @@ class LendingAppModel:
             a_h = Decimal(a["haircut_pct"]) * Decimal("100")
             a_net = Decimal(a["net_value"])
             safe_id = html.escape(str(a["asset_id"]))
+            release_btn = ""
+            if is_dashboard and not is_checker and a["asset_id"] not in self.pending_releases:
+                release_btn = (
+                    f' <form action="/collateral/release/propose" method="POST" style="display:inline-block; margin-left: 6px;">'
+                    f'<input type="hidden" name="asset_id" value="{safe_id}">'
+                    f'<button type="submit" style="padding:2px 8px; font-size:12px;">Propose Release</button>'
+                    f'</form>'
+                )
             assets_list_html += (
-                f'<div class="metric" style="margin-left: 12px;">'
+                f'<li class="metric">'
                 f'• Asset ID: <strong>{safe_id}</strong> ({a["asset_class"]}) | '
                 f'Market Value: <strong>${a_mkt:,.2f}</strong> | Haircut: <strong>{a_h:.2f}%</strong> | '
                 f'Net Value: <strong>${a_net:,.2f}</strong>'
-                f'</div>'
+                f'{release_btn}'
+                f'</li>'
             )
+        if assets_list_html:
+            assets_list_html = f'<ul style="list-style:none; padding-left:12px; margin:4px 0;">{assets_list_html}</ul>'
 
         pending_collateral_inline_html = ""
         if self.pending_collateral:
@@ -548,7 +699,13 @@ class LendingAppModel:
                             f'</form>'
                         )
                     else:
-                        actions = '<span style="color:#718096; margin-left:8px;">(Pending Verification)</span>'
+                        actions = (
+                            f'<span style="color:#718096; margin-left:8px;">(Pending Verification)</span>'
+                            f'<form action="/collateral/cancel" method="POST" style="display:inline-block; margin-left: 6px;">'
+                            f'<input type="hidden" name="asset_id" value="{safe_id}">'
+                            f'<button type="submit" style="padding:2px 8px; font-size:12px;">Withdraw Proposal</button>'
+                            f'</form>'
+                        )
 
                     collateral_items += (
                         f'<div class="metric" style="margin-left: 12px; margin-bottom: 6px;">'
@@ -562,6 +719,28 @@ class LendingAppModel:
                     f'<div style="margin: 8px 0;"><strong>Candidate Collateral Allocations:</strong></div>'
                     f'{collateral_items}'
                 )
+
+            if self.pending_releases:
+                rel_items = ""
+                for rel_id in self.pending_releases:
+                    safe_rel = html.escape(rel_id)
+                    if is_checker:
+                        rel_actions = (
+                            f'<form action="/collateral/release/authorize" method="POST" style="display:inline-block; margin-left: 8px;">'
+                            f'<input type="hidden" name="asset_id" value="{safe_rel}">'
+                            f'<input type="hidden" name="action" value="approve">'
+                            f'<button type="submit" style="background:#38a169; color:white;">Approve Release</button>'
+                            f'</form>'
+                            f'<form action="/collateral/release/authorize" method="POST" style="display:inline-block; margin-left: 4px;">'
+                            f'<input type="hidden" name="asset_id" value="{safe_rel}">'
+                            f'<input type="hidden" name="action" value="reject">'
+                            f'<button type="submit" style="background:#e53e3e; color:white;">Reject Release</button>'
+                            f'</form>'
+                        )
+                    else:
+                        rel_actions = '<span style="color:#718096; margin-left:8px;">(Pending Release Verification)</span>'
+                    rel_items += f'<div class="metric" style="margin-left: 12px;">• Release Asset: <strong>{safe_rel}</strong>{rel_actions}</div>'
+                pending_items.append(f'<div style="margin: 8px 0;"><strong>Pending Collateral Releases:</strong></div>{rel_items}')
 
             if pending_items:
                 pending_html = (
@@ -676,6 +855,32 @@ class LendingAppModel:
         </form>
     </div>"""
 
+        repay_form_html = ""
+        if self.is_drawn and nom_val > Decimal("0.00"):
+            repay_form_html = (
+                '<form action="/loan/repay" method="POST" style="margin: 10px 0;">'
+                '<label for="repay_amount">Principal Repayment ($)</label> '
+                '<input type="text" inputmode="decimal" id="repay_amount" name="amount" value="250000.00" style="width:120px; padding:4px;" /> '
+                '<button type="submit">Repay Principal</button>'
+                '</form>'
+            )
+
+        blended_h_pct = Decimal(collateral["blended_haircut_pct"]) * Decimal("100")
+        audit_rows = "".join(
+            f'<tr><td style="padding:4px 8px; border-bottom:1px solid #e2e8f0;">#{e["seq"]}</td>'
+            f'<td style="padding:4px 8px; border-bottom:1px solid #e2e8f0;">{html.escape(e["role"])}</td>'
+            f'<td style="padding:4px 8px; border-bottom:1px solid #e2e8f0;">{html.escape(e["action"])}</td>'
+            f'<td style="padding:4px 8px; border-bottom:1px solid #e2e8f0;">{html.escape(e["detail"])}</td>'
+            f'<td style="padding:4px 8px; border-bottom:1px solid #e2e8f0;">{html.escape(e["ltv"])}</td></tr>'
+            for e in self.audit_log[-10:]
+        )
+        audit_html = (
+            f'<div style="margin-top: 24px;"><h2>Audit Trail (BIAN / ACTUS / CDM Events)</h2>'
+            f'<table style="width:100%; border-collapse:collapse; font-size:13px;">'
+            f'<thead><tr style="text-align:left; background:#edf2f7;"><th style="padding:4px 8px;">#</th><th style="padding:4px 8px;">Role</th><th style="padding:4px 8px;">Action</th><th style="padding:4px 8px;">Detail</th><th style="padding:4px 8px;">LTV</th></tr></thead>'
+            f'<tbody>{audit_rows or "<tr><td colspan=5 style=padding:6px;color:#718096;>No events recorded yet.</td></tr>"}</tbody></table></div>'
+        )
+
         sign_out_footer = "" if is_dashboard else '<div style="margin-top: 30px;"><a href="/logout" style="color: #c53030; text-decoration: none; font-weight: 600;">Sign Out</a></div>'
 
         return f"""<!DOCTYPE html>
@@ -709,14 +914,15 @@ class LendingAppModel:
         {status_html}
         <div>
             {button_form}
+            {repay_form_html}
         </div>
     </div>
 
     <div>
         <h2>Pledged Collateral Assets</h2>
-        <div class="metric">Asset: <strong>{collateral["asset_id"]} (US Sovereign Bond, AAA)</strong></div>
+        <div class="metric">Primary Asset: <strong>{html.escape(collateral["asset_id"])} ({html.escape(collateral["asset_class"])}, {len(collateral["assets"])} active)</strong></div>
         <div class="metric">Market Value: <strong>${mkt_val:,.2f}</strong></div>
-        <div class="metric">FINOS CDM Haircut: <strong>2.00%</strong></div>
+        <div class="metric">FINOS CDM Haircut: <strong>{blended_h_pct:.2f}%</strong></div>
         <div class="metric">Net Collateral Value: <strong>${net_val:,.2f}</strong></div>
         <div class="metric">Current LTV: <strong>{ltv_val:.2f}%</strong> (Max Covenant: {cov_val:.2f}%)</div>
         <div style="margin: 8px 0;"><strong>Portfolio Assets:</strong></div>
@@ -730,6 +936,8 @@ class LendingAppModel:
     {pending_html}
 
     {collateral_form_html}
+
+    {audit_html}
 
     {sign_out_footer}
 </body>
@@ -805,6 +1013,17 @@ class LendingAppHandler(BaseHTTPRequestHandler):
         elif parsed.path == "/api/state":
             state = self.model.get_state()
             self._send_json(state, status=200)
+        elif parsed.path == "/openapi.json":
+            self._send_json({
+                "openapi": "3.0.3",
+                "info": {"title": "Commercial Lending Cockpit API", "version": "1.0.0"},
+                "paths": {
+                    "/api/state": {"get": {"summary": "Retrieve loan, collateral, and covenant state", "responses": {"200": {"description": "OK"}}}},
+                    "/collateral/create": {"post": {"summary": "Pledge collateral asset", "responses": {"303": {"description": "Redirect"}}}},
+                    "/collateral/propose": {"post": {"summary": "Propose collateral (Maker)", "responses": {"303": {"description": "Redirect"}, "403": {"description": "Forbidden"}}}},
+                    "/loan/repay": {"post": {"summary": "Execute principal repayment", "responses": {"303": {"description": "Redirect"}}}},
+                },
+            }, status=200)
         else:
             self._send_html("<h1>404 Not Found</h1>", status=404)
 
@@ -829,9 +1048,28 @@ class LendingAppHandler(BaseHTTPRequestHandler):
             return
 
         elif parsed.path == "/loan/drawdown/propose":
+            if role != "MAKER":
+                self.send_response(403)
+                self.send_header("Content-Type", "text/plain")
+                self.end_headers()
+                self.wfile.write(b"Forbidden: Maker role required to propose drawdown")
+                return
             self.model.propose_drawdown()
             self.send_response(303)
             self.send_header("Location", "/dashboard?status=drawdown_proposed")
+            self.end_headers()
+            return
+
+        elif parsed.path == "/loan/drawdown/cancel":
+            if role != "MAKER":
+                self.send_response(403)
+                self.send_header("Content-Type", "text/plain")
+                self.end_headers()
+                self.wfile.write(b"Forbidden: Maker role required to cancel drawdown")
+                return
+            self.model.cancel_drawdown()
+            self.send_response(303)
+            self.send_header("Location", "/dashboard?status=drawdown_cancelled")
             self.end_headers()
             return
 
@@ -842,13 +1080,25 @@ class LendingAppHandler(BaseHTTPRequestHandler):
                 self.end_headers()
                 self.wfile.write(b"Forbidden: Checker role required to authorize drawdown")
                 return
-            self.model.authorize_drawdown(approved=True, role="CHECKER")
+            content_length = int(self.headers.get("Content-Length", 0))
+            post_data = self.rfile.read(content_length).decode("utf-8") if content_length > 0 else ""
+            params = urllib.parse.parse_qs(post_data)
+            action = params.get("action", ["approve"])[0].strip().lower()
+            reason = params.get("reason", [""])[0].strip()
+            approved = action != "reject"
+            self.model.authorize_drawdown(approved=approved, role="CHECKER", reason=reason)
             self.send_response(303)
-            self.send_header("Location", "/dashboard?status=disbursed")
+            self.send_header("Location", "/dashboard?status=disbursed" if approved else "/dashboard?status=drawdown_rejected")
             self.end_headers()
             return
 
         elif parsed.path in ("/collateral/propose", "/collateral/create"):
+            if parsed.path == "/collateral/propose" and role != "MAKER":
+                self.send_response(403)
+                self.send_header("Content-Type", "text/plain")
+                self.end_headers()
+                self.wfile.write(b"Forbidden: Maker role required to propose collateral")
+                return
             content_length = int(self.headers.get("Content-Length", 0))
             post_data = self.rfile.read(content_length).decode("utf-8") if content_length > 0 else ""
             params = urllib.parse.parse_qs(post_data)
@@ -951,6 +1201,79 @@ class LendingAppHandler(BaseHTTPRequestHandler):
 
             self.send_response(303)
             self.send_header("Location", redirect_url)
+            self.end_headers()
+            return
+
+        elif parsed.path == "/collateral/cancel":
+            if role != "MAKER":
+                self.send_response(403)
+                self.send_header("Content-Type", "text/plain")
+                self.end_headers()
+                self.wfile.write(b"Forbidden: Maker role required to cancel collateral proposal")
+                return
+            content_length = int(self.headers.get("Content-Length", 0))
+            post_data = self.rfile.read(content_length).decode("utf-8") if content_length > 0 else ""
+            asset_id = urllib.parse.parse_qs(post_data).get("asset_id", [""])[0].strip()
+            self.model.cancel_collateral(asset_id)
+            self.send_response(303)
+            self.send_header("Location", "/dashboard?status=collateral_cancelled")
+            self.end_headers()
+            return
+
+        elif parsed.path == "/collateral/release/propose":
+            if role != "MAKER":
+                self.send_response(403)
+                self.send_header("Content-Type", "text/plain")
+                self.end_headers()
+                self.wfile.write(b"Forbidden: Maker role required to propose collateral release")
+                return
+            content_length = int(self.headers.get("Content-Length", 0))
+            post_data = self.rfile.read(content_length).decode("utf-8") if content_length > 0 else ""
+            asset_id = urllib.parse.parse_qs(post_data).get("asset_id", [""])[0].strip()
+            ok, reason = self.model.propose_release_collateral(asset_id)
+            loc = "/dashboard?status=release_proposed" if ok else f"/dashboard?error=ineligible&reason={quote(reason)}"
+            self.send_response(303)
+            self.send_header("Location", loc)
+            self.end_headers()
+            return
+
+        elif parsed.path == "/collateral/release/authorize":
+            if role != "CHECKER":
+                self.send_response(403)
+                self.send_header("Content-Type", "text/plain")
+                self.end_headers()
+                self.wfile.write(b"Forbidden: Checker role required to authorize collateral release")
+                return
+            content_length = int(self.headers.get("Content-Length", 0))
+            post_data = self.rfile.read(content_length).decode("utf-8") if content_length > 0 else ""
+            params = urllib.parse.parse_qs(post_data)
+            asset_id = params.get("asset_id", [""])[0].strip()
+            approved = params.get("action", ["approve"])[0].strip().lower() != "reject"
+            self.model.authorize_release_collateral(asset_id=asset_id, approved=approved, role="CHECKER")
+            self.send_response(303)
+            self.send_header("Location", "/dashboard?status=release_authorized")
+            self.end_headers()
+            return
+
+        elif parsed.path == "/loan/repay":
+            content_length = int(self.headers.get("Content-Length", 0))
+            post_data = self.rfile.read(content_length).decode("utf-8") if content_length > 0 else ""
+            amt_str = urllib.parse.parse_qs(post_data).get("amount", ["0"])[0].strip().replace(",", "").replace("$", "")
+            was_breach = not self.model.evaluate_gate().is_satisfied
+            try:
+                ok, reason = self.model.repay_principal(Decimal(amt_str), role=role or "MAKER")
+            except Exception:
+                ok, reason = False, f"Invalid repayment amount: {amt_str}"
+            referer = self.headers.get("Referer", "")
+            base = "/dashboard" if "/dashboard" in referer else "/"
+            if not ok:
+                loc = f"{base}?error=ineligible&reason={quote(reason)}"
+            elif was_breach and self.model.evaluate_gate().is_satisfied:
+                loc = f"{base}?status=cured"
+            else:
+                loc = f"{base}?status=repaid"
+            self.send_response(303)
+            self.send_header("Location", loc)
             self.end_headers()
             return
 

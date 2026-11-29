@@ -22,58 +22,104 @@ def register_node_handler(node_type: str):
     return decorator
 
 
+def _ensure_actor(actor: Optional[str], context: Dict[str, Any]) -> List[str]:
+    role_node = context.get("roles", {}).get(actor) if actor else None
+    if not role_node or actor == context.get("current_role") or not (role_node.get("login_url") and role_node.get("login_button")):
+        return []
+    p = f"page_{actor.lower()}" if context.get("multi_role") else "page"
+    context["actor"], context["current_role"] = p, actor
+    if p in context.setdefault("pages", set()):
+        return [f'{p}.reload()']
+    context["pages"].add(p)
+    context.setdefault("routes", {})[p] = role_node.get("post_login_route")
+    lines = [f'{p} = new_context().new_page()'] if p != "page" else []
+    return lines + [f'{p}.goto("{role_node["login_url"]}")', f'{p}.get_by_role("button", name="{role_node["login_button"]}").click()']
+
+
 @register_node_handler("ViewState")
 def default_viewstate_handler(node: Dict[str, Any], context: Dict[str, Any]) -> str:
-    lines = []
-    if node.get("route"):
-        lines.append(f'page.goto("{node["route"]}")')
+    lines = _ensure_actor(node.get("actor") or context.pop("edge_actor", None), context)
+    p = context.get("actor", "page")
+    routes = context.setdefault("routes", {})
+    route = node.get("route")
+    if route and route != routes.get(p):
+        lines.append(f'{p}.goto("{route}")')
+        routes[p] = route
+    for label, val in node.get("fill", {}).items():
+        lines.append(f'{p}.get_by_label("{label}").fill("{val}")')
     if "form" in node:
         form = node["form"]
         for field in form.get("fields", []):
-            lines.append(f'page.get_by_label("{field["label"]}").fill("{field["value"]}")')
+            lines.append(f'{p}.get_by_label("{field["label"]}").fill("{field["value"]}")')
         if form.get("submit_button"):
-            lines.append(f'page.get_by_role("button", name="{form["submit_button"]}").click()')
+            lines.append(f'{p}.get_by_role("button", name="{form["submit_button"]}").click()')
+    clicks = node.get("click", [])
+    scope = f'{p}.get_by_role("listitem").filter(has_text="{node["within"]}")' if node.get("within") else p
+    for btn in ([clicks] if isinstance(clicks, str) else clicks):
+        lines.append(f'{scope}.get_by_role("button", name="{btn}").click()')
+    if node.get("expect_text"):
+        lines.append(f'expect({p}.locator("body")).to_contain_text("{node["expect_text"]}")')
+    if node.get("expect_alert"):
+        lines.append(f'expect({p}.get_by_role("alert")).to_contain_text("{node["expect_alert"]}")')
     if node.get("aria_snapshot"):
         snap = node["aria_snapshot"].strip()
-        lines.append(f'expect(page.locator("body")).to_match_aria_snapshot("""\n{snap}\n""")')
+        lines.append(f'expect({p}.locator("body")).to_match_aria_snapshot("""\n{snap}\n""")')
     elif node.get("expect_url"):
-        lines.append(f'expect(page).to_have_url("{node["expect_url"]}")')
+        lines.append(f'expect({p}).to_have_url("{node["expect_url"]}")')
     return "\n".join(lines)
+
+
+@register_node_handler("Role")
+def default_role_handler(node: Dict[str, Any], context: Dict[str, Any]) -> str:
+    if not (node.get("login_url") and node.get("login_button")):
+        return ""
+    role_key = node.get("role") or node["id"]
+    p = f"page_{role_key.lower()}" if context.get("multi_role") else "page"
+    context["actor"], context["current_role"] = p, role_key
+    context.setdefault("routes", {})[p] = node.get("post_login_route")
+    lines = [f'{p} = new_context().new_page()'] if p != "page" and p not in context.setdefault("pages", set()) else []
+    context["pages"].add(p)
+    return "\n".join(lines + [f'{p}.goto("{node["login_url"]}")', f'{p}.get_by_role("button", name="{node["login_button"]}").click()'])
 
 
 @register_node_handler("Endpoint")
 def default_endpoint_handler(node: Dict[str, Any], context: Dict[str, Any]) -> str:
+    lines = _ensure_actor(node.get("actor") or context.pop("edge_actor", None), context)
+    p = context.get("actor", "page")
     method = node.get("method", "get").lower()
-    lines = [f'response = page.request.{method}("{node.get("endpoint", "")}")', 'expect(response).to_be_ok()']
+    kwargs = "".join(f', {k}={repr(node[k])}' for k in ("data", "headers") if k in node)
+    exp_status = node.get("expect_status")
+    status_line = f'assert response.status == {exp_status}' if exp_status else 'expect(response).to_be_ok()'
+    lines += [f'response = {p}.request.{method}("{node.get("endpoint", "")}"{kwargs})', status_line]
     if "assert_payload" in node:
         lines.append('payload = response.json()')
-        for k, v in node["assert_payload"].items():
-            val_repr = f'"{v}"' if isinstance(v, str) else v
-            lines.append(f'assert payload.get("{k}") == {val_repr}')
+        lines.extend(f'assert payload.get("{k}") == ' + (f'"{v}"' if isinstance(v, str) else f'{v}') for k, v in node["assert_payload"].items())
     return "\n".join(lines)
 
 
 @register_node_handler("ExternalService")
 def default_external_service_handler(node: Dict[str, Any], context: Dict[str, Any]) -> str:
+    p = context.get("actor", "page")
     url = node.get("intercept_url") or node.get("url") or "**/api/*"
     status = node.get("status", 200 if node.get("mode", "online") == "online" else 503)
     resp = node.get("response") or node.get("body") or ({"status": "ok"} if status < 400 else {"error": "unavailable"})
     body_str = json.dumps(resp) if isinstance(resp, (dict, list)) else str(resp)
-    return f'page.route("{url}", lambda r: r.fulfill(status={status}, body=\'{body_str}\'))'
+    return f'{p}.route("{url}", lambda r: r.fulfill(status={status}, body=\'{body_str}\'))'
 
 
 def default_invariant_handler(edge: Dict[str, Any], context: Dict[str, Any]) -> str:
-    inv = edge.get("invariant", {})
-    lines = [f'expect(page).to_have_url("{inv["expect_url"]}")'] if inv.get("expect_url") else []
+    p = context.get("actor", "page")
+    inv = edge.get("invariant") or {}
+    lines = [f'expect({p}).to_have_url("{inv["expect_url"]}")'] if inv.get("expect_url") else []
     if inv.get("expect_text"):
-        lines.append(f'expect(page.locator("body")).to_contain_text("{inv["expect_text"]}")')
+        lines.append(f'expect({p}.locator("body")).to_contain_text("{inv["expect_text"]}")')
     if inv.get("expect_alert"):
-        lines.append(f'expect(page.get_by_role("alert")).to_contain_text("{inv["expect_alert"]}")')
+        lines.append(f'expect({p}.get_by_role("alert")).to_contain_text("{inv["expect_alert"]}")')
     if edge.get("observable_delta"):
         d = edge["observable_delta"]
         role = d.get("role", "status")
         text = d.get("contains", "")
-        lines.append(f'expect(page.get_by_role("{role}").filter(has_text="{text}")).to_be_visible()')
+        lines.append(f'expect({p}.get_by_role("{role}").filter(has_text="{text}")).to_be_visible()')
     return "\n".join(lines)
 
 
@@ -83,11 +129,11 @@ def blocked_by_alias(edge: Dict[str, Any], context: Dict[str, Any]) -> str:
 
 
 def get_node_behavior(node: Dict[str, Any], context: Optional[Dict[str, Any]] = None) -> str:
-    return NODE_HANDLERS.get(node.get("type", "ViewState"), default_viewstate_handler)(node, context or {})
+    return NODE_HANDLERS.get(node.get("type", "ViewState"), default_viewstate_handler)({**node.get("properties", {}), **node}, context or {})
 
 
 def get_relation_behavior(edge: Dict[str, Any], context: Optional[Dict[str, Any]] = None) -> str:
     rel = edge.get("relation", "TRANSITIONS_TO")
-    has_inv = "invariant" in edge or "observable_delta" in edge
+    has_inv = bool(edge.get("invariant") or edge.get("observable_delta"))
     handler = RELATION_HANDLERS.get(rel, default_invariant_handler if has_inv else lambda e, c: "")
     return handler(edge, context or {})

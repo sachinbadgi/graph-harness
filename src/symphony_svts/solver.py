@@ -2,7 +2,7 @@
 
 from enum import Enum
 from itertools import combinations, product
-from typing import Any, Dict, List, Set, Tuple
+from typing import Any, Dict, List, Optional, Set, Tuple
 import networkx as nx
 
 
@@ -22,10 +22,12 @@ class TopologySkeleton:
         self, topology: TopologyPattern, name: str, path: List[str],
         edges: Set[Tuple[str, str]], answer_set: Dict[str, Any],
         step_nodes: List[Dict[str, Any]] = None,
+        step_edges: List[Dict[str, Any]] = None,
     ):
         self.topology, self.name, self.path = topology, name, path
         self.edges, self.answer_set = edges, answer_set
         self.step_nodes = step_nodes or []
+        self.step_edges = step_edges or []
 
 
 def sample_topologies(g: nx.DiGraph) -> List[TopologySkeleton]:
@@ -35,12 +37,15 @@ def sample_topologies(g: nx.DiGraph) -> List[TopologySkeleton]:
     def steps(nodes: List[str]) -> List[Dict[str, Any]]:
         return [{"id": n, **g.nodes[n]} for n in nodes]
 
+    def step_edges(nodes: List[str]) -> List[Dict[str, Any]]:
+        return [{"source": u, "target": v, **g.get_edge_data(u, v, default={})} for u, v in zip(nodes, nodes[1:])]
+
     # 1. 1p: Atomic projection
     for u, v in g.edges():
         data = g.get_edge_data(u, v, default={})
         skeletons.append(TopologySkeleton(
             TopologyPattern.ONE_P, f"{u}_{v}", [u, v], {(u, v)},
-            {"target": v, **g.nodes[v], **data}, steps([u, v])
+            {"target": v, **g.nodes[v], **data}, steps([u, v]), step_edges([u, v])
         ))
 
     # 2. 2p & 3p: Chains
@@ -52,7 +57,7 @@ def sample_topologies(g: nx.DiGraph) -> List[TopologySkeleton]:
                 if pat:
                     skeletons.append(TopologySkeleton(
                         pat, f"{path[0]}_to_{path[-1]}", path, edges,
-                        {"target": path[-1], **g.nodes[path[-1]]}, steps(path)
+                        {"target": path[-1], **g.nodes[path[-1]]}, steps(path), step_edges(path)
                     ))
 
     # 3. 2i & ip: Convergent intersections
@@ -81,6 +86,12 @@ def sample_topologies(g: nx.DiGraph) -> List[TopologySkeleton]:
                 TopologyPattern.PI, f"pi_{u}_{v}", [u, v], {(u, v)},
                 {"target": v, "blocked": True, **data}, steps([u, v])
             ))
+
+    # 5. Extended Role-to-terminal journeys (> 3p)
+    for r, t in product([n for n in g if g.nodes[n].get("type") == "Role"], [n for n in g if g.nodes[n].get("is_terminal")]):
+        for path in nx.all_simple_paths(g, r, t, cutoff=6) if r != t else []:
+            if len(path) > 4:
+                skeletons.append(TopologySkeleton(TopologyPattern.THREE_P, f"{r}_to_{t}", path, {(path[i], path[i+1]) for i in range(len(path)-1)}, {"target": t, **g.nodes[t]}, steps(path), step_edges(path)))
 
     return skeletons
 
@@ -162,7 +173,7 @@ def verify_state_observability(
     nodes: List[Dict[str, Any]], edges: List[Dict[str, Any]]
 ) -> Dict[str, Any]:
     """SVTS Spec v2.4 Chow's FSM Output Law: Enforces non-empty lambda(q, a)."""
-    nmap = {n["id"]: n for n in nodes}
+    nmap = {n["id"]: {**n.get("properties", {}), **n} for n in nodes}
     ui_edges = [e for e in edges if nmap.get(e.get("source"), {}).get("type") in ("ViewState", "Screen", "Role", "Actor")]
     silent = []
     for e in ui_edges:
@@ -189,14 +200,14 @@ def verify_state_observability(
 def analyze_multidimensional_health(nodes: List[Dict[str, Any]], edges: List[Dict[str, Any]]) -> Dict[str, Any]:
     """Multi-perspective health scorecard for UI and Governance."""
     obs = verify_state_observability(nodes, edges)
-    return {"ui_perspective": {"observability_score": obs["observability_score"], "silent_transitions": obs["silent_transitions"]}, "governance_perspective": {"is_four_eyes_sound": True}}
+    g = nx.DiGraph((e["source"], e["target"], e) for e in edges)
+    g.add_nodes_from((n["id"], n) for n in nodes)
+    sod_ok = all(verify_trajectory_sod(p, g)["is_sod_compliant"] for r in g if g.in_degree(r) == 0 for s in g if r != s and g.out_degree(s) == 0 for p in nx.all_simple_paths(g, r, s))
+    return {"ui_perspective": {"observability_score": obs["observability_score"], "silent_transitions": obs["silent_transitions"]}, "governance_perspective": {"is_four_eyes_sound": sod_ok}}
 
 
 def verify_trajectory_sod(path: List[str], g: Optional[nx.DiGraph] = None) -> Dict[str, Any]:
     """Verifies that an execution trajectory does not bypass Four-Eyes / SoD controls."""
-    has_conflict = (
-        any("Maker" in n for n in path)
-        and any("Approv" in n or "Disburs" in n for n in path)
-        and not any("Checker" in n for n in path)
-    )
-    return {"is_sod_compliant": not has_conflict, "path": path}
+    roles = {str(d.get("role") or d.get("actor") or d.get("properties", {}).get("role")).upper() for d in ([g.nodes[n] for n in path if g and n in g] + [g[u][v] for u, v in zip(path, path[1:]) if g and g.has_edge(u, v)]) if d.get("role") or d.get("actor") or d.get("properties", {}).get("role")}
+    conflict = ("MAKER" in roles or any("Maker" in n for n in path)) and any("Approv" in n or "Disburs" in n for n in path) and not ("CHECKER" in roles or any("Checker" in n for n in path))
+    return {"is_sod_compliant": not conflict, "path": path}

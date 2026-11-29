@@ -70,17 +70,11 @@ class BianServiceDomain:
                     )
                 )
 
-            # Map the operation as an action edge
-            op_relation = op.operation_id.upper()
-            edges.append(
-                EdgeModel(
-                    source=safe_domain_id,
-                    target=cr_id,
-                    relation=op_relation,
-                    method=op.http_method,
-                    path=op.path,
-                )
-            )
+            op_relation, ep_id = op.operation_id.upper(), f"{safe_domain_id}_{op.operation_id}"
+            ep_extra = {"cardinality": "1:N", "min_items": 0} if op.behavior_qualifier else {"cardinality": "1:1", "min_items": 1, "max_items": 1}
+            nodes.append(NodeModel(id=ep_id, type="Endpoint", method=op.http_method.lower(), endpoint=op.path, **ep_extra))
+            edges.append(EdgeModel(source=safe_domain_id, target=cr_id, relation=op_relation, method=op.http_method, path=op.path))
+            edges.append(EdgeModel(source=cr_id, target=ep_id, relation=op_relation, **ep_extra))
 
         return DomainSpec(
             domain=self.name,

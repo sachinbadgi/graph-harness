@@ -47,6 +47,6 @@ def load_spec_and_generate_skeletons(spec_path: str) -> Any:
         data = yaml.safe_load(f)
 
     spec = DomainSpec(**data)
-    g = build_kg(spec.nodes, spec.edges)
+    g = build_kg(spec.nodes, spec.edges, allow_cycles=True)
     all_skeletons = sample_topologies(g)
     return minimize_tests(g, all_skeletons)

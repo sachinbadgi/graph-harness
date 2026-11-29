@@ -517,3 +517,89 @@ def test_maker_checker_http_action_endpoints(lending_server: str):
         assert "CASH-HTTP-001" in asset_ids
 
 
+def test_lending_app_extended_commercial_journeys():
+    """Verify drawdown rejection/recall, collateral release, principal paydown cure, non-destructive shock, and audit log."""
+    model = LendingAppModel()
+
+    # 1. Maker proposes and recalls drawdown
+    ok, _ = model.propose_drawdown()
+    assert ok and model.pending_drawdown
+    ok, _ = model.cancel_drawdown()
+    assert ok and not model.pending_drawdown
+
+    # 2. Maker proposes drawdown, Checker rejects with reason
+    model.propose_drawdown()
+    model.authorize_drawdown(approved=False, role="CHECKER", reason="Missing credit memo")
+    assert not model.pending_drawdown and not model.is_drawn
+
+    # 3. Maker proposes and recalls collateral
+    cash = CollateralAsset("CASH-EXT-1", AssetClass.CASH, "USD", Decimal("300000.00"))
+    model.propose_collateral(cash)
+    assert len(model.pending_collateral) == 1
+    ok, _ = model.cancel_collateral("CASH-EXT-1")
+    assert ok and len(model.pending_collateral) == 0
+
+    # 4. Drawdown, non-destructive market shock, and cure via principal paydown (ACTUS PR)
+    model.drawdown()
+    model.pledge_collateral(cash)
+    gate_shock = model.shock_market()
+    assert len(model.collateral_assets) == 2  # Shock must not wipe out CASH-EXT-1
+    assert gate_shock.current_ltv < Decimal("0.75")
+
+    # Reset and test pure principal paydown cure on baseline $2M loan / $2.45M shocked collateral
+    model.reset()
+    model.drawdown()
+    assert model.shock_market().is_satisfied is False
+    ok, _ = model.repay_principal(Decimal("200000.00"), role="MAKER")
+    assert ok
+    assert model.evaluate_gate().is_satisfied is True
+    assert model.was_shocked_and_cured is True
+
+    # 5. Collateral release: blocked if it breaches LTV, permitted when surplus exists
+    ok, msg = model.propose_release_collateral("UST-5Y-001")
+    assert not ok and "Release blocked" in msg
+
+    model.pledge_collateral(CollateralAsset("CASH-SURPLUS", AssetClass.CASH, "USD", Decimal("3000000.00")))
+    ok, _ = model.propose_release_collateral("UST-5Y-001")
+    assert ok and "UST-5Y-001" in model.pending_releases
+    ok, _ = model.authorize_release_collateral("UST-5Y-001", approved=True, role="CHECKER")
+    assert ok and all(a.asset_id != "UST-5Y-001" for a in model.collateral_assets)
+
+    # 6. Audit log and HTML rendering include new journeys
+    assert len(model.audit_log) == 4
+    checker_html = model.render_html(role="CHECKER", path="/dashboard")
+    assert "Audit Trail" in checker_html
+    assert "Principal Repayment" in checker_html
+
+
+def test_lending_server_checker_blocked_from_maker_endpoints(lending_server: str):
+    """Checker role receives 403 Forbidden on Maker-only proposal and recall endpoints."""
+    for path, body in [
+        ("/loan/drawdown/propose", b""),
+        ("/loan/drawdown/cancel", b""),
+        ("/collateral/propose", b"asset_id=X&asset_class=CASH&market_value=100"),
+        ("/collateral/cancel", b"asset_id=X"),
+        ("/collateral/release/propose", b"asset_id=UST-5Y-001"),
+    ]:
+        req = urllib.request.Request(
+            f"{lending_server}{path}",
+            data=body,
+            method="POST",
+            headers={"Cookie": "session_role=CHECKER"},
+        )
+        with pytest.raises(urllib.error.HTTPError) as exc_info:
+            urllib.request.urlopen(req)
+        assert exc_info.value.code == 403
+
+
+@pytest.mark.parametrize("bad_amount", [Decimal("0.00"), Decimal("-100.00"), Decimal("2000000.01")])
+def test_lending_app_repay_boundary_rejections(bad_amount: Decimal):
+    """Parametrized boundary checks ensuring invalid principal repayments are rejected."""
+    model = LendingAppModel()
+    model.drawdown()
+    ok, msg = model.repay_principal(bad_amount, role="MAKER")
+    assert ok is False
+    assert "Repayment amount must be between" in msg
+    assert model.loan_state.nominal_value == Decimal("2000000.00")
+
+
