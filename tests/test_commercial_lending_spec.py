@@ -42,12 +42,11 @@ def test_commercial_lending_fullstack_viewstates_and_aria_snapshots():
     assert "CovenantCuredScreen" in screen_ids
 
     for node in view_states:
-        props = node.get("properties", {})
-        aria_snapshot = props.get("aria_snapshot")
+        aria_snapshot = node.get("aria_snapshot") or node.get("properties", {}).get("aria_snapshot")
         assert aria_snapshot is not None and len(aria_snapshot.strip()) > 0, (
             f"Node {node['id']} missing aria_snapshot"
         )
-        route = props.get("route")
+        route = node.get("route") or node.get("properties", {}).get("route")
         assert route is not None, f"Node {node['id']} missing route"
 
 
@@ -87,14 +86,13 @@ def test_commercial_lending_collateral_creation_spec():
         "CovenantCuredScreen",
     ]:
         assert expected_screen in view_states, f"Missing ViewState: {expected_screen}"
-        props = view_states[expected_screen].get("properties", {})
-        aria = props.get("aria_snapshot")
+        aria = view_states[expected_screen].get("aria_snapshot") or view_states[expected_screen].get("properties", {}).get("aria_snapshot")
         assert aria and len(aria.strip()) > 0, f"Screen {expected_screen} has empty aria_snapshot"
-        assert "route" in props, f"Screen {expected_screen} missing route"
+        assert "route" in view_states[expected_screen] or "route" in view_states[expected_screen].get("properties", {}), f"Screen {expected_screen} missing route"
 
-    assert view_states["CollateralEligibilityRejectionAlertScreen"]["properties"]["route"] == "/?error=ineligible"
-    assert view_states["CovenantCuredScreen"]["properties"]["route"] == "/?status=cured"
-    assert view_states["PledgeCollateralFormScreen"]["properties"]["route"] in ("/#pledge-collateral", "/")
+    assert view_states["CollateralEligibilityRejectionAlertScreen"].get("route") == "/?error=ineligible"
+    assert view_states["CovenantCuredScreen"].get("route") == "/?status=cured"
+    assert view_states["PledgeCollateralFormScreen"].get("route") in ("/#pledge-collateral", "/")
 
     # Check UI transition edges
     assert g.has_edge("LendingCockpitScreen", "CollateralEligibilityRejectionAlertScreen"), (

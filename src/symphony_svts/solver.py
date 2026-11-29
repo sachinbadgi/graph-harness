@@ -48,17 +48,23 @@ def sample_topologies(g: nx.DiGraph) -> List[TopologySkeleton]:
             {"target": v, **g.nodes[v], **data}, steps([u, v]), step_edges([u, v])
         ))
 
-    # 2. 2p & 3p: Chains
-    for s, t in product(g.nodes(), repeat=2):
-        if s != t:
-            for path in nx.all_simple_paths(g, s, t, cutoff=3):
-                edges = {(path[i], path[i+1]) for i in range(len(path)-1)}
-                pat = TopologyPattern.TWO_P if len(path) == 3 else (TopologyPattern.THREE_P if len(path) == 4 else None)
-                if pat:
-                    skeletons.append(TopologySkeleton(
-                        pat, f"{path[0]}_to_{path[-1]}", path, edges,
-                        {"target": path[-1], **g.nodes[path[-1]]}, steps(path), step_edges(path)
-                    ))
+    # 2. 2p & 3p: Chains via bounded DFS from each node
+    def _dfs_chains(path: List[str]) -> None:
+        if len(path) in (3, 4):
+            pat = TopologyPattern.TWO_P if len(path) == 3 else TopologyPattern.THREE_P
+            edges = {(path[i], path[i + 1]) for i in range(len(path) - 1)}
+            skeletons.append(TopologySkeleton(
+                pat, f"{path[0]}_to_{path[-1]}", list(path), edges,
+                {"target": path[-1], **g.nodes[path[-1]]}, steps(path), step_edges(path)
+            ))
+        if len(path) == 4:
+            return
+        for nbr in g.successors(path[-1]):
+            if nbr not in path:
+                _dfs_chains(path + [nbr])
+
+    for s in g.nodes():
+        _dfs_chains([s])
 
     # 3. 2i & ip: Convergent intersections
     for target in g.nodes():
@@ -66,15 +72,21 @@ def sample_topologies(g: nx.DiGraph) -> List[TopologySkeleton]:
         if len(preds) >= 2:
             for p1, p2 in combinations(preds, 2):
                 e2i = {(p1, target), (p2, target)}
+                edges_2i = [
+                    {"source": p1, "target": target, **g.get_edge_data(p1, target, default={})},
+                    {"source": p2, "target": target, **g.get_edge_data(p2, target, default={})},
+                ]
                 skeletons.append(TopologySkeleton(
                     TopologyPattern.TWO_I, f"intersect_{p1}_{p2}_at_{target}",
-                    [p1, p2, target], e2i, {"target": target, **g.nodes[target]}, steps([p1, p2, target])
+                    [p1, p2, target], e2i, {"target": target, **g.nodes[target]},
+                    steps([p1, p2, target]), edges_2i
                 ))
                 for succ in g.successors(target):
+                    edges_ip = edges_2i + [{"source": target, "target": succ, **g.get_edge_data(target, succ, default={})}]
                     skeletons.append(TopologySkeleton(
                         TopologyPattern.IP, f"ip_{p1}_{p2}_to_{succ}",
                         [p1, p2, target, succ], e2i | {(target, succ)},
-                        {"target": succ, **g.nodes[succ]}, steps([p1, p2, target, succ])
+                        {"target": succ, **g.nodes[succ]}, steps([p1, p2, target, succ]), edges_ip
                     ))
 
     # 4. pi: Security barriers / negation / invariant constraints
@@ -84,7 +96,7 @@ def sample_topologies(g: nx.DiGraph) -> List[TopologySkeleton]:
         if data.get("negation") or "invariant" in data or rel.startswith("BLOCKED") or rel.startswith("DENIED"):
             skeletons.append(TopologySkeleton(
                 TopologyPattern.PI, f"pi_{u}_{v}", [u, v], {(u, v)},
-                {"target": v, "blocked": True, **data}, steps([u, v])
+                {"target": v, "blocked": True, **data}, steps([u, v]), step_edges([u, v])
             ))
 
     # 5. Extended Role-to-terminal journeys (> 3p)
@@ -97,18 +109,22 @@ def sample_topologies(g: nx.DiGraph) -> List[TopologySkeleton]:
 
 
 def minimize_tests(g: nx.DiGraph, skeletons: List[TopologySkeleton]) -> List[TopologySkeleton]:
-    """SVTS Spec §10: Minimizes test suite via greedy edge set-cover."""
-    uncovered, selected = set(g.edges()), []
+    """SVTS Spec §10: Minimizes test suite via true greedy edge set-cover."""
+    uncovered, selected, remaining = set(g.edges()), [], []
     for skel in skeletons:
         if skel.topology == TopologyPattern.PI or "invariant" in skel.answer_set:
             selected.append(skel)
             uncovered -= skel.edges
-    for skel in sorted(skeletons, key=lambda s: len(s.edges & uncovered), reverse=True):
-        if skel.edges & uncovered:
-            selected.append(skel)
-            uncovered -= skel.edges
-        if not uncovered:
+        else:
+            remaining.append(skel)
+    while uncovered and remaining:
+        best = max(remaining, key=lambda s: len(s.edges & uncovered))
+        gain = best.edges & uncovered
+        if not gain:
             break
+        selected.append(best)
+        uncovered -= gain
+        remaining.remove(best)
     return selected
 
 

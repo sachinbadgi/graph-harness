@@ -2,8 +2,16 @@
 
 from pathlib import Path
 from typing import Any, Dict, List, Optional
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 import yaml
+
+
+def _flatten_properties(node: Dict[str, Any]) -> Dict[str, Any]:
+    """Merge nested ``properties`` dict into top-level keys (top-level wins)."""
+    props = node.get("properties")
+    if isinstance(props, dict):
+        return {**props, **{k: v for k, v in node.items() if k != "properties"}}
+    return node
 
 
 class NodeModel(BaseModel):
@@ -33,8 +41,14 @@ class DomainSpec(BaseModel):
 
     domain: str
     base_url: str = "http://localhost:3000"
+    reset_endpoint: Optional[str] = None
     nodes: List[Dict[str, Any]]
     edges: List[Dict[str, Any]]
+
+    @field_validator("nodes", mode="before")
+    @classmethod
+    def _flatten_nodes(cls, nodes: Any) -> List[Dict[str, Any]]:
+        return [_flatten_properties(n) for n in (nodes or [])]
 
 
 def merge_specs(*specs: DomainSpec, domain: str = "Domain") -> DomainSpec:

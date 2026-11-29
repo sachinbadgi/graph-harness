@@ -9,7 +9,7 @@ from decimal import Decimal, ROUND_HALF_UP
 from enum import Enum
 from typing import Optional, Tuple
 
-CENT = Decimal("0.01")
+from symphony_svts.finance._constants import CENT
 
 
 class ContractPerformance(str, Enum):

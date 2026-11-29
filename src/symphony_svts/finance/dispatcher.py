@@ -9,15 +9,13 @@ from decimal import Decimal, ROUND_HALF_UP
 from enum import Enum
 from typing import Any, Dict, List, Optional
 
+from symphony_svts.finance._constants import CENT, PERCENT_4DEC
 from symphony_svts.finance.actus import ActusContractState
 from symphony_svts.finance.cdm import (
     CdmCollateralEvaluator,
     CollateralAsset,
     EligibleCollateralSchedule,
 )
-
-CENT = Decimal("0.01")
-PERCENT_4DEC = Decimal("0.0001")
 
 
 class StandardType(str, Enum):

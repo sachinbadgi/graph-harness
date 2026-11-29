@@ -9,8 +9,7 @@ from decimal import Decimal, ROUND_HALF_UP
 from enum import Enum
 from typing import List, Optional, Set
 
-CENT = Decimal("0.01")
-PERCENT_4DEC = Decimal("0.0001")
+from symphony_svts.finance._constants import CENT, PERCENT_4DEC
 
 RATING_TIERS = {
     "AAA": 10,

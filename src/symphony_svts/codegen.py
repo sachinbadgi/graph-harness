@@ -3,7 +3,7 @@
 from pathlib import Path
 import re
 import time
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Tuple
 import uuid
 from jinja2 import Template
 import yaml
@@ -82,10 +82,8 @@ def render_skeleton_test(skeleton: TopologySkeleton, reset_endpoint: Optional[st
         is_last = i == len(skeleton.step_nodes) - 1
         reps = count if is_last and count > 1 else 1
         for r in range(reps):
-            node_r = {**n, "expect_status": None} if (is_last and not expect_ok and r == reps - 1) else n
+            node_r = {**n, "expect_status": None, "_expect_not_ok": True} if (is_last and not expect_ok and r == reps - 1) else n
             code = get_node_behavior(node_r, ctx)
-            if is_last and not expect_ok and r == reps - 1:
-                code = code.replace("expect(response).to_be_ok()", "assert not response.ok")
             steps.append({"node": n, "code": code})
     barrier = get_relation_behavior(skeleton.answer_set, ctx)
     marker = TOPOLOGY_MARKERS.get(skeleton.topology.value, skeleton.topology.value)
@@ -94,20 +92,25 @@ def render_skeleton_test(skeleton: TopologySkeleton, reset_endpoint: Optional[st
     return Template(UNIFIED_TEST_TEMPLATE).render(skeleton=skeleton, safe_name=safe_name, steps=steps, barrier_code=barrier, marker=marker, reset_endpoint=reset_endpoint, multi_role=multi_role, needs_browser=needs_browser, has_body=has_body)
 
 
-def generate_tests(spec_path: str, output_dir: str = "tests/") -> List[str]:
-    with open(spec_path, "r", encoding="utf-8") as f:
-        raw = yaml.safe_load(f)
+def compile_spec(spec_path: str) -> Tuple[DomainSpec, List[TopologySkeleton], Dict[str, Any]]:
+    """Loads spec YAML, validates via Pydantic, builds KG, and synthesizes minimal topologies."""
+    raw = yaml.safe_load(Path(spec_path).read_text(encoding="utf-8")) or {}
     spec = DomainSpec(**raw)
     roles = {n.get("role") or n["id"]: n for n in spec.nodes if n.get("type") == "Role"}
     g = build_kg(spec.nodes, spec.edges, allow_cycles=True)
+    return spec, minimize_tests(g, sample_topologies(g)), roles
+
+
+def generate_tests(spec_path: str, output_dir: str = "tests/") -> List[str]:
+    spec, skeletons, roles = compile_spec(spec_path)
     out = Path(output_dir)
     out.mkdir(parents=True, exist_ok=True)
     generated = []
-    for skel in minimize_tests(g, sample_topologies(g)):
+    for skel in skeletons:
         cases = cardinality_cases(skel.step_nodes[-1]) if skel.step_nodes else []
         for count, exp_ok in (cases or [(1, True)]):
             suffix = f"_card_{count}" if cases and count > 1 else ""
             target = out / f"test_svts_{skel.topology.value}_{skel.name}{suffix}.py"
-            target.write_text(render_skeleton_test(skel, reset_endpoint=raw.get("reset_endpoint"), count=count, expect_ok=exp_ok, roles=roles), encoding="utf-8")
+            target.write_text(render_skeleton_test(skel, reset_endpoint=spec.reset_endpoint, count=count, expect_ok=exp_ok, roles=roles), encoding="utf-8")
             generated.append(str(target))
     return generated

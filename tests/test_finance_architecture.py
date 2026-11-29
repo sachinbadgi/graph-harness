@@ -25,9 +25,7 @@ def test_core_framework_must_not_depend_on_finance_layer():
             "symphony_svts.schema",
             "symphony_svts.codegen",
             "symphony_svts.behavior",
-            "symphony_svts.loader",
             "symphony_svts.plugin",
-            "symphony_svts.runtime",
         )
         .should_not_import("symphony_svts.finance*")
         .check("symphony_svts")
