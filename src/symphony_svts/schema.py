@@ -50,6 +50,11 @@ class DomainSpec(BaseModel):
     def _flatten_nodes(cls, nodes: Any) -> List[Dict[str, Any]]:
         return [_flatten_properties(n) for n in (nodes or [])]
 
+    @field_validator("edges", mode="before")
+    @classmethod
+    def _validate_edges(cls, edges: Any) -> List[Dict[str, Any]]:
+        return [EdgeModel.model_validate(e).model_dump(exclude_none=True) for e in (edges or [])]
+
 
 def merge_specs(*specs: DomainSpec, domain: str = "Domain") -> DomainSpec:
     """Composes multiple DomainSpecs (e.g. BIAN/CDM/ACTUS + UI overlay) by node id."""

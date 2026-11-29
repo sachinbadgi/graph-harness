@@ -5,13 +5,14 @@ import re
 import time
 from typing import Any, Dict, List, Optional, Tuple
 import uuid
+import warnings
 from jinja2 import Template
 import yaml
 
 from symphony_svts.behavior import get_node_behavior, get_relation_behavior
-from symphony_svts.graph import build_kg
+from symphony_svts.graph import build_kg, verify_liveness
 from symphony_svts.schema import DomainSpec
-from symphony_svts.solver import TopologySkeleton, minimize_tests, sample_topologies
+from symphony_svts.solver import TopologySkeleton, minimize_tests, sample_topologies, verify_state_observability
 
 TOPOLOGY_MARKERS = {"1p": "one_p", "2p": "two_p", "3p": "three_p", "2i": "two_i", "ip": "ip", "pi": "pi"}
 
@@ -92,17 +93,28 @@ def render_skeleton_test(skeleton: TopologySkeleton, reset_endpoint: Optional[st
     return Template(UNIFIED_TEST_TEMPLATE).render(skeleton=skeleton, safe_name=safe_name, steps=steps, barrier_code=barrier, marker=marker, reset_endpoint=reset_endpoint, multi_role=multi_role, needs_browser=needs_browser, has_body=has_body)
 
 
-def compile_spec(spec_path: str) -> Tuple[DomainSpec, List[TopologySkeleton], Dict[str, Any]]:
+def compile_spec(spec_path: str, strict: bool = False) -> Tuple[DomainSpec, List[TopologySkeleton], Dict[str, Any]]:
     """Loads spec YAML, validates via Pydantic, builds KG, and synthesizes minimal topologies."""
     raw = yaml.safe_load(Path(spec_path).read_text(encoding="utf-8")) or {}
     spec = DomainSpec(**raw)
     roles = {n.get("role") or n["id"]: n for n in spec.nodes if n.get("type") == "Role"}
     g = build_kg(spec.nodes, spec.edges, allow_cycles=True)
+    obs = verify_state_observability(spec.nodes, spec.edges)
+    terminals = [n["id"] for n in spec.nodes if n.get("is_terminal")]
+    live = verify_liveness(g, terminals[0]) if len(terminals) == 1 else {"is_live": True}
+    issues = ([f"silent transitions: {obs['silent_transitions']}"] if obs["silent_transitions"] else []) + (
+        [f"liveness failure: {live}"] if not live["is_live"] else []
+    )
+    if issues:
+        msg = f"{spec_path}: " + "; ".join(issues)
+        if strict:
+            raise ValueError(msg)
+        warnings.warn(msg, UserWarning, stacklevel=2)
     return spec, minimize_tests(g, sample_topologies(g)), roles
 
 
-def generate_tests(spec_path: str, output_dir: str = "tests/") -> List[str]:
-    spec, skeletons, roles = compile_spec(spec_path)
+def generate_tests(spec_path: str, output_dir: str = "tests/", strict: bool = False) -> List[str]:
+    spec, skeletons, roles = compile_spec(spec_path, strict=strict)
     out = Path(output_dir)
     out.mkdir(parents=True, exist_ok=True)
     generated = []

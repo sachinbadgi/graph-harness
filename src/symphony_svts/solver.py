@@ -222,8 +222,17 @@ def analyze_multidimensional_health(nodes: List[Dict[str, Any]], edges: List[Dic
     return {"ui_perspective": {"observability_score": obs["observability_score"], "silent_transitions": obs["silent_transitions"]}, "governance_perspective": {"is_four_eyes_sound": sod_ok}}
 
 
-def verify_trajectory_sod(path: List[str], g: Optional[nx.DiGraph] = None) -> Dict[str, Any]:
+def verify_trajectory_sod(
+    path: List[str],
+    g: Optional[nx.DiGraph] = None,
+    maker_role: str = "MAKER",
+    checker_role: str = "CHECKER",
+    approval_keywords: Tuple[str, ...] = ("Approv", "Disburs"),
+) -> Dict[str, Any]:
     """Verifies that an execution trajectory does not bypass Four-Eyes / SoD controls."""
     roles = {str(d.get("role") or d.get("actor") or d.get("properties", {}).get("role")).upper() for d in ([g.nodes[n] for n in path if g and n in g] + [g[u][v] for u, v in zip(path, path[1:]) if g and g.has_edge(u, v)]) if d.get("role") or d.get("actor") or d.get("properties", {}).get("role")}
-    conflict = ("MAKER" in roles or any("Maker" in n for n in path)) and any("Approv" in n or "Disburs" in n for n in path) and not ("CHECKER" in roles or any("Checker" in n for n in path))
+    has_maker = maker_role.upper() in roles or any(maker_role.capitalize() in n for n in path)
+    has_checker = checker_role.upper() in roles or any(checker_role.capitalize() in n for n in path)
+    has_approval = any(kw in n for n in path for kw in approval_keywords)
+    conflict = has_maker and has_approval and not has_checker
     return {"is_sod_compliant": not conflict, "path": path}

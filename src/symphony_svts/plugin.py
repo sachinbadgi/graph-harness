@@ -7,10 +7,11 @@ from symphony_svts.solver import TopologySkeleton
 
 
 def pytest_addoption(parser: Any) -> None:
-    """Adds --spec, --generate-only, --emit-tests, and --out options to pytest CLI."""
+    """Adds --spec, --generate-only, --emit-tests, --strict-spec, and --out options to pytest CLI."""
     parser.addoption("--spec", action="store", default=None, help="Path to YAML requirements graph specification")
     parser.addoption("--generate-only", action="store_true", default=False, help="Generate test files without running them")
     parser.addoption("--emit-tests", action="store_true", default=False, help="Write standalone .py test files to --out")
+    parser.addoption("--strict-spec", action="store_true", default=False, help="Fail if spec has silent transitions or liveness traps")
     parser.addoption("--out", action="store", default="tests/generated", help="Directory to save generated tests")
 
 
@@ -19,12 +20,13 @@ def pytest_configure(config: Any) -> None:
     spec_path = config.getoption("--spec")
     if not spec_path:
         return
+    strict = bool(config.getoption("--strict-spec"))
     if config.getoption("--generate-only") or config.getoption("--emit-tests"):
-        generate_tests(spec_path, output_dir=config.getoption("--out"))
+        generate_tests(spec_path, output_dir=config.getoption("--out"), strict=strict)
         if config.getoption("--generate-only"):
             config.option.collectonly = True
     else:
-        spec, skeletons, roles = compile_spec(spec_path)
+        spec, skeletons, roles = compile_spec(spec_path, strict=strict)
         config._svts_compiled = (spec, skeletons, roles)
 
 
