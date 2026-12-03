@@ -17,6 +17,9 @@ dependencies = [
 [project.entry-points.pytest11]
 symphony_svts = "symphony_svts.plugin"
 
+[project.scripts]
+symphony-svts = "symphony_svts.tooling.cli:main"
+
 [build-system]
 requires = ["hatchling"]
 build-backend = "hatchling.build"

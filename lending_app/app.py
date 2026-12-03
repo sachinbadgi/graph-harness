@@ -70,6 +70,9 @@ class LendingAppModel:
         self.pending_drawdown: bool = False
         self.pending_collateral: List[CollateralAsset] = []
         self.pending_releases: List[str] = []
+        self.margin_region_state: str = "HEALTHY"
+        self.valuation_retries: int = 0
+        self.max_valuation_retries: int = 2
         self.audit_log: List[Dict[str, str]] = []
 
     def _record_audit(self, role: str, action: str, detail: str) -> None:
@@ -339,7 +342,57 @@ class LendingAppModel:
         self.was_shocked_and_cured = False
         self.last_error = None
         self._record_audit("SYSTEM", "MARKET_SHOCK", "Applied -16.67% mark-to-market shock to collateral pool")
-        return self.evaluate_gate()
+        gate = self.evaluate_gate()
+        if gate.breach_alert_required:
+            self.margin_region_state = "MARGIN_CALL_PENDING"
+            self.valuation_retries = 0
+        return gate
+
+    def retry_margin_valuation(
+        self, oracle_ok: bool, cure_amount: Decimal = Decimal("0.00"), role: str = "MAKER"
+    ) -> Tuple[bool, str]:
+        """Guarded retry statechart for async margin valuation & convergence."""
+        if role not in ("MAKER", "CHECKER"):
+            return False, "Authentication required"
+        if self.margin_region_state != "MARGIN_CALL_PENDING":
+            return False, f"Cannot retry valuation from state {self.margin_region_state}"
+        gate = self.evaluate_gate()
+        if oracle_ok and (not gate.breach_alert_required or cure_amount >= gate.collateral_shortfall):
+            if cure_amount > Decimal("0.00"):
+                self.pledge_collateral(
+                    CollateralAsset(
+                        asset_id=f"CURE-CASH-{self.valuation_retries + 1}",
+                        asset_class=AssetClass.CASH,
+                        currency="USD",
+                        market_value=cure_amount,
+                        credit_rating="AAA",
+                    )
+                )
+            self.margin_region_state = "HEALTHY"
+            self.valuation_retries = 0
+            self.is_shocked = False
+            self.was_shocked_and_cured = True
+            self._record_audit(role, "VALUATION_CONVERGED", "Margin call cured via async valuation")
+            return True, "Converged to HEALTHY"
+        self.valuation_retries += 1
+        if self.valuation_retries >= self.max_valuation_retries:
+            self.margin_region_state = "ESCALATED_RISK_REVIEW"
+            self._record_audit(role, "VALUATION_ESCALATED", f"Retries exhausted ({self.valuation_retries})")
+            return False, "Escalated to ESCALATED_RISK_REVIEW"
+        self._record_audit(role, "VALUATION_RETRY", f"Transient valuation failure #{self.valuation_retries}")
+        return False, f"Retry {self.valuation_retries}/{self.max_valuation_retries} pending"
+
+    def resolve_escalated_margin(self, role: str = "CHECKER") -> Tuple[bool, str]:
+        """Checker-only override to resolve an escalated margin review."""
+        if role != "CHECKER":
+            raise PermissionError("Only CHECKER role can resolve escalated margin reviews")
+        if self.margin_region_state != "ESCALATED_RISK_REVIEW":
+            return False, f"Not in ESCALATED_RISK_REVIEW (current: {self.margin_region_state})"
+        self.margin_region_state = "HEALTHY"
+        self.valuation_retries = 0
+        self.is_shocked = False
+        self._record_audit(role, "ESCALATION_RESOLVED", "Checker resolved escalated margin review")
+        return True, "Resolved to HEALTHY"
 
     def evaluate_gate(self) -> ConvergenceGateResult:
         """Evaluate 2i convergence gate against current or projected exposure."""
@@ -408,6 +461,9 @@ class LendingAppModel:
             })
 
         return {
+            "margin_region_state": self.margin_region_state,
+            "valuation_retries": self.valuation_retries,
+            "max_valuation_retries": self.max_valuation_retries,
             "pending_drawdown": self.pending_drawdown,
             "pending_collateral": pending_collateral_list,
             "pending_releases": list(self.pending_releases),
@@ -1293,6 +1349,28 @@ class LendingAppHandler(BaseHTTPRequestHandler):
             self.send_response(303)
             self.send_header("Location", redirect_target)
             self.end_headers()
+            return
+
+        elif parsed.path == "/collateral/valuation/retry":
+            if role not in ("MAKER", "CHECKER"):
+                self._send_json({"error": "Authentication required"}, status=403)
+                return
+            length = int(self.headers.get("Content-Length", "0") or 0)
+            body = self.rfile.read(length).decode("utf-8") if length > 0 else ""
+            params = urllib.parse.parse_qs(body)
+            oracle_ok = params.get("oracle_ok", ["false"])[0].lower() == "true"
+            cure_amt = Decimal(params.get("cure_amount", ["0"])[0])
+            ok, msg = self.model.retry_margin_valuation(oracle_ok=oracle_ok, cure_amount=cure_amt, role=role)
+            status = 200 if ok or self.model.margin_region_state in ("MARGIN_CALL_PENDING", "ESCALATED_RISK_REVIEW") else 409
+            self._send_json({"ok": ok, "message": msg, "margin_region_state": self.model.margin_region_state, "valuation_retries": self.model.valuation_retries}, status=status)
+            return
+
+        elif parsed.path == "/collateral/valuation/escalate/resolve":
+            if role != "CHECKER":
+                self._send_json({"error": "Forbidden: CHECKER role required"}, status=403)
+                return
+            ok, msg = self.model.resolve_escalated_margin(role=role)
+            self._send_json({"ok": ok, "message": msg, "margin_region_state": self.model.margin_region_state}, status=200 if ok else 409)
             return
 
         elif parsed.path == "/reset":

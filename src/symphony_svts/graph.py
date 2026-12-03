@@ -69,3 +69,17 @@ def verify_liveness(g: nx.DiGraph, compliant_state: str) -> Dict[str, Any]:
         "sink_nodes": sink_nodes,
         "unrecoverable_states": unrecoverable,
     }
+
+
+def validate_entity_fsm(
+    states: List[str], transitions: List[Tuple[str, str]], terminal_state: str
+) -> Dict[str, Any]:
+    """Validates BusinessEntity FSM states and transitions by reusing verify_liveness()."""
+    state_set = set(states)
+    unknown = sorted({s for u, v in transitions for s in (u, v) if s not in state_set})
+    g = nx.DiGraph()
+    for s in states:
+        g.add_node(s, is_terminal=(s == terminal_state))
+    g.add_edges_from((u, v) for u, v in transitions if u in state_set and v in state_set)
+    live = verify_liveness(g, terminal_state)
+    return {**live, "unknown_states": unknown, "is_live": live["is_live"] and not unknown}

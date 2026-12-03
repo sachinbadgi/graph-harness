@@ -31,6 +31,17 @@ nodes:
   type: ConvergenceGate
   pattern: 2i
   rule: ACTUS_EXPOSURE_COVERED_BY_CDM_COLLATERAL
+  conditions:
+  - credit_ok
+  - collateral_covers_ltv
+  - rating_eligible
+  constraint:
+    min: 0.0
+    max: 0.75
+    epsilon: 0.01
+  oracle:
+    expect_status: 422
+    expect_alert: Covenant Breach
 - id: DisbursedLoanActive
   type: ContractState
   state: ACTIVE_PERFORMING
@@ -80,6 +91,7 @@ nodes:
     \ Disbursement\"\n- heading \"Pending Authorizations\" [level=2]\n"
 - id: LendingCockpitScreen
   type: ViewState
+  actor: MAKER
   route: /
   expect_text: Corporate Loan Facility
   aria_snapshot: '- heading "Commercial Lending & Collateral Cockpit" [level=1]
@@ -189,6 +201,7 @@ nodes:
     '
 - id: DrawdownProposedScreen
   type: ViewState
+  actor: MAKER
   route: /dashboard
   click: Propose $2M Drawdown
   expect_text: 'Drawdown proposed: Pending Checker Authorization'
@@ -321,6 +334,80 @@ nodes:
     asset_id: CASH-CARD-01
     asset_class: CASH
     market_value: '300000.00'
+- id: EndpointEscalateResolve
+  type: Endpoint
+  method: post
+  endpoint: /collateral/valuation/escalate/resolve
+  allowed_roles:
+  - CHECKER
+  expect_status: 409
+- id: EndpointDrawdownAuthorize
+  type: Endpoint
+  method: post
+  endpoint: /loan/drawdown/authorize
+  allowed_roles:
+  - CHECKER
+- id: EndpointCollateralAuthorize
+  type: Endpoint
+  method: post
+  endpoint: /collateral/authorize
+  allowed_roles:
+  - CHECKER
+- id: EndpointReleaseAuthorize
+  type: Endpoint
+  method: post
+  endpoint: /collateral/release/authorize
+  allowed_roles:
+  - CHECKER
+- id: EndpointDrawdownCancel
+  type: Endpoint
+  method: post
+  endpoint: /loan/drawdown/cancel
+  allowed_roles:
+  - MAKER
+- id: EndpointCollateralCancel
+  type: Endpoint
+  method: post
+  endpoint: /collateral/cancel
+  allowed_roles:
+  - MAKER
+- id: EndpointSetupDrawdown
+  type: Endpoint
+  method: post
+  endpoint: /drawdown
+- id: EndpointSetupShock
+  type: Endpoint
+  method: post
+  endpoint: /shock
+- id: EndpointValuationRetry1
+  type: Endpoint
+  method: post
+  endpoint: /collateral/valuation/retry
+  data:
+    oracle_ok: 'false'
+  assert_payload:
+    margin_region_state: MARGIN_CALL_PENDING
+- id: EndpointValuationRetry2
+  type: Endpoint
+  method: post
+  endpoint: /collateral/valuation/retry
+  data:
+    oracle_ok: 'false'
+  assert_payload:
+    margin_region_state: ESCALATED_RISK_REVIEW
+- id: EndpointEscalateResolve200
+  type: Endpoint
+  method: post
+  endpoint: /collateral/valuation/escalate/resolve
+  actor: CHECKER
+  is_terminal: true
+  assert_payload:
+    margin_region_state: HEALTHY
+- id: ValuationOracle503
+  type: ExternalService
+  intercept_url: '**/api/valuation'
+  mode: offline
+  status: 503
 - id: CheckerRejectDrawdownScreen
   type: ViewState
   route: /dashboard
@@ -591,3 +678,82 @@ edges:
   observable_delta:
     role: status
     contains: Drawdown proposal rejected by Checker
+- source: RoleChecker
+  target: EndpointEscalateResolve
+  relation: RESOLVES_ESCALATION
+  invariant:
+    expect_status: 409
+- source: RoleMaker
+  target: EndpointSetupDrawdown
+  relation: TRIGGERS_DRAWDOWN
+- source: EndpointSetupDrawdown
+  target: EndpointSetupShock
+  relation: TRIGGERS_SHOCK
+- source: EndpointSetupShock
+  target: EndpointValuationRetry1
+  relation: RETRIES_VALUATION_1
+- source: EndpointValuationRetry1
+  target: EndpointValuationRetry2
+  relation: RETRIES_VALUATION_2
+- source: EndpointValuationRetry2
+  target: EndpointEscalateResolve200
+  relation: RESOLVES_ESCALATED_MARGIN
+  actor: CHECKER
+bindings:
+- what_id: CorporateLoan
+  how_targets:
+  - RoleMaker
+  - DrawdownProposedScreen
+  - RoleChecker
+  - CheckerApprovalQueueScreen
+  channel: ui
+  policy: all_variants
+- what_id: CorporateLoan
+  how_targets:
+  - EndpointInitialState
+  channel: api
+  policy: all_variants
+- what_id: CollateralAssetAdministration
+  how_targets:
+  - EndpointCollateralCreate
+  channel: api
+  policy: any_how
+- what_id: CollateralAllocationManagement
+  how_targets:
+  - RoleMaker
+  - SurplusPledgedScreen
+  - SurplusApprovedScreen
+  - ReleaseProposedScreen
+  - ReleaseAuthorizedScreen
+  channel: ui
+  policy: any_how
+- what_id: LoanDisbursementGate
+  how_targets:
+  - RoleMaker
+  - DrawdownProposedScreen
+  - RoleChecker
+  - CheckerRejectDrawdownScreen
+  channel: ui
+  policy: any_how
+- what_id: MarginDeficitAlert
+  how_targets:
+  - RoleMaker
+  - LendingCockpitScreen
+  - DisbursedLoanScreen
+  - CovenantBreachAlertScreen
+  - CovenantCuredScreen
+  channel: ui
+  policy: any_how
+- what_id: DisbursedLoanActive
+  how_targets:
+  - RoleMaker
+  - MakerDirectDrawdownScreen
+  - PrincipalRepaymentCuredScreen
+  channel: ui
+  policy: any_how
+- what_id: MarginDeficitAlert
+  how_targets:
+  - RoleMaker
+  - EndpointEscalateResolve200
+  channel: api
+  policy: any_how

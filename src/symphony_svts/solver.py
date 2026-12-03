@@ -105,20 +105,47 @@ def sample_topologies(g: nx.DiGraph) -> List[TopologySkeleton]:
             if len(path) > 4:
                 skeletons.append(TopologySkeleton(TopologyPattern.THREE_P, f"{r}_to_{t}", path, {(path[i], path[i+1]) for i in range(len(path)-1)}, {"target": t, **g.nodes[t]}, steps(path), step_edges(path)))
 
+    skeletons.extend(synthesize_rbac_barriers(g))
     return skeletons
 
 
+def synthesize_rbac_barriers(g: nx.DiGraph) -> List[TopologySkeleton]:
+    """Auto-synthesizes PI 403 barriers for unauthorized Roles on nodes declaring allowed_roles."""
+    role_nodes = [(n, g.nodes[n]) for n in g if g.nodes[n].get("type") == "Role"]
+    barriers: List[TopologySkeleton] = []
+    for target, tdata in g.nodes(data=True):
+        allowed = tdata.get("allowed_roles")
+        if not allowed:
+            continue
+        allowed_set = {str(r).upper() for r in allowed}
+        for r_id, r_data in role_nodes:
+            r_name = str(r_data.get("role") or r_id).upper()
+            if r_name not in allowed_set and not g.has_edge(r_id, target):
+                inv = {"expect_status": 403}
+                barriers.append(TopologySkeleton(
+                    TopologyPattern.PI, f"rbac_{r_id}_{target}", [r_id, target], {(r_id, target)},
+                    {"target": target, "blocked": True, "invariant": inv},
+                    [{"id": r_id, **r_data}, {**tdata, "id": target, "expect_status": 403}],
+                    [{"source": r_id, "target": target, "relation": "BLOCKED_BY", "invariant": inv}],
+                ))
+    return barriers
+
+
 def minimize_tests(g: nx.DiGraph, skeletons: List[TopologySkeleton]) -> List[TopologySkeleton]:
-    """SVTS Spec §10: Minimizes test suite via true greedy edge set-cover."""
-    uncovered, selected, remaining = set(g.edges()), [], []
+    """SVTS Spec §10: Minimizes test suite via true greedy edge set-cover (deduplicating 1p/PI)."""
+    pi_skels = [s for s in skeletons if s.topology == TopologyPattern.PI]
+    pi_edges = set().union(*(s.edges for s in pi_skels)) if pi_skels else set()
+    uncovered, selected, remaining = set(g.edges()) - pi_edges, list(pi_skels), []
     for skel in skeletons:
-        if skel.topology == TopologyPattern.PI or "invariant" in skel.answer_set:
+        if skel.topology == TopologyPattern.PI:
+            continue
+        if "invariant" in skel.answer_set and not (skel.edges <= pi_edges):
             selected.append(skel)
             uncovered -= skel.edges
         else:
             remaining.append(skel)
     while uncovered and remaining:
-        best = max(remaining, key=lambda s: len(s.edges & uncovered))
+        best = max(remaining, key=lambda s: (len(s.edges & uncovered), 1 if s.step_nodes and s.step_nodes[0].get("type") == "Role" else 0))
         gain = best.edges & uncovered
         if not gain:
             break
@@ -199,6 +226,7 @@ def verify_state_observability(
         is_obs = bool(
             e.get("observable_delta")
             or e.get("invariant")
+            or (t_node.get("type") in ("Endpoint", "ApiEndpointState") and bool(t_node.get("endpoint")))
             or (s_h and t_h and s_h != t_h)
             or (s_snap and t_snap and s_snap.strip() != t_snap.strip() and "?" not in str(t_node.get("route", "")))
         )
@@ -213,12 +241,15 @@ def verify_state_observability(
     }
 
 
-def analyze_multidimensional_health(nodes: List[Dict[str, Any]], edges: List[Dict[str, Any]]) -> Dict[str, Any]:
+def analyze_multidimensional_health(
+    nodes: List[Dict[str, Any]], edges: List[Dict[str, Any]], sod_config: Optional[Dict[str, Any]] = None
+) -> Dict[str, Any]:
     """Multi-perspective health scorecard for UI and Governance."""
     obs = verify_state_observability(nodes, edges)
     g = nx.DiGraph((e["source"], e["target"], e) for e in edges)
     g.add_nodes_from((n["id"], n) for n in nodes)
-    sod_ok = all(verify_trajectory_sod(p, g)["is_sod_compliant"] for r in g if g.in_degree(r) == 0 for s in g if r != s and g.out_degree(s) == 0 for p in nx.all_simple_paths(g, r, s))
+    sod_kw = sod_config or {}
+    sod_ok = all(verify_trajectory_sod(p, g, **sod_kw)["is_sod_compliant"] for r in g if g.in_degree(r) == 0 for s in g if r != s and g.out_degree(s) == 0 for p in nx.all_simple_paths(g, r, s))
     return {"ui_perspective": {"observability_score": obs["observability_score"], "silent_transitions": obs["silent_transitions"]}, "governance_perspective": {"is_four_eyes_sound": sod_ok}}
 
 
@@ -236,3 +267,16 @@ def verify_trajectory_sod(
     has_approval = any(kw in n for n in path for kw in approval_keywords)
     conflict = has_maker and has_approval and not has_checker
     return {"is_sod_compliant": not conflict, "path": path}
+
+
+def synthesize_mcdc_2i(conditions: List[str]) -> List[Dict[str, Any]]:
+    """Synthesizes N+2 MCDC / single-flip truth-table cases for convergent 2i gates."""
+    if not conditions:
+        return []
+    cases: List[Dict[str, Any]] = [
+        {**{c: True for c in conditions}, "_expected_pass": True},
+        {**{c: False for c in conditions}, "_expected_pass": False},
+    ]
+    for target in conditions:
+        cases.append({**{c: (c != target) for c in conditions}, "_expected_pass": False})
+    return cases

@@ -1,7 +1,7 @@
 """Layer 2: Pydantic v2 domain schemas for requirements specifications."""
 
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Literal, Optional
 from pydantic import BaseModel, Field, field_validator
 import yaml
 
@@ -36,6 +36,16 @@ class EdgeModel(BaseModel):
     model_config = {"extra": "allow"}
 
 
+class BindingModel(BaseModel):
+    """Many-to-many binding connecting a What requirement/rule to How execution targets."""
+
+    what_id: str
+    how_targets: List[str]
+    channel: Literal["ui", "api", "hybrid"] = "api"
+    policy: Literal["any_how", "all_variants"] = "any_how"
+    invariant: Optional[Dict[str, Any]] = None
+
+
 class DomainSpec(BaseModel):
     """Complete requirements specification model."""
 
@@ -44,11 +54,18 @@ class DomainSpec(BaseModel):
     reset_endpoint: Optional[str] = None
     nodes: List[Dict[str, Any]]
     edges: List[Dict[str, Any]]
+    bindings: List[BindingModel] = Field(default_factory=list)
+    edge_costs: Optional[Dict[str, float]] = None
+    sod_config: Optional[Dict[str, Any]] = None
 
     @field_validator("nodes", mode="before")
     @classmethod
     def _flatten_nodes(cls, nodes: Any) -> List[Dict[str, Any]]:
-        return [_flatten_properties(n) for n in (nodes or [])]
+        flat = [_flatten_properties(n) for n in (nodes or [])]
+        for n in flat:
+            if n.get("mastery") == "external" and not (n.get("seed_endpoint") or n.get("external_service") or n.get("intercept_url")):
+                raise ValueError(f"Node {n.get('id')!r} with mastery='external' requires seed_endpoint, external_service, or intercept_url")
+        return flat
 
     @field_validator("edges", mode="before")
     @classmethod
@@ -56,23 +73,43 @@ class DomainSpec(BaseModel):
         return [EdgeModel.model_validate(e).model_dump(exclude_none=True) for e in (edges or [])]
 
 
-def merge_specs(*specs: DomainSpec, domain: str = "Domain") -> DomainSpec:
-    """Composes multiple DomainSpecs (e.g. BIAN/CDM/ACTUS + UI overlay) by node id."""
+_CONFLICT_KEYS = ("type", "route", "role", "endpoint", "method")
+
+
+def merge_specs(*specs: DomainSpec, domain: str = "Domain", strict: bool = False) -> DomainSpec:
+    """Composes multiple DomainSpecs by node id, preserving anchor refs and checking conflicts."""
     nodes_by_id: Dict[str, Dict[str, Any]] = {}
     edges: List[Dict[str, Any]] = []
+    bindings: List[BindingModel] = []
+    conflicts: List[str] = []
     base_url = "http://localhost:3000"
     for spec in specs:
         base_url = spec.base_url or base_url
+        bindings.extend(spec.bindings)
         for n in spec.nodes:
-            nodes_by_id[n["id"]] = {**nodes_by_id.get(n["id"], {}), **n}
+            nid = n["id"]
+            existing = nodes_by_id.get(nid)
+            if existing is None:
+                nodes_by_id[nid] = dict(n)
+            elif set(n.keys()) <= {"id", "properties"}:
+                continue  # Anchor-only reference preserves existing node attributes
+            else:
+                for k in _CONFLICT_KEYS:
+                    if k in existing and k in n and existing[k] != n[k]:
+                        conflicts.append(f"Node '{nid}' conflict on '{k}': {existing[k]!r} vs {n[k]!r}")
+                nodes_by_id[nid] = {**existing, **n}
         edges.extend(spec.edges)
-    return DomainSpec(domain=domain, base_url=base_url, nodes=list(nodes_by_id.values()), edges=edges)
+    if strict and conflicts:
+        raise ValueError("; ".join(conflicts))
+    return DomainSpec(domain=domain, base_url=base_url, nodes=list(nodes_by_id.values()), edges=edges, bindings=bindings)
 
 
-def load_spec_directory(directory: str, domain: str = "Domain") -> DomainSpec:
-    """Aggregates modular YAML specification files from a directory."""
+def load_spec_directory(
+    directory: str, domain: str = "Domain", pattern: str = "*.yaml", strict: bool = False
+) -> DomainSpec:
+    """Aggregates modular YAML specification files from a directory (supports glob patterns)."""
     specs = [
-        DomainSpec(domain=domain, **(yaml.safe_load(p.read_text(encoding="utf-8")) or {}))
-        for p in sorted(Path(directory).glob("*.yaml"))
+        DomainSpec(**{"domain": domain, **(yaml.safe_load(p.read_text(encoding="utf-8")) or {})})
+        for p in sorted(Path(directory).glob(pattern))
     ]
-    return merge_specs(*specs, domain=domain)
+    return merge_specs(*specs, domain=domain, strict=strict)

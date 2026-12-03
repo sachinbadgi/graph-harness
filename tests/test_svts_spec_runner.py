@@ -26,6 +26,6 @@ def test_svts_spec_case(svts_case: Dict[str, Any], request: pytest.FixtureReques
     args = (
         (request.getfixturevalue("new_context"), request.getfixturevalue("page"))
         if "new_context, page: Page" in code
-        else ((request.getfixturevalue("page"),) if "page: Page" in code else ())
+        else ((request.getfixturevalue("page"),) if "page: Page" in code else ((request.getfixturevalue("playwright"),) if "(playwright)" in code else ()))
     )
     fn(*args)

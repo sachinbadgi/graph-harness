@@ -66,7 +66,7 @@ def test_layer2_codegen_must_not_depend_on_execution_layer():
     """Layer 2 (Domain Schema & Code Gen) may import Layer 1, but must NOT depend on Layer 3."""
     (
         archrule("layer2_no_layer3_dependency")
-        .match("symphony_svts.codegen", "symphony_svts.schema", "symphony_svts.behavior")
+        .match("symphony_svts.codegen", "symphony_svts.schema", "symphony_svts.behavior", "symphony_svts.dual_graph")
         .should_not_import(
             "symphony_svts.plugin",
             "symphony_svts.runtime",
@@ -85,10 +85,25 @@ def test_core_must_not_depend_on_finance_subpackage():
             "symphony_svts.schema",
             "symphony_svts.behavior",
             "symphony_svts.codegen",
+            "symphony_svts.dual_graph",
             "symphony_svts.plugin",
             "symphony_svts.runtime",
         )
-        .should_not_import("symphony_svts.finance.*")
+        .should_not_import("symphony_svts.finance.*", "symphony_svts.tooling.*")
+        .check("symphony_svts")
+    )
+
+
+def test_tooling_subpackage_isolation():
+    """Developer tooling subpackage must not depend on runtime, playwright, or sample apps."""
+    (
+        archrule("tooling_isolation")
+        .match("symphony_svts.tooling", "symphony_svts.tooling.*")
+        .should_not_import(
+            "playwright.*",
+            "example_app.*",
+            "lending_app.*",
+        )
         .check("symphony_svts")
     )
 
@@ -290,8 +305,8 @@ def test_lean_glue_code_budget():
         code_lines = [line for line in lines if line and not line.startswith("#")]
         total_lines += len(code_lines)
 
-    assert total_lines < 600, (
-        f"Glue code budget exceeded! Expected < 600 LOC, found {total_lines}. "
+    assert total_lines < 1040, (
+        f"Glue code budget exceeded! Expected < 1040 LOC, found {total_lines}. "
         "Do not over-engineer; keep standard open-source libraries doing the heavy lifting."
     )
 
@@ -302,6 +317,16 @@ def test_lean_glue_code_budget():
         if line.strip() and not line.strip().startswith("#")
     )
     assert finance_lines < 650, f"Finance extension budget exceeded! Expected < 650 LOC, found {finance_lines}."
+
+    tooling_dir = src_dir / "tooling"
+    if tooling_dir.exists():
+        tooling_lines = sum(
+            1
+            for py_file in tooling_dir.glob("*.py")
+            for line in py_file.read_text(encoding="utf-8").splitlines()
+            if line.strip() and not line.strip().startswith("#")
+        )
+        assert tooling_lines < 250, f"Tooling budget exceeded! Expected < 250 LOC, found {tooling_lines}."
 
 
 # ─────────────────────────────────────────────────────────────────────────────

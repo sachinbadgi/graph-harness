@@ -1,6 +1,7 @@
 """Behavior Binding Registry: Bridges semantic 'Why & What' to operational 'How'."""
 
 import json
+import re
 from typing import Any, Callable, Dict, List, Optional
 
 BehaviorHandler = Callable[[Dict[str, Any], Dict[str, Any]], str]
@@ -31,6 +32,8 @@ def _login_role(role_key: str, role_node: Dict[str, Any], context: Dict[str, Any
     pages.add(p)
     context.setdefault("routes", {})[p] = role_node.get("post_login_route")
     lines = [f"{p} = new_context().new_page()"] if p != "page" else []
+    if role_node.get("storage_state"):
+        return [f'{p} = new_context(storage_state={json.dumps(role_node["storage_state"])}).new_page()']
     return lines + [
         f'{p}.goto({json.dumps(role_node["login_url"])})',
         f'{p}.get_by_role("button", name={json.dumps(role_node["login_button"])}).click()',
@@ -39,7 +42,7 @@ def _login_role(role_key: str, role_node: Dict[str, Any], context: Dict[str, Any
 
 def _ensure_actor(actor: Optional[str], context: Dict[str, Any]) -> List[str]:
     role_node = context.get("roles", {}).get(actor) if actor else None
-    if not role_node or actor == context.get("current_role") or not (role_node.get("login_url") and role_node.get("login_button")):
+    if not role_node or actor == context.get("current_role") or not (role_node.get("storage_state") or (role_node.get("login_url") and role_node.get("login_button"))):
         return []
     return _login_role(actor, role_node, context)
 
@@ -54,15 +57,16 @@ def default_viewstate_handler(node: Dict[str, Any], context: Dict[str, Any]) -> 
         lines.append(f"{p}.goto({json.dumps(route)})")
         routes[p] = route
     for label, val in node.get("fill", {}).items():
-        lines.append(f"{p}.get_by_label({json.dumps(label)}).fill({json.dumps(str(val))})")
+        lines.append(f"{p}.get_by_label({json.dumps(label)}).fill({_fmt_captured(str(val))})")
     if "form" in node:
         form = node["form"]
         for field in form.get("fields", []):
-            lines.append(f'{p}.get_by_label({json.dumps(field["label"])}).fill({json.dumps(str(field["value"]))})')
+            lines.append(f'{p}.get_by_label({json.dumps(field["label"])}).fill({_fmt_captured(str(field["value"]))})')
         if form.get("submit_button"):
             lines.append(f'{p}.get_by_role("button", name={json.dumps(form["submit_button"])}).click()')
     clicks = node.get("click", [])
-    scope = f'{p}.get_by_role("listitem").filter(has_text={json.dumps(node["within"])})' if node.get("within") else p
+    within_role = node.get("within_role", "listitem")
+    scope = f'{p}.get_by_role({json.dumps(within_role)}).filter(has_text={_fmt_captured(node["within"])})' if node.get("within") else p
     for btn in ([clicks] if isinstance(clicks, str) else clicks):
         lines.append(f'{scope}.get_by_role("button", name={json.dumps(btn)}).click()')
     if node.get("expect_text"):
@@ -74,23 +78,52 @@ def default_viewstate_handler(node: Dict[str, Any], context: Dict[str, Any]) -> 
         lines.append(f'expect({p}.locator("body")).to_match_aria_snapshot("""\n{snap}\n""")')
     elif node.get("expect_url"):
         lines.append(f'expect({p}).to_have_url({json.dumps(node["expect_url"])})')
+    for var, sel in node.get("capture_text", {}).items():
+        lines.append(f'captured[{json.dumps(var)}] = {p}.locator({json.dumps(sel)}).inner_text()')
     return "\n".join(lines)
 
 
 @register_node_handler("Role")
 def default_role_handler(node: Dict[str, Any], context: Dict[str, Any]) -> str:
-    if not (node.get("login_url") and node.get("login_button")):
+    if not (node.get("storage_state") or (node.get("login_url") and node.get("login_button"))):
         return ""
     role_key = node.get("role") or node["id"]
     return "\n".join(_login_role(role_key, node, context))
 
 
+def _fmt_captured(text: str) -> str:
+    if not re.search(r"\{([a-zA-Z_]\w*)\}", text):
+        return json.dumps(text)
+    body = re.sub(r"\{([a-zA-Z_]\w*)\}", lambda m: "{captured['" + m.group(1) + "']}", text.replace('"', '\\"'))
+    return f'f"{body}"'
+
+
+def _fmt_expr(val: Any) -> str:
+    if isinstance(val, str):
+        return _fmt_captured(val) if re.search(r"\{([a-zA-Z_]\w*)\}", val) else repr(val)
+    if isinstance(val, dict):
+        return "{" + ", ".join(f"{repr(k)}: {_fmt_expr(v)}" for k, v in val.items()) + "}"
+    return repr(val)
+
+
 @register_node_handler("Endpoint")
 def default_endpoint_handler(node: Dict[str, Any], context: Dict[str, Any]) -> str:
+    if node.get("deferred"):
+        return default_external_service_handler(
+            {**node, "intercept_url": node.get("intercept_url") or node.get("endpoint") or "**/api/*"}, context
+        )
     lines = _ensure_actor(node.get("actor") or context.pop("edge_actor", None), context)
     p = context.get("actor", "page")
+    req = context.get("request_client") or f"{p}.request"
     method = node.get("method", "get").lower()
-    kwargs = "".join(f', {k}={repr(node[k])}' for k in ("data", "headers") if k in node)
+    data_val = dict(node["data"]) if "data" in node and isinstance(node["data"], dict) else node.get("data")
+    cv = context.get("case_vars") or {}
+    if isinstance(data_val, dict):
+        if "boundary_value" in cv:
+            data_val[node.get("boundary_field", "value")] = cv["boundary_value"]
+        if isinstance(cv.get("mcdc"), dict):
+            data_val.update({k: v for k, v in cv["mcdc"].items() if k != "_expected_pass"})
+    kwargs = (f', data={_fmt_expr(data_val)}' if data_val is not None else "") + (f', headers={repr(node["headers"])}' if "headers" in node else "")
     exp_status = node.get("expect_status")
     if node.get("_expect_not_ok"):
         status_line = "assert not response.ok"
@@ -98,11 +131,32 @@ def default_endpoint_handler(node: Dict[str, Any], context: Dict[str, Any]) -> s
         status_line = f"assert response.status == {exp_status}"
     else:
         status_line = "expect(response).to_be_ok()"
-    lines += [f'response = {p}.request.{method}({json.dumps(node.get("endpoint", ""))}{kwargs})', status_line]
-    if "assert_payload" in node:
+    ep_expr = _fmt_captured(node.get("endpoint", ""))
+    lines += [f'response = {req}.{method}({ep_expr}{kwargs})', status_line]
+    if "assert_payload" in node or "capture" in node:
         lines.append('payload = response.json()')
+    if "assert_payload" in node:
         lines.extend(f'assert payload.get({json.dumps(k)}) == {json.dumps(v) if isinstance(v, str) else repr(v)}' for k, v in node["assert_payload"].items())
+    for var, key in node.get("capture", {}).items():
+        lines.append(f'captured[{json.dumps(var)}] = payload.get({json.dumps(key)})')
     return "\n".join(lines)
+
+
+NODE_HANDLERS["ApiEndpointState"] = default_endpoint_handler
+
+
+@register_node_handler("BatchJobState")
+def default_batch_handler(node: Dict[str, Any], context: Dict[str, Any]) -> str:
+    cmd = node.get("command") or ["true"]
+    return f"import subprocess\nsubprocess.run({repr(cmd)}, check=True)"
+
+
+@register_node_handler("AsyncQueueState")
+def default_async_queue_handler(node: Dict[str, Any], context: Dict[str, Any]) -> str:
+    p = context.get("actor", "page")
+    url = json.dumps(node.get("poll_endpoint", "/api/state"))
+    exp = json.dumps(node.get("expect_status_text", "completed"))
+    return f"expect(lambda: {p}.request.get({url}).text()).to_pass(timeout={int(node.get('timeout_ms', 5000))})\nassert {exp} in {p}.request.get({url}).text()"
 
 
 @register_node_handler("ExternalService")

@@ -1,17 +1,52 @@
 """Layer 3: Pytest plugin hooks for specification-driven test compilation and execution."""
 
+from pathlib import Path
 from typing import Any, List
+import yaml
 
-from symphony_svts.codegen import cardinality_cases, compile_spec, generate_tests
+from symphony_svts.codegen import compile_spec, expand_skeleton_cases, generate_tests
+from symphony_svts.schema import DomainSpec
 from symphony_svts.solver import TopologySkeleton
 
 
+def ensure_storage_states(spec: DomainSpec, playwright: Any) -> List[Path]:
+    """Logs in once per Role/AuthSessionState missing its storage_state file."""
+    created: List[Path] = []
+    for n in spec.nodes:
+        if n.get("type") not in ("Role", "AuthSessionState"):
+            continue
+        ss = n.get("storage_state")
+        if ss and n.get("login_url") and n.get("login_button") and not Path(ss).exists():
+            Path(ss).parent.mkdir(parents=True, exist_ok=True)
+            browser = playwright.chromium.launch()
+            try:
+                ctx = browser.new_context(base_url=spec.base_url)
+                page = ctx.new_page()
+                page.goto(n["login_url"])
+                page.get_by_role("button", name=n["login_button"]).click()
+                ctx.storage_state(path=ss)
+                created.append(Path(ss))
+            finally:
+                browser.close()
+    return created
+
+
+def filter_skeletons_by_story(skeletons: List[TopologySkeleton], story_path: str) -> List[TopologySkeleton]:
+    """Filters synthesized skeletons to those covering edges introduced in a story YAML."""
+    raw = yaml.safe_load(Path(story_path).read_text(encoding="utf-8")) or {}
+    story_edges = {(e["source"], e["target"]) for e in raw.get("edges", []) if "source" in e and "target" in e}
+    return [s for s in skeletons if s.edges & story_edges]
+
+
 def pytest_addoption(parser: Any) -> None:
-    """Adds --spec, --generate-only, --emit-tests, --strict-spec, and --out options to pytest CLI."""
+    """Adds --spec, --story, --generate-only, --emit-tests, --strict-spec, and --out options to pytest CLI."""
     parser.addoption("--spec", action="store", default=None, help="Path to YAML requirements graph specification")
+    parser.addoption("--story", action="store", default=None, help="Filter tests to edges from a story YAML")
     parser.addoption("--generate-only", action="store_true", default=False, help="Generate test files without running them")
     parser.addoption("--emit-tests", action="store_true", default=False, help="Write standalone .py test files to --out")
     parser.addoption("--strict-spec", action="store_true", default=False, help="Fail if spec has silent transitions or liveness traps")
+    parser.addoption("--coverage", action="store", default="edge", choices=["edge", "prime", "full"], help="Coverage policy: edge, prime, or full")
+    parser.addoption("--check-drift", action="store", default=None, help="Path to OpenAPI JSON/YAML to check endpoint drift")
     parser.addoption("--out", action="store", default="tests/generated", help="Directory to save generated tests")
 
 
@@ -21,13 +56,25 @@ def pytest_configure(config: Any) -> None:
     if not spec_path:
         return
     strict = bool(config.getoption("--strict-spec"))
+    coverage = config.getoption("--coverage")
+    openapi_path = config.getoption("--check-drift")
+    if openapi_path:
+        import json
+        spec_obj, _, _ = compile_spec(spec_path, strict=False, coverage=coverage)
+        paths = json.loads(Path(openapi_path).read_text(encoding="utf-8")).get("paths", {})
+        missing = [n["endpoint"] for n in spec_obj.nodes if n.get("type") == "Endpoint" and not n.get("deferred") and n.get("endpoint") and n["endpoint"] not in paths]
+        if missing and strict:
+            raise ValueError(f"OpenAPI drift detected, missing paths: {missing}")
     if config.getoption("--generate-only") or config.getoption("--emit-tests"):
-        generate_tests(spec_path, output_dir=config.getoption("--out"), strict=strict)
+        generate_tests(spec_path, output_dir=config.getoption("--out"), strict=strict, coverage=coverage)
         if config.getoption("--generate-only"):
             config.option.collectonly = True
     else:
-        spec, skeletons, roles = compile_spec(spec_path, strict=strict)
-        config._svts_compiled = (spec, skeletons, roles)
+        spec, skeletons, roles = compile_spec(spec_path, strict=strict, coverage=coverage)
+        story_path = config.getoption("--story")
+        if story_path:
+            skeletons = filter_skeletons_by_story(skeletons, story_path)
+        config._svts_compiled = (spec, skeletons, roles, coverage)
 
 
 def pytest_generate_tests(metafunc: Any) -> None:
@@ -38,12 +85,11 @@ def pytest_generate_tests(metafunc: Any) -> None:
     if not compiled:
         metafunc.parametrize("svts_case", [])
         return
-    spec, skeletons, roles = compiled
+    spec, skeletons, roles, coverage = compiled
     cases = []
     for skel in skeletons:
-        card = cardinality_cases(skel.step_nodes[-1]) if skel.step_nodes else []
-        for count, exp_ok in (card or [(1, True)]):
-            cases.append({"skeleton": skel, "spec": spec, "roles": roles, "count": count, "expect_ok": exp_ok})
+        for case in expand_skeleton_cases(skel, coverage=coverage):
+            cases.append({"skeleton": skel, "spec": spec, "roles": roles, **case})
     metafunc.parametrize("svts_case", cases, ids=[f"{c['skeleton'].topology.value}_{c['skeleton'].name}_c{c['count']}" for c in cases])
 
 
