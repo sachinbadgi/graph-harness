@@ -1,0 +1,264 @@
+# Reusable How Graph for ShopSphere (NO What requirements or rules here)
+domain: "ShopSphereHow"
+base_url: "http://127.0.0.1:8000"
+reset_endpoint: "/reset"
+
+nodes:
+  - id: Role_Customer
+    type: Role
+    role: CUSTOMER
+    login_url: "/login"
+    login_button: "Sign In as Customer"
+
+  - id: Role_Gold
+    type: Role
+    role: GOLD
+    login_url: "/login"
+    login_button: "Sign In as Gold Member"
+
+  - id: Role_Admin
+    type: Role
+    role: ADMIN
+    login_url: "/login"
+    login_button: "Sign In as Admin"
+
+  - id: How_Catalog
+    type: ScreenState
+    route: "/"
+    expect_text: "ShopSphere Catalog"
+
+  - id: How_UiAddToCart
+    type: ScreenState
+    route: "/"
+    click: "Add Mechanical Keyboard to Cart"
+    expect_text: "Mechanical Keyboard"
+
+  - id: How_Checkout
+    type: ScreenState
+    route: "/checkout"
+    click: "Place Order"
+    expect_text: "Order Confirmed"
+
+  - id: How_Admin
+    type: ScreenState
+    route: "/admin"
+
+  - id: How_AdminAllowed
+    type: ScreenState
+    route: "/admin"
+    expect_text: "Admin Inventory Panel"
+
+  - id: How_UiCartEmpty
+    type: ScreenState
+    route: "/cart"
+    expect_text: "Your cart is empty."
+
+  - id: How_UiCheckoutEmptyAlert
+    type: ScreenState
+    route: "/checkout"
+    click: "Place Order"
+    expect_alert: "Cart is empty"
+
+  - id: How_UiCheckoutGoldView
+    type: ScreenState
+    route: "/checkout"
+    expect_text: "Gold Discount: 10%"
+
+  - id: How_ApiProducts
+    type: ApiEndpointState
+    endpoint: "/api/products"
+    method: "get"
+
+  - id: How_ApiCartGet
+    type: ApiEndpointState
+    endpoint: "/api/cart"
+    method: "get"
+
+  - id: How_ApiCartAdd
+    type: ApiEndpointState
+    endpoint: "/api/cart/add"
+    method: "post"
+    data:
+      product_id: "kb-01"
+      qty: 1
+
+  - id: How_ApiCartAddSecond
+    type: ApiEndpointState
+    endpoint: "/api/cart/add"
+    method: "post"
+    data:
+      product_id: "kb-01"
+      qty: 1
+    assert_payload:
+      item_count: 2
+      subtotal: 240.0
+
+  - id: How_ApiCartClear
+    type: ApiEndpointState
+    endpoint: "/api/cart/clear"
+    method: "post"
+    assert_payload:
+      item_count: 0
+
+  - id: How_ApiCheckout
+    type: ApiEndpointState
+    endpoint: "/api/checkout"
+    method: "post"
+    data:
+      promo_code: ""
+
+  - id: How_ApiAdminProducts
+    type: ApiEndpointState
+    endpoint: "/api/admin/products"
+    method: "post"
+    data:
+      id: "x-01"
+      name: "Unauthorized Item"
+      price: 10.0
+    expect_status: 403
+
+  - id: How_ApiAdminCreate
+    type: ApiEndpointState
+    endpoint: "/api/admin/products"
+    method: "post"
+    data:
+      id: "item-99"
+      name: "Monitor Stand"
+      price: 60.0
+    expect_status: 201
+    assert_payload:
+      id: "item-99"
+      name: "Monitor Stand"
+
+edges:
+  - source: How_Catalog
+    target: How_UiAddToCart
+    edge_type: UiActionEdge
+    relation: TRANSITIONS_TO
+    observable_delta:
+      role: heading
+      contains: "Shopping Cart"
+
+  - source: How_UiAddToCart
+    target: How_Checkout
+    edge_type: UiActionEdge
+    relation: TRANSITIONS_TO
+    observable_delta:
+      role: status
+      contains: "Order Confirmed"
+
+  - source: How_Catalog
+    target: How_ApiProducts
+    edge_type: ApiCallEdge
+    relation: CALLS_API
+    observable_delta:
+      role: heading
+      contains: "ShopSphere Catalog"
+
+  - source: How_Catalog
+    target: How_ApiCartAdd
+    edge_type: ApiCallEdge
+    relation: CALLS_API
+    observable_delta:
+      role: heading
+      contains: "ShopSphere Catalog"
+
+  - source: How_ApiCartAdd
+    target: How_ApiCheckout
+    edge_type: ApiCallEdge
+    relation: CALLS_API
+    observable_delta:
+      role: heading
+      contains: "ShopSphere Catalog"
+
+  - source: How_Catalog
+    target: How_ApiCheckout
+    edge_type: ApiCallEdge
+    relation: CALLS_API
+    observable_delta:
+      role: heading
+      contains: "ShopSphere Catalog"
+
+  - source: How_ApiCartAdd
+    target: How_ApiCartGet
+    edge_type: ApiCallEdge
+    relation: CALLS_API
+    observable_delta:
+      role: heading
+      contains: "ShopSphere Catalog"
+
+  - source: How_ApiCartGet
+    target: How_ApiCartClear
+    edge_type: ApiCallEdge
+    relation: CALLS_API
+    observable_delta:
+      role: heading
+      contains: "ShopSphere Catalog"
+
+  - source: How_ApiCartAdd
+    target: How_ApiCartAddSecond
+    edge_type: ApiCallEdge
+    relation: CALLS_API
+    observable_delta:
+      role: heading
+      contains: "ShopSphere Catalog"
+
+  - source: Role_Gold
+    target: How_ApiCartAdd
+    edge_type: UiActionEdge
+    relation: TRANSITIONS_TO
+    observable_delta:
+      role: heading
+      contains: "ShopSphere Catalog"
+
+  - source: How_Catalog
+    target: How_UiCartEmpty
+    edge_type: UiActionEdge
+    relation: TRANSITIONS_TO
+    observable_delta:
+      role: heading
+      contains: "Shopping Cart"
+
+  - source: How_Catalog
+    target: How_UiCheckoutEmptyAlert
+    edge_type: UiActionEdge
+    relation: TRANSITIONS_TO
+    observable_delta:
+      role: alert
+      contains: "Cart is empty"
+
+  - source: Role_Gold
+    target: How_UiCheckoutGoldView
+    edge_type: UiActionEdge
+    relation: TRANSITIONS_TO
+    observable_delta:
+      role: status
+      contains: "Gold Discount: 10%"
+
+  - source: Role_Customer
+    target: How_Admin
+    relation: BLOCKED_BY
+    invariant:
+      expect_alert: "Access Denied"
+
+  - source: Role_Customer
+    target: How_ApiAdminProducts
+    relation: BLOCKED_BY
+    invariant:
+      expect_status: 403
+
+  - source: Role_Admin
+    target: How_AdminAllowed
+    edge_type: UiActionEdge
+    relation: TRANSITIONS_TO
+    observable_delta:
+      role: status
+      contains: "Admin Inventory Panel"
+
+  - source: Role_Admin
+    target: How_ApiAdminCreate
+    edge_type: ApiCallEdge
+    relation: CALLS_API
+    observable_delta:
+      role: heading
+      contains: "ShopSphere Catalog"

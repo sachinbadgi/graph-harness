@@ -119,11 +119,17 @@ def default_endpoint_handler(node: Dict[str, Any], context: Dict[str, Any]) -> s
     data_val = dict(node["data"]) if "data" in node and isinstance(node["data"], dict) else node.get("data")
     cv = context.get("case_vars") or {}
     if isinstance(data_val, dict):
+        inp = cv.get("inputs") or {}
+        node_inp = inp.get(node.get("id")) if isinstance(inp.get(node.get("id")), dict) else {k: v for k, v in inp.items() if not isinstance(v, dict)}
+        if node_inp:
+            data_val.update(node_inp)
         if "boundary_value" in cv:
             data_val[node.get("boundary_field", "value")] = cv["boundary_value"]
         if isinstance(cv.get("mcdc"), dict):
             data_val.update({k: v for k, v in cv["mcdc"].items() if k != "_expected_pass"})
-    kwargs = (f', data={_fmt_expr(data_val)}' if data_val is not None else "") + (f', headers={repr(node["headers"])}' if "headers" in node else "")
+    is_json = any(k.lower() == "content-type" and "json" in str(v).lower() for k, v in (node.get("headers") or {}).items())
+    data_arg = repr(json.dumps(data_val)) if (is_json and isinstance(data_val, (dict, list))) else _fmt_expr(data_val)
+    kwargs = (f', data={data_arg}' if data_val is not None else "") + (f', headers={repr(node["headers"])}' if "headers" in node else "")
     exp_status = node.get("expect_status")
     if node.get("_expect_not_ok"):
         status_line = "assert not response.ok"
@@ -172,16 +178,23 @@ def default_external_service_handler(node: Dict[str, Any], context: Dict[str, An
 def default_invariant_handler(edge: Dict[str, Any], context: Dict[str, Any]) -> str:
     p = context.get("actor", "page")
     inv = edge.get("invariant") or {}
-    lines = [f'expect({p}).to_have_url({json.dumps(inv["expect_url"])})'] if inv.get("expect_url") else []
-    if inv.get("expect_text"):
-        lines.append(f'expect({p}.locator("body")).to_contain_text({json.dumps(inv["expect_text"])})')
-    if inv.get("expect_alert"):
-        lines.append(f'expect({p}.get_by_role("alert")).to_contain_text({json.dumps(inv["expect_alert"])})')
-    if edge.get("observable_delta"):
-        d = edge["observable_delta"]
-        role = d.get("role", "status")
-        text = d.get("contains", "")
-        lines.append(f'expect({p}.get_by_role({json.dumps(role)}).filter(has_text={json.dumps(text)})).to_be_visible()')
+    lines: List[str] = []
+    if not context.get("request_client"):
+        if inv.get("expect_url"):
+            lines.append(f'expect({p}).to_have_url({json.dumps(inv["expect_url"])})')
+        if inv.get("expect_text"):
+            lines.append(f'expect({p}.locator("body")).to_contain_text({json.dumps(inv["expect_text"])})')
+        if inv.get("expect_alert"):
+            lines.append(f'expect({p}.get_by_role("alert")).to_contain_text({json.dumps(inv["expect_alert"])})')
+        if edge.get("observable_delta"):
+            d = edge["observable_delta"]
+            role, text = d.get("role", "status"), d.get("contains", "")
+            lines.append(f'expect({p}.get_by_role({json.dumps(role)}).filter(has_text={json.dumps(text)})).to_be_visible()')
+    if inv.get("expect_status"):
+        lines.append(f'assert response.status == {int(inv["expect_status"])}')
+    if inv.get("assert_payload"):
+        lines.append("payload = response.json()")
+        lines.extend(f'assert payload.get({json.dumps(k)}) == {repr(v)}' for k, v in inv["assert_payload"].items())
     return "\n".join(lines)
 
 

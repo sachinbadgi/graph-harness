@@ -49,6 +49,32 @@ nodes:
   type: AlertBarrier
   pattern: pi
   rule: LTV_COVENANT_BREACH_ALERT
+- id: Req_DrawdownRecall
+  type: Requirement
+- id: Req_OpenApiDiscovery
+  type: Requirement
+- id: Rule_ValuationRecovery
+  type: Rule
+- id: Req_ApiDrawdownAuthorize
+  type: Requirement
+- id: Req_ApiCollateralAuthorize
+  type: Requirement
+- id: Req_ApiReleaseAuthorize
+  type: Requirement
+- id: Req_ApiDrawdownCancel
+  type: Requirement
+- id: Req_ApiCollateralCancel
+  type: Requirement
+- id: Req_MakerDashboardFlow
+  type: Requirement
+- id: Req_LoginScreen
+  type: Requirement
+- id: Req_PledgeForm
+  type: Requirement
+- id: Req_DrawdownRejected
+  type: Requirement
+- id: Rule_OracleOutage503
+  type: Rule
 - id: RoleMaker
   type: Role
   role: MAKER
@@ -319,6 +345,11 @@ nodes:
   headers:
     Cookie: session_role=CHECKER
   expect_status: 403
+- id: EndpointOpenApi
+  type: Endpoint
+  method: get
+  endpoint: /openapi.json
+  expect_status: 200
 - id: EndpointInitialState
   type: Endpoint
   method: get
@@ -629,6 +660,49 @@ edges:
     role: button
     contains: Request $2M Drawdown
 - source: RoleMaker
+  target: EndpointOpenApi
+  relation: DISCOVERS_API
+- source: RoleChecker
+  target: EndpointDrawdownAuthorize
+  relation: AUTHORIZES_DRAWDOWN
+- source: RoleChecker
+  target: EndpointCollateralAuthorize
+  relation: AUTHORIZES_COLLATERAL
+- source: RoleChecker
+  target: EndpointReleaseAuthorize
+  relation: AUTHORIZES_RELEASE
+- source: RoleMaker
+  target: EndpointDrawdownCancel
+  relation: CANCELS_DRAWDOWN
+- source: RoleMaker
+  target: EndpointCollateralCancel
+  relation: CANCELS_COLLATERAL
+- source: RoleMaker
+  target: LoginScreen
+  relation: RENDERS_LOGIN
+  observable_delta:
+    role: heading
+    contains: Institutional Single Sign-On
+- source: LendingCockpitScreen
+  target: PledgeCollateralFormScreen
+  relation: SHOWS_PLEDGE_FORM
+  observable_delta:
+    role: heading
+    contains: Pledge New Collateral Asset
+- source: DrawdownProposedScreen
+  target: DrawdownRejectedScreen
+  relation: REJECTS_DRAWDOWN
+  actor: CHECKER
+  observable_delta:
+    role: status
+    contains: Drawdown proposal rejected
+- source: RoleMaker
+  target: ValuationOracle503
+  relation: SIMULATES_ORACLE_OUTAGE
+  observable_delta:
+    role: alert
+    contains: unavailable
+- source: RoleMaker
   target: EndpointInitialState
   relation: VERIFIES_STATE
   invariant:
@@ -743,7 +817,110 @@ bindings:
   - CovenantBreachAlertScreen
   - CovenantCuredScreen
   channel: ui
-  policy: any_how
+  policy: all_variants
+- what_id: Req_DrawdownRecall
+  how_targets:
+  - RoleMaker
+  - DrawdownProposedScreen
+  - DrawdownRecalledScreen
+  channel: ui
+  policy: all_variants
+- what_id: CollateralAllocationManagement
+  how_targets:
+  - RoleMaker
+  - CollateralProposedScreen
+  - CollateralRecalledScreen
+  channel: ui
+  policy: all_variants
+- what_id: CollateralAssetAdministration
+  how_targets:
+  - RoleMaker
+  - LendingCockpitScreen
+  - CollateralEligibilityRejectionAlertScreen
+  channel: ui
+  policy: all_variants
+- what_id: Req_OpenApiDiscovery
+  how_targets:
+  - RoleMaker
+  - EndpointOpenApi
+  channel: api
+  policy: all_variants
+- what_id: Rule_ValuationRecovery
+  how_targets:
+  - RoleMaker
+  - EndpointSetupDrawdown
+  - EndpointSetupShock
+  - EndpointValuationRetry1
+  channel: api
+  policy: all_variants
+  inputs:
+    EndpointValuationRetry1:
+      oracle_ok: "true"
+  invariant:
+    expect_status: 200
+    assert_payload:
+      margin_region_state: HEALTHY
+- what_id: Req_ApiDrawdownAuthorize
+  how_targets:
+  - RoleChecker
+  - EndpointDrawdownAuthorize
+  channel: api
+  policy: all_variants
+- what_id: Req_ApiCollateralAuthorize
+  how_targets:
+  - RoleChecker
+  - EndpointCollateralAuthorize
+  channel: api
+  policy: all_variants
+- what_id: Req_ApiReleaseAuthorize
+  how_targets:
+  - RoleChecker
+  - EndpointReleaseAuthorize
+  channel: api
+  policy: all_variants
+- what_id: Req_ApiDrawdownCancel
+  how_targets:
+  - RoleMaker
+  - EndpointDrawdownCancel
+  channel: api
+  policy: all_variants
+- what_id: Req_ApiCollateralCancel
+  how_targets:
+  - RoleMaker
+  - EndpointCollateralCancel
+  channel: api
+  policy: all_variants
+- what_id: Req_MakerDashboardFlow
+  how_targets:
+  - RoleMaker
+  - MakerDashboardScreen
+  - CheckerApprovalQueueScreen
+  channel: ui
+  policy: all_variants
+- what_id: Req_LoginScreen
+  how_targets:
+  - RoleMaker
+  - LoginScreen
+  channel: ui
+  policy: all_variants
+- what_id: Req_PledgeForm
+  how_targets:
+  - LendingCockpitScreen
+  - PledgeCollateralFormScreen
+  channel: ui
+  policy: all_variants
+- what_id: Req_DrawdownRejected
+  how_targets:
+  - DrawdownProposedScreen
+  - DrawdownRejectedScreen
+  channel: ui
+  policy: all_variants
+- what_id: Rule_OracleOutage503
+  how_targets:
+  - RoleMaker
+  - ValuationOracle503
+  channel: ui
+  policy: all_variants
 - what_id: DisbursedLoanActive
   how_targets:
   - RoleMaker

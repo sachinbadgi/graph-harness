@@ -1,6 +1,6 @@
 """Typed Dual-Graph Engine: Zero-copy What/How views and cost-weighted set-cover."""
 
-from typing import Dict, List, Set, Tuple
+from typing import Any, Dict, List, Set, Tuple
 import networkx as nx
 
 from symphony_svts.graph import build_kg
@@ -73,9 +73,16 @@ def minimize_dual_tests(
         if not scored:
             break
         _, best, matched, gain = max(scored, key=lambda x: x[0])
-        invs = [b.invariant for b in matched if b.invariant]
+        gain_matched = [
+            b for b in matched
+            if (b.what_id, "*" if (b.policy == "any_how" and coverage != "full") else b.channel) in gain
+        ]
+        invs = [b.invariant for b in gain_matched if b.invariant and not b.inputs]
         if invs:
             best.answer_set["merged_invariants"] = invs
+        what_cases = [{"inputs": b.inputs, "invariant": b.invariant} for b in gain_matched if b.inputs]
+        if what_cases:
+            best.answer_set["what_cases"] = what_cases
         selected.append(best)
         obligations -= gain
         remaining.remove(best)

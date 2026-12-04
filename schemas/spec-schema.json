@@ -1,0 +1,430 @@
+{
+  "$defs": {
+    "BindingModel": {
+      "description": "Many-to-many binding connecting a What requirement/rule to How execution targets.",
+      "properties": {
+        "what_id": {
+          "type": "string",
+          "enum": [
+            "CollateralAllocationManagement",
+            "CollateralAssetAdministration",
+            "CorporateLoan",
+            "DisbursedLoanActive",
+            "LoanDisbursementGate",
+            "MarginDeficitAlert",
+            "Req_ApiCollateralAuthorize",
+            "Req_ApiCollateralCancel",
+            "Req_ApiDrawdownAuthorize",
+            "Req_ApiDrawdownCancel",
+            "Req_ApiReleaseAuthorize",
+            "Req_DrawdownRecall",
+            "Req_DrawdownRejected",
+            "Req_LoginScreen",
+            "Req_MakerDashboardFlow",
+            "Req_OpenApiDiscovery",
+            "Req_PledgeForm",
+            "Rule_OracleOutage503",
+            "Rule_ValuationRecovery"
+          ]
+        },
+        "how_targets": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "BlockedReleaseScreen",
+              "CheckerApprovalQueueScreen",
+              "CheckerRejectDrawdownScreen",
+              "CollateralEligibilityRejectionAlertScreen",
+              "CollateralProposedScreen",
+              "CollateralRecalledScreen",
+              "CovenantBreachAlertScreen",
+              "CovenantCuredScreen",
+              "DisbursedLoanScreen",
+              "DrawdownProposedScreen",
+              "DrawdownRecalledScreen",
+              "DrawdownRejectedScreen",
+              "EndpointCheckerCollateralProposeBlocked",
+              "EndpointCheckerDrawdownProposeBlocked",
+              "EndpointCheckerReleaseProposeBlocked",
+              "EndpointCollateralAuthorize",
+              "EndpointCollateralCancel",
+              "EndpointCollateralCreate",
+              "EndpointDrawdownAuthorize",
+              "EndpointDrawdownCancel",
+              "EndpointEscalateResolve",
+              "EndpointEscalateResolve200",
+              "EndpointInitialState",
+              "EndpointOpenApi",
+              "EndpointReleaseAuthorize",
+              "EndpointSetupDrawdown",
+              "EndpointSetupShock",
+              "EndpointValuationRetry1",
+              "EndpointValuationRetry2",
+              "LendingCockpitScreen",
+              "LoginScreen",
+              "MakerDashboardScreen",
+              "MakerDirectDrawdownScreen",
+              "PledgeCollateralFormScreen",
+              "PrincipalRepaymentCuredScreen",
+              "ReleaseAuthorizedScreen",
+              "ReleaseProposedScreen",
+              "RoleChecker",
+              "RoleMaker",
+              "SurplusApprovedScreen",
+              "SurplusPledgedScreen",
+              "ValuationOracle503"
+            ]
+          }
+        },
+        "channel": {
+          "default": "api",
+          "enum": [
+            "ui",
+            "api",
+            "hybrid"
+          ],
+          "title": "Channel",
+          "type": "string"
+        },
+        "policy": {
+          "default": "any_how",
+          "enum": [
+            "any_how",
+            "all_variants"
+          ],
+          "title": "Policy",
+          "type": "string"
+        },
+        "invariant": {
+          "anyOf": [
+            {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Invariant"
+        },
+        "inputs": {
+          "anyOf": [
+            {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Inputs"
+        }
+      },
+      "required": [
+        "what_id",
+        "how_targets"
+      ],
+      "title": "BindingModel",
+      "type": "object"
+    }
+  },
+  "description": "Complete requirements specification model.",
+  "properties": {
+    "domain": {
+      "title": "Domain",
+      "type": "string"
+    },
+    "base_url": {
+      "default": "http://localhost:3000",
+      "title": "Base Url",
+      "type": "string"
+    },
+    "reset_endpoint": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Reset Endpoint"
+    },
+    "nodes": {
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "type"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "AlertBarrier",
+              "ApiEndpointState",
+              "AsyncQueueState",
+              "AuthSessionState",
+              "BatchJobState",
+              "BusinessEntity",
+              "ContractState",
+              "ConvergenceGate",
+              "Endpoint",
+              "ExternalService",
+              "ModalState",
+              "Requirement",
+              "Role",
+              "Rule",
+              "ScreenState",
+              "ServiceDomain",
+              "ViewState"
+            ]
+          }
+        }
+      },
+      "title": "Nodes",
+      "type": "array"
+    },
+    "edges": {
+      "items": {
+        "type": "object",
+        "required": [
+          "source",
+          "target"
+        ],
+        "properties": {
+          "source": {
+            "type": "string",
+            "enum": [
+              "BlockedReleaseScreen",
+              "CheckerApprovalQueueScreen",
+              "CheckerRejectDrawdownScreen",
+              "CollateralAllocationManagement",
+              "CollateralAssetAdministration",
+              "CollateralEligibilityRejectionAlertScreen",
+              "CollateralProposedScreen",
+              "CollateralRecalledScreen",
+              "CorporateLoan",
+              "CovenantBreachAlertScreen",
+              "CovenantCuredScreen",
+              "DisbursedLoanActive",
+              "DisbursedLoanScreen",
+              "DrawdownProposedScreen",
+              "DrawdownRecalledScreen",
+              "DrawdownRejectedScreen",
+              "EndpointCheckerCollateralProposeBlocked",
+              "EndpointCheckerDrawdownProposeBlocked",
+              "EndpointCheckerReleaseProposeBlocked",
+              "EndpointCollateralAuthorize",
+              "EndpointCollateralCancel",
+              "EndpointCollateralCreate",
+              "EndpointDrawdownAuthorize",
+              "EndpointDrawdownCancel",
+              "EndpointEscalateResolve",
+              "EndpointEscalateResolve200",
+              "EndpointInitialState",
+              "EndpointOpenApi",
+              "EndpointReleaseAuthorize",
+              "EndpointSetupDrawdown",
+              "EndpointSetupShock",
+              "EndpointValuationRetry1",
+              "EndpointValuationRetry2",
+              "LendingCockpitScreen",
+              "LoanDisbursementGate",
+              "LoginScreen",
+              "MakerDashboardScreen",
+              "MakerDirectDrawdownScreen",
+              "MarginDeficitAlert",
+              "PledgeCollateralFormScreen",
+              "PrincipalRepaymentCuredScreen",
+              "ReleaseAuthorizedScreen",
+              "ReleaseProposedScreen",
+              "Req_ApiCollateralAuthorize",
+              "Req_ApiCollateralCancel",
+              "Req_ApiDrawdownAuthorize",
+              "Req_ApiDrawdownCancel",
+              "Req_ApiReleaseAuthorize",
+              "Req_DrawdownRecall",
+              "Req_DrawdownRejected",
+              "Req_LoginScreen",
+              "Req_MakerDashboardFlow",
+              "Req_OpenApiDiscovery",
+              "Req_PledgeForm",
+              "RoleChecker",
+              "RoleMaker",
+              "Rule_OracleOutage503",
+              "Rule_ValuationRecovery",
+              "SurplusApprovedScreen",
+              "SurplusPledgedScreen",
+              "ValuationOracle503"
+            ]
+          },
+          "target": {
+            "type": "string",
+            "enum": [
+              "BlockedReleaseScreen",
+              "CheckerApprovalQueueScreen",
+              "CheckerRejectDrawdownScreen",
+              "CollateralAllocationManagement",
+              "CollateralAssetAdministration",
+              "CollateralEligibilityRejectionAlertScreen",
+              "CollateralProposedScreen",
+              "CollateralRecalledScreen",
+              "CorporateLoan",
+              "CovenantBreachAlertScreen",
+              "CovenantCuredScreen",
+              "DisbursedLoanActive",
+              "DisbursedLoanScreen",
+              "DrawdownProposedScreen",
+              "DrawdownRecalledScreen",
+              "DrawdownRejectedScreen",
+              "EndpointCheckerCollateralProposeBlocked",
+              "EndpointCheckerDrawdownProposeBlocked",
+              "EndpointCheckerReleaseProposeBlocked",
+              "EndpointCollateralAuthorize",
+              "EndpointCollateralCancel",
+              "EndpointCollateralCreate",
+              "EndpointDrawdownAuthorize",
+              "EndpointDrawdownCancel",
+              "EndpointEscalateResolve",
+              "EndpointEscalateResolve200",
+              "EndpointInitialState",
+              "EndpointOpenApi",
+              "EndpointReleaseAuthorize",
+              "EndpointSetupDrawdown",
+              "EndpointSetupShock",
+              "EndpointValuationRetry1",
+              "EndpointValuationRetry2",
+              "LendingCockpitScreen",
+              "LoanDisbursementGate",
+              "LoginScreen",
+              "MakerDashboardScreen",
+              "MakerDirectDrawdownScreen",
+              "MarginDeficitAlert",
+              "PledgeCollateralFormScreen",
+              "PrincipalRepaymentCuredScreen",
+              "ReleaseAuthorizedScreen",
+              "ReleaseProposedScreen",
+              "Req_ApiCollateralAuthorize",
+              "Req_ApiCollateralCancel",
+              "Req_ApiDrawdownAuthorize",
+              "Req_ApiDrawdownCancel",
+              "Req_ApiReleaseAuthorize",
+              "Req_DrawdownRecall",
+              "Req_DrawdownRejected",
+              "Req_LoginScreen",
+              "Req_MakerDashboardFlow",
+              "Req_OpenApiDiscovery",
+              "Req_PledgeForm",
+              "RoleChecker",
+              "RoleMaker",
+              "Rule_OracleOutage503",
+              "Rule_ValuationRecovery",
+              "SurplusApprovedScreen",
+              "SurplusPledgedScreen",
+              "ValuationOracle503"
+            ]
+          },
+          "relation": {
+            "type": "string",
+            "enum": [
+              "APPROVES_SURPLUS",
+              "AUTHENTICATES",
+              "AUTHORIZES_COLLATERAL",
+              "AUTHORIZES_DRAWDOWN",
+              "AUTHORIZES_RELEASE",
+              "AUTHORIZES_ROW_RELEASE",
+              "BLOCKED_BY",
+              "CALLS_API",
+              "CANCELS_COLLATERAL",
+              "CANCELS_DRAWDOWN",
+              "CURES_BY_REPAYMENT",
+              "DIRECT_DRAWDOWN_AND_SHOCK",
+              "DISCOVERS_API",
+              "ENFORCES",
+              "ESCALATES_TO_CHECKER",
+              "OPENS_COCKPIT",
+              "PLEDGES_COLLATERAL_1N",
+              "PROPOSES_COLLATERAL",
+              "PROPOSES_DRAWDOWN",
+              "PROPOSES_EXPOSURE",
+              "PROPOSES_ROW_RELEASE",
+              "PROPOSES_SURPLUS",
+              "PROVIDES_COVERAGE",
+              "PROVIDES_VALUATION",
+              "RECALLS_COLLATERAL",
+              "RECALLS_DRAWDOWN",
+              "REJECTS_DRAWDOWN",
+              "RENDERS_LOGIN",
+              "REQUESTS_ALLOCATION",
+              "REQUIRES",
+              "RESOLVES_ESCALATED_MARGIN",
+              "RESOLVES_ESCALATION",
+              "RETRIES_VALUATION_1",
+              "RETRIES_VALUATION_2",
+              "SHOWS_PLEDGE_FORM",
+              "SIMULATES_ORACLE_OUTAGE",
+              "SUBMITS_PROPOSAL",
+              "TRANSITIONS_TO",
+              "TRIGGERS_DRAWDOWN",
+              "TRIGGERS_ON_DEFICIT",
+              "TRIGGERS_SHOCK",
+              "VERIFIES_STATE"
+            ]
+          }
+        }
+      },
+      "title": "Edges",
+      "type": "array"
+    },
+    "bindings": {
+      "items": {
+        "$ref": "#/$defs/BindingModel"
+      },
+      "title": "Bindings",
+      "type": "array"
+    },
+    "edge_costs": {
+      "anyOf": [
+        {
+          "additionalProperties": {
+            "type": "number"
+          },
+          "type": "object"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Edge Costs"
+    },
+    "sod_config": {
+      "anyOf": [
+        {
+          "additionalProperties": true,
+          "type": "object"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Sod Config"
+    }
+  },
+  "required": [
+    "domain",
+    "nodes",
+    "edges"
+  ],
+  "title": "DomainSpec",
+  "type": "object"
+}

@@ -42,6 +42,8 @@ def test_svts_{{ skeleton.topology.value }}_{{ safe_name }}({{ ("new_context, " 
 {% endif %}
 {% if reset_endpoint and needs_browser %}
     page.request.post("{{ reset_endpoint }}")
+{% elif reset_endpoint and api_only %}
+        api.post("{{ reset_endpoint }}")
 {% endif %}
 {% for step in steps %}
 {% if step.code %}
@@ -148,10 +150,17 @@ def render_skeleton_test(skeleton: TopologySkeleton, reset_endpoint: Optional[st
         reps = count if is_last and count > 1 else 1
         for r in range(reps):
             node_r = {**n, "expect_status": None, "_expect_not_ok": True} if (is_last and not expect_ok and r == reps - 1) else n
+            case_inv = (case_vars or {}).get("case_invariant") or {}
+            if is_last and case_inv.get("expect_status") is not None:
+                node_r = {**node_r, "expect_status": case_inv["expect_status"]}
+                if int(case_inv["expect_status"]) >= 400:
+                    node_r.pop("assert_payload", None)
             code = get_node_behavior(node_r, ctx)
             steps.append({"node": n, "code": code})
     barrier = get_relation_behavior(skeleton.answer_set, ctx)
-    merged_invs = [get_relation_behavior({"invariant": inv}, ctx) for inv in skeleton.answer_set.get("merged_invariants", [])]
+    case_inv = (case_vars or {}).get("case_invariant")
+    extra_invs = [{"invariant": case_inv}] if case_inv else [{"invariant": inv} for inv in skeleton.answer_set.get("merged_invariants", [])]
+    merged_invs = [get_relation_behavior(item, ctx) for item in extra_invs]
     edge_rules = [compile_rule_assertion(str(e.get("condition") or e.get("rule"))) for e in skeleton.step_edges if any(op in str(e.get("condition") or e.get("rule") or "") for op in ("==", "!=", "<", ">", " and ", " or "))]
     teardowns = [f'page.request.post({json.dumps(e["teardown_endpoint"])})' for e in skeleton.step_edges if e.get("teardown_endpoint")]
     barrier = "\n".join([b for b in [barrier, *merged_invs, *edge_rules] if b])
@@ -162,10 +171,17 @@ def render_skeleton_test(skeleton: TopologySkeleton, reset_endpoint: Optional[st
 
 
 def expand_skeleton_cases(skel: TopologySkeleton, coverage: str = "edge") -> List[Dict[str, Any]]:
-    """Expands a skeleton into cardinality, boundary/negative, and MCDC test parameter cases."""
-    last = skel.step_nodes[-1] if skel.step_nodes else {}
-    card = cardinality_cases(last) if skel.step_nodes else []
-    cases: List[Dict[str, Any]] = [{"count": c, "expect_ok": ok} for c, ok in (card or [(1, True)])]
+    """Expands a skeleton into cardinality, parameterized What, boundary/negative, and MCDC cases."""
+    what_cases = skel.answer_set.get("what_cases") or []
+    if what_cases:
+        cases: List[Dict[str, Any]] = [
+            {"count": 1, "expect_ok": True, "inputs": wc["inputs"], "case_invariant": wc.get("invariant")}
+            for wc in what_cases
+        ]
+    else:
+        last = skel.step_nodes[-1] if skel.step_nodes else {}
+        card = cardinality_cases(last) if skel.step_nodes else []
+        cases = [{"count": c, "expect_ok": ok} for c, ok in (card or [(1, True)])]
     if coverage == "full":
         for n in skel.step_nodes + skel.answer_set.get("what_meta", []):
             if n.get("conditions"):

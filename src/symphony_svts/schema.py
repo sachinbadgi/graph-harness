@@ -44,6 +44,7 @@ class BindingModel(BaseModel):
     channel: Literal["ui", "api", "hybrid"] = "api"
     policy: Literal["any_how", "all_variants"] = "any_how"
     invariant: Optional[Dict[str, Any]] = None
+    inputs: Optional[Dict[str, Any]] = None
 
 
 class DomainSpec(BaseModel):
@@ -83,8 +84,15 @@ def merge_specs(*specs: DomainSpec, domain: str = "Domain", strict: bool = False
     bindings: List[BindingModel] = []
     conflicts: List[str] = []
     base_url = "http://localhost:3000"
+    reset_endpoint: Optional[str] = None
+    sod_config: Optional[Dict[str, Any]] = None
+    edge_costs: Dict[str, float] = {}
     for spec in specs:
         base_url = spec.base_url or base_url
+        reset_endpoint = spec.reset_endpoint or reset_endpoint
+        sod_config = spec.sod_config or sod_config
+        if spec.edge_costs:
+            edge_costs.update(spec.edge_costs)
         bindings.extend(spec.bindings)
         for n in spec.nodes:
             nid = n["id"]
@@ -101,7 +109,11 @@ def merge_specs(*specs: DomainSpec, domain: str = "Domain", strict: bool = False
         edges.extend(spec.edges)
     if strict and conflicts:
         raise ValueError("; ".join(conflicts))
-    return DomainSpec(domain=domain, base_url=base_url, nodes=list(nodes_by_id.values()), edges=edges, bindings=bindings)
+    return DomainSpec(
+        domain=domain, base_url=base_url, reset_endpoint=reset_endpoint,
+        sod_config=sod_config, edge_costs=edge_costs or None,
+        nodes=list(nodes_by_id.values()), edges=edges, bindings=bindings,
+    )
 
 
 def load_spec_directory(

@@ -29,3 +29,16 @@ def scaffold_from_openapi(
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_text(yaml.safe_dump(spec.model_dump(exclude_none=True), sort_keys=False), encoding="utf-8")
     return spec
+
+
+def scaffold_what_from_how(how_spec: DomainSpec, out_path: Optional[str] = None, domain: str = "ScaffoldedWhat") -> DomainSpec:
+    """Generates a starter What graph + BindingModels covering all non-Role How targets."""
+    targets = [n for n in how_spec.nodes if n.get("type", "ViewState") != "Role"]
+    nodes = [{"id": f"Req_{n['id']}", "type": "Requirement"} for n in targets]
+    bindings = [{"what_id": f"Req_{n['id']}", "how_targets": [n["id"]], "channel": "api" if n.get("type") in ("Endpoint", "ApiEndpointState") else "ui", "policy": "any_how"} for n in targets]
+    spec = DomainSpec(domain=domain, nodes=nodes, edges=[], bindings=bindings)
+    if out_path:
+        target = Path(out_path)
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(yaml.safe_dump(spec.model_dump(exclude_none=True), sort_keys=False), encoding="utf-8")
+    return spec

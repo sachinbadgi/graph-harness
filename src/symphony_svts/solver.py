@@ -157,12 +157,14 @@ def minimize_tests(g: nx.DiGraph, skeletons: List[TopologySkeleton]) -> List[Top
 
 def compute_coverage(g: nx.DiGraph, skeletons: List[TopologySkeleton]) -> Dict[str, Any]:
     """SVTS Spec §8 & §10: Computes coverage metrics across nodes, edges, and topologies."""
-    nodes = set().union(*(set(s.path) for s in skeletons)) if skeletons else set()
-    edges = set().union(*(s.edges for s in skeletons)) if skeletons else set()
+    nodes = (set().union(*(set(s.path) for s in skeletons)) & set(g.nodes())) if skeletons else set()
+    all_edges = set().union(*(s.edges for s in skeletons)) if skeletons else set()
+    edges = all_edges & set(g.edges())
     num_nodes, num_edges = g.number_of_nodes(), g.number_of_edges()
     return {
         "node_coverage": len(nodes) / num_nodes if num_nodes else 1.0,
         "edge_coverage": len(edges) / num_edges if num_edges else 1.0,
+        "synthesized_edges": len(all_edges - edges),
         "topologies": sorted(list({s.topology.value for s in skeletons})),
         "count": len(skeletons),
     }
