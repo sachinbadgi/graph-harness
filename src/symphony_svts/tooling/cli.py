@@ -7,7 +7,7 @@ from typing import List, Optional
 
 from symphony_svts.codegen import compile_spec, generate_tests
 from symphony_svts.schema import load_spec
-from symphony_svts.tooling.drift import detect_openapi_drift
+from symphony_svts.tooling.drift import detect_openapi_drift, detect_schema_boundary_gaps
 from symphony_svts.tooling.lint import generate_json_schema, lint_spec_directory
 from symphony_svts.tooling.report import compute_dual_coverage, write_svts_report
 from symphony_svts.tooling.scaffold import scaffold_from_openapi, scaffold_what_from_how
@@ -16,28 +16,30 @@ from symphony_svts.tooling.scaffold import scaffold_from_openapi, scaffold_what_
 def main(argv: Optional[List[str]] = None) -> int:
     parser = argparse.ArgumentParser(prog="symphony-svts")
     sub = parser.add_subparsers(dest="cmd", required=True)
-    p_lint = sub.add_parser("lint"); p_lint.add_argument("directory")
+    p_lint = sub.add_parser("lint"); p_lint.add_argument("directory"); p_lint.add_argument("--strict-completeness", action="store_true")
     p_sch = sub.add_parser("schema"); p_sch.add_argument("spec"); p_sch.add_argument("--out", default="build/spec-schema.json"); p_sch.add_argument("--generic", action="store_true")
     p_dr = sub.add_parser("drift"); p_dr.add_argument("spec"); p_dr.add_argument("openapi")
     p_sc = sub.add_parser("scaffold"); p_sc.add_argument("openapi"); p_sc.add_argument("--out", default=None)
     p_sw = sub.add_parser("scaffold-what"); p_sw.add_argument("how_spec"); p_sw.add_argument("--out", default=None)
-    p_cov = sub.add_parser("coverage"); p_cov.add_argument("spec"); p_cov.add_argument("--report-dir", default=None); p_cov.add_argument("--coverage", default="edge", choices=["edge", "prime", "full"])
+    p_cov = sub.add_parser("coverage"); p_cov.add_argument("spec"); p_cov.add_argument("--report-dir", default=None); p_cov.add_argument("--coverage", default="edge", choices=["edge", "prime", "full"]); p_cov.add_argument("--openapi", default=None)
     p_gen = sub.add_parser("generate"); p_gen.add_argument("spec"); p_gen.add_argument("--out", default="tests/generated"); p_gen.add_argument("--coverage", default="edge", choices=["edge", "prime", "full"]); p_gen.add_argument("--strict", action="store_true")
     args = parser.parse_args(argv)
     if args.cmd == "lint":
-        errs = lint_spec_directory(args.directory)
+        errs = lint_spec_directory(args.directory, strict_completeness=args.strict_completeness)
         print("\n".join(errs) if errs else "OK")
         return 1 if errs else 0
     if args.cmd == "schema":
         print(generate_json_schema(load_spec(args.spec), out_path=args.out, include_node_enums=not args.generic))
         return 0
     if args.cmd == "drift":
-        res = detect_openapi_drift(load_spec(args.spec), json.loads(Path(args.openapi).read_text(encoding="utf-8")))
+        spec_obj, oapi = load_spec(args.spec), json.loads(Path(args.openapi).read_text(encoding="utf-8"))
+        res = {**detect_openapi_drift(spec_obj, oapi), **detect_schema_boundary_gaps(spec_obj, oapi)}
         print(json.dumps(res, indent=2))
-        return 1 if res["has_drift"] else 0
+        return 1 if (res["has_drift"] or res["has_gaps"]) else 0
     if args.cmd == "coverage":
         spec, skels, _ = compile_spec(args.spec, coverage=args.coverage)
-        cov = compute_dual_coverage(spec, skels)
+        oapi = json.loads(Path(args.openapi).read_text(encoding="utf-8")) if args.openapi else None
+        cov = compute_dual_coverage(spec, skels, openapi=oapi)
         if args.report_dir:
             write_svts_report(spec, skels, out_dir=args.report_dir)
         print(json.dumps(cov, indent=2))

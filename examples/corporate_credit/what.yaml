@@ -1,0 +1,138 @@
+domain: "CorporateCreditWhat"
+
+nodes:
+  - id: CorporateCreditOrigination
+    type: ServiceDomain
+    standard: BIAN
+
+  - id: CdmCollateralEligibilityGate
+    type: ConvergenceGate
+    standard: FINOS_CDM
+
+  - id: ActusFacilityActive
+    type: ContractState
+    standard: ACTUS
+
+  - id: Req_OpenApiAndState
+    type: Requirement
+
+  - id: Req_CreditIntakeAndUnderwrite
+    type: Requirement
+
+  - id: Req_CreditApproveAndActivate
+    type: Requirement
+
+  - id: Rule_RejectIneligibleCollateral
+    type: Rule
+
+  - id: Rule_RejectInsufficientCollateral
+    type: Rule
+
+  - id: Rule_ApproveRequiresUnderwritten
+    type: Rule
+
+  - id: Rule_ActivateRequiresApproved
+    type: Rule
+
+  - id: Rule_RejectInvalidAmount
+    type: Rule
+
+  - id: Rule_RejectMissingApplicationId
+    type: Rule
+
+edges:
+  - source: CorporateCreditOrigination
+    target: CdmCollateralEligibilityGate
+    relation: ENFORCES
+
+  - source: CdmCollateralEligibilityGate
+    target: ActusFacilityActive
+    relation: REQUIRES
+
+bindings:
+  - what_id: Req_OpenApiAndState
+    how_targets: ["How_ApiOpenApi", "How_ApiState"]
+    channel: api
+    policy: any_how
+    invariant:
+      expect_status: 200
+
+  - what_id: CorporateCreditOrigination
+    how_targets: ["Role_Maker", "How_ApiCreditApply"]
+    channel: api
+    policy: any_how
+    invariant:
+      assert_payload:
+        cdm_eligible: true
+
+  - what_id: Req_CreditIntakeAndUnderwrite
+    how_targets: ["Role_Maker", "How_ApiCreditUnderwrite"]
+    channel: api
+    policy: any_how
+
+  - what_id: CdmCollateralEligibilityGate
+    how_targets: ["Role_Maker", "How_ApiCreditUnderwrite", "How_ApiCreditApprove"]
+    channel: api
+    policy: any_how
+    invariant:
+      assert_payload:
+        cdm_eligible: true
+
+  - what_id: Req_CreditApproveAndActivate
+    how_targets: ["Role_Maker", "How_ApiCreditUnderwrite", "How_ApiCreditApprove", "How_ApiCreditActivate"]
+    channel: api
+    policy: any_how
+    invariant:
+      expect_status: 200
+
+  - what_id: ActusFacilityActive
+    how_targets: ["Role_Maker", "How_ApiCreditUnderwrite", "How_ApiCreditApprove", "How_ApiCreditActivate"]
+    channel: api
+    policy: any_how
+    invariant:
+      expect_status: 200
+      assert_payload:
+        facility_status: "ACTIVE"
+        actus_contract_type: "PAM"
+
+  - what_id: Rule_RejectIneligibleCollateral
+    how_targets: ["Role_Maker", "How_ApiState", "How_ApiCreditRejectIneligible"]
+    channel: api
+    policy: any_how
+    invariant:
+      expect_status: 422
+
+  - what_id: Rule_RejectInsufficientCollateral
+    how_targets: ["Role_Maker", "How_ApiState", "How_ApiCreditOverLimit"]
+    channel: api
+    policy: any_how
+    invariant:
+      expect_status: 422
+
+  - what_id: Rule_ApproveRequiresUnderwritten
+    how_targets: ["Role_Maker", "How_ApiCreditApply", "How_ApiCreditApprovePremature"]
+    channel: api
+    policy: any_how
+    invariant:
+      expect_status: 409
+
+  - what_id: Rule_ActivateRequiresApproved
+    how_targets: ["Role_Maker", "How_ApiCreditApply", "How_ApiCreditUnderwrite", "How_ApiCreditActivatePremature"]
+    channel: api
+    policy: any_how
+    invariant:
+      expect_status: 409
+
+  - what_id: Rule_RejectInvalidAmount
+    how_targets: ["How_ApiState", "How_ApiCreditInvalidAmount"]
+    channel: api
+    policy: any_how
+    invariant:
+      expect_status: 422
+
+  - what_id: Rule_RejectMissingApplicationId
+    how_targets: ["How_ApiState", "How_ApiCreditMissingId"]
+    channel: api
+    policy: any_how
+    invariant:
+      expect_status: 422

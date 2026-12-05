@@ -1,0 +1,301 @@
+domain: "CorporateCreditHow"
+base_url: "http://127.0.0.1:8010"
+reset_endpoint: "/reset"
+
+nodes:
+  - id: Role_Maker
+    type: Role
+    role: MAKER
+    storage_state: "examples/corporate_credit/auth_maker.json"
+
+  - id: Role_Checker
+    type: Role
+    role: CHECKER
+    storage_state: "examples/corporate_credit/auth_checker.json"
+
+  - id: Role_Anonymous
+    type: Role
+    role: ANONYMOUS
+    storage_state: "examples/corporate_credit/auth_anon.json"
+
+  - id: How_ApiOpenApi
+    type: ApiEndpointState
+    endpoint: "/openapi.json"
+    method: "get"
+    expect_status: 200
+
+  - id: How_ApiState
+    type: ApiEndpointState
+    endpoint: "/api/state"
+    method: "get"
+    expect_status: 200
+
+  - id: How_ApiCreditApply
+    type: ApiEndpointState
+    endpoint: "/credit/apply"
+    method: "post"
+    allowed_roles: ["MAKER"]
+    data:
+      application_id: "APP-001"
+      borrower: "Acme Corp"
+      requested_amount: 5000000
+      asset_id: "UST-10Y-01"
+      asset_class: "SOVEREIGN_BOND"
+      market_value: 7000000
+      rating: "AA"
+    expect_status: 200
+
+  - id: How_ApiCreditUnderwrite
+    type: ApiEndpointState
+    endpoint: "/credit/underwrite"
+    method: "post"
+    allowed_roles: ["MAKER"]
+    data:
+      application_id: "APP-001"
+    expect_status: 200
+
+  - id: How_ApiCreditApprove
+    type: ApiEndpointState
+    endpoint: "/credit/approve"
+    method: "post"
+    allowed_roles: ["CHECKER"]
+    data:
+      application_id: "APP-001"
+      decision: "APPROVE"
+    expect_status: 200
+
+  - id: How_ApiCreditActivate
+    type: ApiEndpointState
+    endpoint: "/credit/activate"
+    method: "post"
+    allowed_roles: ["MAKER"]
+    data:
+      application_id: "APP-001"
+    expect_status: 200
+
+  - id: How_ApiCreditRejectIneligible
+    type: ApiEndpointState
+    endpoint: "/credit/apply"
+    method: "post"
+    allowed_roles: ["MAKER"]
+    data:
+      application_id: "APP-BAD"
+      borrower: "Risky Co"
+      requested_amount: 5000000
+      asset_id: "CRYPTO-01"
+      asset_class: "CRYPTO"
+      market_value: 10000000
+      rating: "B"
+    expect_status: 422
+
+  - id: How_ApiCreditOverLimit
+    type: ApiEndpointState
+    endpoint: "/credit/apply"
+    method: "post"
+    allowed_roles: ["MAKER"]
+    data:
+      application_id: "APP-OVER"
+      borrower: "Overleveraged Ltd"
+      requested_amount: 9000000
+      asset_id: "CORP-01"
+      asset_class: "CORPORATE_BOND"
+      market_value: 5000000
+      rating: "BBB"
+    expect_status: 422
+
+  - id: How_ApiCreditApprovePremature
+    type: ApiEndpointState
+    endpoint: "/credit/approve"
+    method: "post"
+    data:
+      application_id: "APP-001"
+      decision: "APPROVE"
+    expect_status: 409
+
+  - id: How_ApiCreditActivatePremature
+    type: ApiEndpointState
+    endpoint: "/credit/activate"
+    method: "post"
+    data:
+      application_id: "APP-001"
+    expect_status: 409
+
+  - id: How_ApiCreditInvalidAmount
+    type: ApiEndpointState
+    endpoint: "/credit/apply"
+    method: "post"
+    headers:
+      X-Role: "MAKER"
+    data:
+      application_id: "APP-ZERO"
+      borrower: "Zero Corp"
+      requested_amount: -100
+      asset_id: "UST-10Y-01"
+      asset_class: "SOVEREIGN_BOND"
+      market_value: 7000000
+      rating: "AA"
+    expect_status: 422
+
+  - id: How_ApiCreditMissingId
+    type: ApiEndpointState
+    endpoint: "/credit/apply"
+    method: "post"
+    headers:
+      X-Role: "MAKER"
+    data:
+      application_id: ""
+      borrower: "No ID Corp"
+      requested_amount: 1000000
+      asset_id: "UST-10Y-01"
+      asset_class: "SOVEREIGN_BOND"
+      market_value: 7000000
+      rating: "AA"
+    expect_status: 422
+
+edges:
+  - source: Role_Maker
+    target: How_ApiCreditApply
+    edge_type: ApiCallEdge
+    relation: CALLS_API
+
+  - source: Role_Maker
+    target: How_ApiCreditUnderwrite
+    edge_type: ApiCallEdge
+    relation: CALLS_API
+
+  - source: Role_Maker
+    target: How_ApiCreditActivate
+    edge_type: ApiCallEdge
+    relation: CALLS_API
+
+  - source: Role_Maker
+    target: How_ApiCreditRejectIneligible
+    edge_type: ApiCallEdge
+    relation: CALLS_API
+
+  - source: Role_Maker
+    target: How_ApiCreditOverLimit
+    edge_type: ApiCallEdge
+    relation: CALLS_API
+
+  - source: Role_Maker
+    target: How_ApiCreditApprove
+    relation: BLOCKED_BY
+    invariant:
+      expect_status: 403
+
+  - source: Role_Checker
+    target: How_ApiCreditApprove
+    edge_type: ApiCallEdge
+    relation: CALLS_API
+
+  - source: Role_Checker
+    target: How_ApiCreditApply
+    relation: BLOCKED_BY
+    invariant:
+      expect_status: 403
+
+  - source: Role_Checker
+    target: How_ApiCreditUnderwrite
+    relation: BLOCKED_BY
+    invariant:
+      expect_status: 403
+
+  - source: Role_Checker
+    target: How_ApiCreditActivate
+    relation: BLOCKED_BY
+    invariant:
+      expect_status: 403
+
+  - source: Role_Checker
+    target: How_ApiCreditRejectIneligible
+    relation: BLOCKED_BY
+    invariant:
+      expect_status: 403
+
+  - source: Role_Checker
+    target: How_ApiCreditOverLimit
+    relation: BLOCKED_BY
+    invariant:
+      expect_status: 403
+
+  - source: Role_Anonymous
+    target: How_ApiCreditApply
+    relation: BLOCKED_BY
+    invariant:
+      expect_status: 401
+
+  - source: Role_Anonymous
+    target: How_ApiCreditUnderwrite
+    relation: BLOCKED_BY
+    invariant:
+      expect_status: 401
+
+  - source: Role_Anonymous
+    target: How_ApiCreditApprove
+    relation: BLOCKED_BY
+    invariant:
+      expect_status: 401
+
+  - source: Role_Anonymous
+    target: How_ApiCreditActivate
+    relation: BLOCKED_BY
+    invariant:
+      expect_status: 401
+
+  - source: Role_Anonymous
+    target: How_ApiCreditRejectIneligible
+    relation: BLOCKED_BY
+    invariant:
+      expect_status: 401
+
+  - source: Role_Anonymous
+    target: How_ApiCreditOverLimit
+    relation: BLOCKED_BY
+    invariant:
+      expect_status: 401
+
+  - source: How_ApiCreditApply
+    target: How_ApiCreditApprovePremature
+    edge_type: ApiCallEdge
+    actor: CHECKER
+
+  - source: How_ApiCreditUnderwrite
+    target: How_ApiCreditActivatePremature
+    edge_type: ApiCallEdge
+
+  - source: How_ApiState
+    target: How_ApiCreditInvalidAmount
+    edge_type: ApiCallEdge
+    actor: MAKER
+
+  - source: How_ApiState
+    target: How_ApiCreditMissingId
+    edge_type: ApiCallEdge
+    actor: MAKER
+
+  - source: How_ApiOpenApi
+    target: How_ApiState
+    edge_type: ApiCallEdge
+
+  - source: How_ApiCreditApply
+    target: How_ApiCreditUnderwrite
+    edge_type: ApiCallEdge
+
+  - source: How_ApiCreditUnderwrite
+    target: How_ApiCreditApprove
+    edge_type: ApiCallEdge
+    actor: CHECKER
+
+  - source: How_ApiCreditApprove
+    target: How_ApiCreditActivate
+    edge_type: ApiCallEdge
+    actor: MAKER
+
+  - source: How_ApiState
+    target: How_ApiCreditRejectIneligible
+    edge_type: ApiCallEdge
+
+  - source: How_ApiState
+    target: How_ApiCreditOverLimit
+    edge_type: ApiCallEdge

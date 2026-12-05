@@ -9,16 +9,46 @@ from symphony_svts.dual_graph import HOW_TYPES, WHAT_TYPES
 from symphony_svts.schema import DomainSpec, _CONFLICT_KEYS
 
 
-def lint_spec_directory(directory: str, pattern: str = "**/*.yaml") -> List[str]:
-    """Detects conflicting node definitions across modular story YAML files."""
+def _check_matrices(seen: Dict[str, Dict[str, Any]], edges: List[Any], bindings: List[Any], lifecycles: List[Dict[str, Any]], strict_completeness: bool = False) -> List[str]:
+    errs: List[str] = []
+    anon_ids = [nid for nid, n in seen.items() if n.get("type") == "Role" and str(n.get("role", "")).upper() == "ANONYMOUS"]
+    blocked = {(e.get("source"), e.get("target")) for _, e in edges if e.get("relation") == "BLOCKED_BY"}
+    restricted = [nid for nid, n in seen.items() if n.get("type") in ("Endpoint", "ApiEndpointState") and n.get("allowed_roles")]
+    if strict_completeness and restricted and not anon_ids:
+        errs.append("Auth matrix gap: allowed_roles used without ANONYMOUS Role")
+    if anon_ids:
+        for nid in restricted:
+            if not any((aid, nid) in blocked for aid in anon_ids):
+                errs.append(f"Auth matrix gap: anonymous role missing BLOCKED_BY -> '{nid}'")
+    tagged_409 = {(n.get("state_precondition"), n.get("action_target") or nid) for nid, n in seen.items() if n.get("expect_status") == 409 and n.get("state_precondition")}
+    tagged_409 |= {((e.get("invariant") or {}).get("state_precondition") or e.get("state_precondition"), e.get("target")) for _, e in edges if (e.get("invariant") or {}).get("expect_status") == 409}
+    tagged_409 |= {((b.invariant or {}).get("state_precondition"), t) for _, b in bindings if (b.invariant or {}).get("expect_status") == 409 for t in b.how_targets}
+    any_409 = {t for _, b in bindings if (b.invariant or {}).get("expect_status") == 409 for t in b.how_targets} | {e.get("target") for _, e in edges if (e.get("invariant") or {}).get("expect_status") == 409}
+    if strict_completeness and not lifecycles:
+        errs.append("Lifecycle matrix gap: missing lifecycle declaration")
+    for lc in lifecycles:
+        states, trans = lc.get("states", []), lc.get("transitions", {})
+        for act, spec_t in trans.items():
+            invalid = [st for st in states if st != spec_t.get("from")]
+            for st in invalid:
+                has_pair = (st, act) in tagged_409 or f"{act}_{st}_Blocked" in seen or (len(invalid) == 1 and (act in any_409 or f"{act}Premature" in seen))
+                if not has_pair:
+                    errs.append(f"Lifecycle matrix gap: invalid ({st}, {act}) missing 409 Rule/BLOCKED_BY")
+    return errs
+
+
+def lint_spec_directory(directory: str, pattern: str = "**/*.yaml", strict_completeness: bool = False) -> List[str]:
+    """Detects conflicting node definitions and matrix completeness gaps across modular story YAML files."""
     seen: Dict[str, Dict[str, Any]] = {}
     sources: Dict[str, Path] = {}
-    edges, bindings, errors = [], [], []
+    edges, bindings, lifecycles, errors = [], [], [], []
     for path in sorted(Path(directory).glob(pattern)):
         raw = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
         spec = DomainSpec(domain=raw.get("domain", path.stem), **{k: v for k, v in raw.items() if k != "domain"})
         edges.extend((path, e) for e in spec.edges)
         bindings.extend((path, b) for b in spec.bindings)
+        if raw.get("lifecycle"):
+            lifecycles.append(raw["lifecycle"])
         for n in spec.nodes:
             nid = n["id"]
             if nid not in seen:
@@ -38,6 +68,7 @@ def lint_spec_directory(directory: str, pattern: str = "**/*.yaml") -> List[str]
                 errors.append(f"{path}: How node '{nid}' embeds What assertion key")
     errors.extend(f"{p}: Dangling edge {e.get('source')} -> {e.get('target')}" for p, e in edges if e.get("source") not in seen or e.get("target") not in seen)
     errors.extend(f"{p}: Dangling binding {b.what_id} -> {b.how_targets}" for p, b in bindings if b.what_id not in seen or any(t not in seen for t in b.how_targets))
+    errors.extend(_check_matrices(seen, edges, bindings, lifecycles, strict_completeness=strict_completeness))
     return errors
 
 
