@@ -1356,6 +1356,106 @@ def test_pyproject_enforces_playwright_failure_artifacts():
     assert "--tracing=retain-on-failure" in addopts and "--screenshot=only-on-failure" in addopts
 
 
+def test_compile_spec_supports_directory_and_single_dual_kg_build(tmp_path, monkeypatch):
+    """compile_spec() must accept a spec directory and build the dual KG only once."""
+    from symphony_svts import codegen
+
+    (tmp_path / "how.yaml").write_text(
+        "domain: DirApp\nnodes:\n  - {id: R1, type: Role, role: USER}\n  - {id: H1, type: ApiEndpointState, method: get, endpoint: /ok}\nedges:\n  - {source: R1, target: H1, edge_type: ApiCallEdge}\n",
+        encoding="utf-8",
+    )
+    (tmp_path / "what.yaml").write_text(
+        "nodes:\n  - {id: W1, type: Requirement}\nedges: []\nbindings:\n  - {what_id: W1, how_targets: [H1], channel: api}\n",
+        encoding="utf-8",
+    )
+    calls = 0
+    orig = codegen.build_dual_kg
+
+    def counted(spec):
+        nonlocal calls
+        calls += 1
+        return orig(spec)
+
+    monkeypatch.setattr(codegen, "build_dual_kg", counted)
+    spec, skels, _ = codegen.compile_spec(str(tmp_path), strict=True)
+    assert len(skels) == 1 and calls == 1 and any(n["id"] == "H1" for n in spec.nodes)
+
+
+def test_invariant_handler_supports_dot_path_assert_payload():
+    """default_invariant_handler must support nested dot-path keys in assert_payload."""
+    from symphony_svts.behavior import default_invariant_handler
+
+    code = default_invariant_handler({"invariant": {"assert_payload": {"info.name": "playwright"}}}, {"request_client": "api"})
+    assert '["info", "name"]' in code and '== "playwright"' in code
+
+
+def test_cli_generate_and_coverage_expose_coverage_and_strict_flags(tmp_path, monkeypatch):
+    """CLI generate and coverage must forward --coverage and --strict flags."""
+    from symphony_svts.tooling import cli
+
+    spec_file = tmp_path / "spec.yaml"
+    spec_file.write_text("domain: CliApp\nnodes:\n  - {id: H1, type: ApiEndpointState, method: get, endpoint: /ok}\nedges: []\n", encoding="utf-8")
+    seen = {}
+    monkeypatch.setattr(cli, "generate_tests", lambda s, output_dir, strict, coverage: seen.update({"gen": (strict, coverage, output_dir)}) or [])
+    assert cli.main(["generate", str(spec_file), "--out", str(tmp_path / "out"), "--coverage", "prime", "--strict"]) == 0
+    assert seen["gen"] == (True, "prime", str(tmp_path / "out"))
+
+    orig_compile = cli.compile_spec
+    monkeypatch.setattr(cli, "compile_spec", lambda s, coverage="edge": seen.update({"cov": coverage}) or orig_compile(s, coverage=coverage))
+    assert cli.main(["coverage", str(spec_file), "--coverage", "full"]) == 0
+    assert seen["cov"] == "full"
+
+
+def test_async_queue_api_only_codegen_never_emits_page():
+    """ApiEndpointState -> AsyncQueueState must run api_only using api.get() without browser page."""
+    from symphony_svts.codegen import render_skeleton_test
+    from symphony_svts.solver import TopologyPattern, TopologySkeleton
+
+    skel = TopologySkeleton(
+        TopologyPattern.TWO_P, "api_async", ["E1", "Q1"], {("E1", "Q1")}, {},
+        [
+            {"id": "E1", "type": "ApiEndpointState", "method": "post", "endpoint": "/jobs"},
+            {"id": "Q1", "type": "AsyncQueueState", "poll_endpoint": "/jobs/1", "expect_status_text": "completed"},
+        ],
+        [{"source": "E1", "target": "Q1"}],
+    )
+    code = render_skeleton_test(skel)
+    assert "page." not in code and "api.get(" in code and "for _ in range(" in code
+
+
+def test_local_stub_external_service_codegen():
+    """ExternalService with local_stub=True must emit svts_local_stub.set_route() and run api_only."""
+    from symphony_svts.codegen import render_skeleton_test
+    from symphony_svts.solver import TopologyPattern, TopologySkeleton
+
+    skel = TopologySkeleton(
+        TopologyPattern.TWO_P, "local_stub", ["S1", "E1"], {("S1", "E1")}, {},
+        [
+            {"id": "S1", "type": "ExternalService", "local_stub": True, "method": "get", "intercept_url": "/ext/quote", "status": 200, "response": {"price": 42}},
+            {"id": "E1", "type": "ApiEndpointState", "method": "post", "endpoint": "/orders"},
+        ],
+        [{"source": "S1", "target": "E1"}],
+    )
+    code = render_skeleton_test(skel)
+    assert "svts_local_stub" in code and "svts_local_stub.set_route(" in code and "page." not in code
+
+
+def test_dynamic_schema_propagates_generated_inputs():
+    """expand_skeleton_cases must synthesize dynamic_schema inputs from what_meta."""
+    from symphony_svts.codegen import expand_skeleton_cases
+    from symphony_svts.solver import TopologyPattern, TopologySkeleton
+
+    skel = TopologySkeleton(
+        TopologyPattern.ONE_P, "dyn_case", ["E1"], set(),
+        {"what_meta": [{"id": "Entity_Order", "dynamic_schema": {"order_id": "uuid", "customer_email": "email"}}]},
+        [{"id": "E1", "type": "ApiEndpointState", "method": "post", "endpoint": "/orders"}], [],
+    )
+    cases = expand_skeleton_cases(skel)
+    assert len(cases) == 1 and "inputs" in cases[0]
+    assert "@" in cases[0]["inputs"]["customer_email"] and len(cases[0]["inputs"]["order_id"]) >= 32
+
+
+
 
 
 

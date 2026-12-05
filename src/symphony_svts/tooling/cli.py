@@ -22,8 +22,8 @@ def main(argv: Optional[List[str]] = None) -> int:
     p_dr = sub.add_parser("drift"); p_dr.add_argument("spec"); p_dr.add_argument("openapi")
     p_sc = sub.add_parser("scaffold"); p_sc.add_argument("openapi"); p_sc.add_argument("--out", default=None)
     p_sw = sub.add_parser("scaffold-what"); p_sw.add_argument("how_spec"); p_sw.add_argument("--out", default=None)
-    p_cov = sub.add_parser("coverage"); p_cov.add_argument("spec"); p_cov.add_argument("--report-dir", default=None)
-    p_gen = sub.add_parser("generate"); p_gen.add_argument("spec"); p_gen.add_argument("--out", default="tests/generated")
+    p_cov = sub.add_parser("coverage"); p_cov.add_argument("spec"); p_cov.add_argument("--report-dir", default=None); p_cov.add_argument("--coverage", default="edge", choices=["edge", "prime", "full"])
+    p_gen = sub.add_parser("generate"); p_gen.add_argument("spec"); p_gen.add_argument("--out", default="tests/generated"); p_gen.add_argument("--coverage", default="edge", choices=["edge", "prime", "full"]); p_gen.add_argument("--strict", action="store_true")
     args = parser.parse_args(argv)
     if args.cmd == "lint":
         errs = lint_spec_directory(args.directory)
@@ -40,7 +40,7 @@ def main(argv: Optional[List[str]] = None) -> int:
         print(json.dumps(res, indent=2))
         return 1 if res["has_drift"] else 0
     if args.cmd == "coverage":
-        spec, skels, _ = compile_spec(args.spec)
+        spec, skels, _ = compile_spec(args.spec, coverage=args.coverage)
         cov = compute_dual_coverage(spec, skels)
         if args.report_dir:
             write_svts_report(spec, skels, out_dir=args.report_dir)
@@ -51,7 +51,7 @@ def main(argv: Optional[List[str]] = None) -> int:
         scaffold_what_from_how(how_spec, out_path=args.out)
         return 0
     if args.cmd == "generate":
-        generate_tests(args.spec, output_dir=args.out)
+        generate_tests(args.spec, output_dir=args.out, strict=args.strict, coverage=args.coverage)
         return 0
     scaffold_from_openapi(json.loads(Path(args.openapi).read_text(encoding="utf-8")), out_path=args.out)
     return 0

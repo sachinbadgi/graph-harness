@@ -260,3 +260,209 @@ def test_live_shopping_exercises_new_framework_improvements(playwright: Playwrig
             browser.close()
     finally:
         server.shutdown()
+
+
+def test_live_shopping_directory_cli_and_what_dot_path_invariant(tmp_path: Path):
+    """Live E2E: CLI generate on a modular spec directory with --coverage/--strict and What-invariant dot-path assert_payload."""
+    import subprocess
+    import sys
+    from symphony_svts.tooling.cli import main as cli_main
+
+    server, port = create_shopping_server(port=0)
+    base = f"http://127.0.0.1:{port}"
+    try:
+        spec_dir = tmp_path / "modular_shop"
+        spec_dir.mkdir()
+        (spec_dir / "how.yaml").write_text(
+            yaml.safe_dump({
+                "domain": "DirShopHow",
+                "base_url": base,
+                "nodes": [
+                    {"id": "How_Home", "type": "ScreenState", "route": "/"},
+                    {"id": "How_ApiCart", "type": "ApiEndpointState", "method": "get", "endpoint": "/api/cart"},
+                ],
+                "edges": [{"source": "How_Home", "target": "How_ApiCart", "edge_type": "ApiCallEdge"}],
+            }),
+            encoding="utf-8",
+        )
+        (spec_dir / "what.yaml").write_text(
+            yaml.safe_dump({
+                "nodes": [{"id": "What_CartCurrency", "type": "Requirement"}],
+                "edges": [],
+                "bindings": [{
+                    "what_id": "What_CartCurrency",
+                    "how_targets": ["How_ApiCart"],
+                    "channel": "api",
+                    "policy": "any_how",
+                    "invariant": {"assert_payload": {"meta.currency": "USD"}},
+                }],
+            }),
+            encoding="utf-8",
+        )
+        gen_dir = tmp_path / "gen_dir"
+        assert cli_main(["coverage", str(spec_dir), "--coverage", "edge"]) == 0
+        assert cli_main(["generate", str(spec_dir), "--out", str(gen_dir), "--coverage", "edge", "--strict"]) == 0
+        gen_files = sorted(gen_dir.glob("test_svts_*.py"))
+        assert gen_files and '["meta", "currency"]' in gen_files[0].read_text(encoding="utf-8")
+
+        proc = subprocess.run(
+            [sys.executable, "-m", "pytest", str(gen_dir), "-q", f"--base-url={base}"],
+            capture_output=True, text=True, check=False,
+        )
+        assert proc.returncode == 0, proc.stdout + proc.stderr
+    finally:
+        server.shutdown()
+
+
+def test_live_shopping_local_stub_async_queue_and_dynamic_schema(playwright: Playwright, tmp_path: Path):
+    """Live E2E: in-process svts_local_stub + api_only AsyncQueueState polling + mastery=external dynamic_schema."""
+    from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+    import json
+    import threading
+    from symphony_svts.tooling.cli import main as cli_main
+
+    routes: dict = {}
+
+    class StubHandler(BaseHTTPRequestHandler):
+        def do_GET(self):
+            st, body = routes.get(("get", self.path), (404, '{"error":"missing"}'))
+            self.send_response(st)
+            self.send_header("Content-Type", "application/json")
+            self.end_headers()
+            self.wfile.write(body.encode("utf-8"))
+
+        def log_message(self, *args):
+            pass
+
+    stub_srv = ThreadingHTTPServer(("127.0.0.1", 0), StubHandler)
+    threading.Thread(target=stub_srv.serve_forever, daemon=True).start()
+
+    class LocalStub:
+        url = f"http://127.0.0.1:{stub_srv.server_address[1]}"
+
+        def set_route(self, method: str, path: str, status: int, body: str) -> None:
+            routes[(method.lower(), path)] = (status, body)
+
+    stub = LocalStub()
+    server, port = create_shopping_server(port=0, external_quote_url=stub.url)
+    base = f"http://127.0.0.1:{port}"
+    try:
+        spec_dir = tmp_path / "ext_async_shop"
+        spec_dir.mkdir()
+        (spec_dir / "how.yaml").write_text(
+            yaml.safe_dump({
+                "domain": "ExtAsyncHow",
+                "base_url": base,
+                "nodes": [
+                    {"id": "How_ExtQuote", "type": "ExternalService", "local_stub": True, "method": "get", "intercept_url": "/ext/quote", "status": 200, "response": {"price": 99.0}},
+                    {"id": "How_CreateExtOrder", "type": "ApiEndpointState", "method": "post", "endpoint": "/api/external/orders", "headers": {"Content-Type": "application/json"}, "data": {}, "expect_status": 201, "assert_payload": {"quote.price": 99.0}, "capture": {"job_id": "job_id"}},
+                    {"id": "How_PollOrderJob", "type": "AsyncQueueState", "poll_endpoint": "/api/jobs/{job_id}", "expect_status_text": "completed", "timeout_ms": 5000},
+                ],
+                "edges": [
+                    {"source": "How_ExtQuote", "target": "How_CreateExtOrder", "edge_type": "ApiCallEdge"},
+                    {"source": "How_CreateExtOrder", "target": "How_PollOrderJob", "edge_type": "ApiCallEdge"},
+                ],
+            }),
+            encoding="utf-8",
+        )
+        (spec_dir / "what.yaml").write_text(
+            yaml.safe_dump({
+                "nodes": [{"id": "What_ExternalOrderFlow", "type": "BusinessEntity", "mastery": "external", "external_service": "How_ExtQuote", "dynamic_schema": {"order_id": "uuid", "customer_email": "email"}}],
+                "edges": [],
+                "bindings": [{"what_id": "What_ExternalOrderFlow", "how_targets": ["How_ExtQuote", "How_CreateExtOrder", "How_PollOrderJob"], "channel": "api", "policy": "any_how"}],
+            }),
+            encoding="utf-8",
+        )
+        gen_dir = tmp_path / "gen_ext_async"
+        assert cli_main(["generate", str(spec_dir), "--out", str(gen_dir), "--strict"]) == 0
+        gen_files = sorted(gen_dir.glob("test_svts_*.py"))
+        assert len(gen_files) == 1
+        code = gen_files[0].read_text(encoding="utf-8")
+        assert "page." not in code and "svts_local_stub.set_route(" in code and "api.get(" in code
+
+        ns: dict = {}
+        exec(compile(code, str(gen_files[0]), "exec"), ns)
+        fn = next(v for k, v in ns.items() if k.startswith("test_svts_") and callable(v))
+        fn(playwright, stub)
+    finally:
+        server.shutdown()
+        stub_srv.shutdown()
+
+
+def test_live_shopping_enhanced_workflows_and_svts_features(playwright: Playwright, tmp_path: Path):
+    """Live E2E: cart remove (within), order history (/orders + aria_snapshot + capture), admin UI form, external 403 write-protection, and AST rule."""
+    from symphony_svts.tooling.cli import main as cli_main
+
+    server, port = create_shopping_server(port=0)
+    base = f"http://127.0.0.1:{port}"
+    try:
+        spec_dir = tmp_path / "enhanced_shop"
+        spec_dir.mkdir()
+        (spec_dir / "how.yaml").write_text(
+            yaml.safe_dump({
+                "domain": "EnhancedShopHow",
+                "base_url": base,
+                "nodes": [
+                    {"id": "Role_Admin", "type": "Role", "role": "ADMIN", "login_url": "/login", "login_button": "Sign In as Admin"},
+                    {"id": "How_AdminForm", "type": "ScreenState", "route": "/admin", "actor": "ADMIN", "form": {"fields": [{"label": "Product Name", "value": "Laptop Stand"}, {"label": "Price", "value": "55.00"}], "submit_button": "Add Product"}, "expect_text": "Laptop Stand"},
+                    {"id": "How_CatalogAdd", "type": "ScreenState", "route": "/", "click": "Add Mechanical Keyboard to Cart", "expect_text": "Mechanical Keyboard"},
+                    {"id": "How_CartRemove", "type": "ScreenState", "route": "/cart", "within": "Mechanical Keyboard", "within_role": "listitem", "click": "Remove", "expect_text": "Your cart is empty."},
+                    {"id": "How_ApiAdd", "type": "ApiEndpointState", "method": "post", "endpoint": "/api/cart/add", "headers": {"Content-Type": "application/json"}, "data": {"product_id": "kb-01", "qty": 1}, "expect_status": 200},
+                    {"id": "How_ApiCheckout", "type": "ApiEndpointState", "method": "post", "endpoint": "/api/checkout", "headers": {"Content-Type": "application/json"}, "data": {}, "expect_status": 200, "capture": {"order_id": "order_id"}},
+                    {"id": "How_ApiGetOrder", "type": "ApiEndpointState", "method": "get", "endpoint": "/api/orders/{order_id}", "expect_status": 200, "assert_payload": {"status": "CONFIRMED"}},
+                    {"id": "How_OrdersUi", "type": "ScreenState", "route": "/orders", "aria_snapshot": "- banner:\n  - heading \"Order History\" [level=1]\n- main:\n  - list:\n    - listitem: /CONFIRMED/"},
+                    {"id": "How_ExtOrderPatch", "type": "ApiEndpointState", "method": "patch", "endpoint": "/api/external/orders/ext-1", "headers": {"Content-Type": "application/json"}, "data": {"status": "HACKED"}, "expect_status": 403, "assert_payload": {"error": "Externally mastered order cannot be modified locally"}},
+                ],
+                "edges": [
+                    {"source": "Role_Admin", "target": "How_AdminForm", "edge_type": "UiActionEdge", "observable_delta": {"role": "status", "contains": "Admin Inventory Panel"}},
+                    {"source": "How_CatalogAdd", "target": "How_CartRemove", "edge_type": "UiActionEdge", "rule": "100 >= 50"},
+                    {"source": "How_ApiAdd", "target": "How_ApiCheckout", "edge_type": "ApiCallEdge"},
+                    {"source": "How_ApiCheckout", "target": "How_ApiGetOrder", "edge_type": "ApiCallEdge"},
+                    {"source": "How_ApiGetOrder", "target": "How_OrdersUi", "edge_type": "UiActionEdge"},
+                    {"source": "How_ApiAdd", "target": "How_ExtOrderPatch", "edge_type": "ApiCallEdge"},
+                ],
+            }),
+            encoding="utf-8",
+        )
+        (spec_dir / "what.yaml").write_text(
+            yaml.safe_dump({
+                "nodes": [
+                    {"id": "Req_AdminAddProduct", "type": "Requirement"},
+                    {"id": "Req_CartRemove", "type": "Requirement"},
+                    {"id": "Req_OrderPersistence", "type": "Requirement"},
+                    {"id": "Rule_ExternalReadOnly", "type": "Rule", "mastery": "external", "seed_endpoint": "/api/external/orders"},
+                ],
+                "edges": [],
+                "bindings": [
+                    {"what_id": "Req_AdminAddProduct", "how_targets": ["How_AdminForm"], "channel": "ui", "policy": "any_how"},
+                    {"what_id": "Req_CartRemove", "how_targets": ["How_CatalogAdd", "How_CartRemove"], "channel": "ui", "policy": "any_how"},
+                    {"what_id": "Req_OrderPersistence", "how_targets": ["How_ApiAdd", "How_ApiCheckout", "How_ApiGetOrder", "How_OrdersUi"], "channel": "hybrid", "policy": "any_how"},
+                    {"what_id": "Rule_ExternalReadOnly", "how_targets": ["How_ExtOrderPatch"], "channel": "api", "policy": "any_how"},
+                ],
+            }),
+            encoding="utf-8",
+        )
+        gen_dir = tmp_path / "gen_enhanced"
+        assert cli_main(["generate", str(spec_dir), "--out", str(gen_dir), "--strict"]) == 0
+        gen_files = sorted(gen_dir.glob("test_svts_*.py"))
+        assert gen_files
+
+        browser = playwright.chromium.launch()
+        try:
+            for gf in gen_files:
+                ns: dict = {}
+                exec(compile(gf.read_text(encoding="utf-8"), str(gf), "exec"), ns)
+                fn = next(v for k, v in ns.items() if k.startswith("test_svts_") and callable(v))
+                params = list(inspect.signature(fn).parameters.keys())
+                ctx = browser.new_context(base_url=base)
+                try:
+                    if "page" in params:
+                        fn(ctx.new_page())
+                    elif "playwright" in params:
+                        fn(playwright)
+                finally:
+                    ctx.close()
+        finally:
+            browser.close()
+    finally:
+        server.shutdown()

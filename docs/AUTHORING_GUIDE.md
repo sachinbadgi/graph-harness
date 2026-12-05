@@ -16,10 +16,16 @@ python -m symphony_svts.tooling.cli scaffold openapi.json --out examples/app/how
 python -m symphony_svts.tooling.cli scaffold-what examples/app/how.yaml --out examples/app/what.yaml
 
 # 3. Export typed JSON Schema (What/How node types, node IDs, relations, BindingModel)
-python -m symphony_svts.tooling.cli schema examples/app/how.yaml --out build/spec-schema.json
+python -m symphony_svts.tooling.cli schema examples/app --out build/spec-schema.json
 
-# 4. Measure coverage & pinpoint gaps deterministically
-python -m symphony_svts.tooling.cli coverage examples/app/merged.yaml --report-dir build/reports
+# 4. Lint modular specs for conflicts
+python -m symphony_svts.tooling.cli lint examples/app
+
+# 5. Measure coverage & pinpoint gaps deterministically (accepts YAML file or modular directory)
+python -m symphony_svts.tooling.cli coverage examples/app --report-dir build/reports
+
+# 6. Generate pytest-playwright test files (supports --coverage edge|prime|full and --strict)
+python -m symphony_svts.tooling.cli generate examples/app --out tests/generated
 ```
 
 ---
@@ -29,9 +35,11 @@ python -m symphony_svts.tooling.cli coverage examples/app/merged.yaml --report-d
 ### `How` Graph (`how.yaml`) — Execution & UI/API Mechanics
 Only use `HOW_TYPES` in `how.yaml` (zero business rules or requirements):
 - **`Role`**: `role`, `login_url`, `login_button`, optional `storage_state`, `post_login_route`
-- **`ScreenState` / `ViewState` / `ModalState`**: `route`, optional `click`, `fill`, `form`, `expect_text`, `expect_alert`, `aria_snapshot`
-- **`ApiEndpointState` / `Endpoint`**: `endpoint`, `method` (`get`|`post`|`put`|`patch`|`delete`), optional `data`, `headers`, `allowed_roles`, `expect_status`, `assert_payload`
-- **`AuthSessionState` / `ExternalService` / `BatchJobState` / `AsyncQueueState`**
+- **`ScreenState` / `ViewState` / `ModalState`**: `route`, optional `click` (button), `click_link` (link), `fill`, `select`, `form`, `press`, `wait_for`, `within` / `within_role`, `expect_text`, `expect_alert`, `expect_url`, `capture_text` (selector or `{selector, first: true}`), `aria_snapshot`
+- **`ApiEndpointState` / `Endpoint`**: `endpoint`, `method` (`get`|`post`|`put`|`patch`|`delete`), optional `data`, `headers`, `allowed_roles`, `expect_status`, `assert_payload` (supports dot-path keys like `"info.name"`), `capture` (supports dot-path keys), `deferred`
+- **`AuthSessionState` / `ExternalService` / `BatchJobState` / `AsyncQueueState`**:
+  - `ExternalService`: `intercept_url`, `status`, `response`, `mode` (`online`|`offline`), optional `local_stub: true` + `method` (routes via `svts_local_stub` for backend-to-backend HTTP instead of `page.route()`; compatible with `api` and `hybrid` channels)
+  - `AsyncQueueState`: `poll_endpoint` (supports `{captured}` interpolation), `expect_status_text`, optional `timeout_ms` (runs headless `api_only` when paired with API nodes)
 - **Edges**:
   - `edge_type: UiActionEdge` (cost `10.0`) or `ApiCallEdge` (cost `1.0`)
   - Every UI edge MUST be observable (`observable_delta`, `invariant`, target `aria_snapshot` heading change, or target `ApiEndpointState`)
@@ -40,14 +48,15 @@ Only use `HOW_TYPES` in `how.yaml` (zero business rules or requirements):
 ### `What` Graph (`what.yaml`) — Requirements, Rules & Bindings
 Only use `WHAT_TYPES` in `what.yaml`:
 - **`Requirement` / `Rule` / `ConvergenceGate` / `ServiceDomain` / `BusinessEntity` / `AlertBarrier` / `ContractState`**
-- Optional rule metadata on `What` nodes (used by `coverage="full"`):
-  - `conditions: [cond_a, cond_b]` (MCDC synthesis)
-  - `constraint: {min, max, boundary, epsilon}` + `oracle: {expect_status, expect_alert}` (negative boundary tests)
+- Optional rule & data metadata on `What` nodes:
+  - `conditions: [cond_a, cond_b]` (MCDC synthesis, `coverage="full"`)
+  - `constraint: {min, max, boundary, epsilon}` + `oracle: {expect_status, expect_alert}` (negative boundary tests, `coverage="full"`)
+  - `mastery: external` (requires `seed_endpoint`, `external_service`, or `intercept_url`) and `dynamic_schema: {field: uuid|token|timestamp|email|string}` (auto-synthesizes non-colliding `inputs` for bound `How` nodes)
 - **`bindings` (`BindingModel`)**:
   - `what_id`: ID of a `What` node
   - `how_targets`: List of `How` node IDs that must appear in the selected path
   - `channel`: `ui` | `api` | `hybrid`
-  - `policy`: `any_how` (cost-minimized: picks cheapest channel) | `all_variants` (retains all bound paths)
+  - `policy`: `any_how` (cost-minimized: picks cheapest channel) | `all_variants` (retains all bound paths; evaluates `how_targets` across the union of selected skeletons, supporting hybrid UI + API targets in one binding)
   - `inputs` *(optional)*: Per-node or flat payload overrides (e.g. `inputs: {How_ApiCheckout: {promo_code: "PROMO10"}}`)
   - `invariant` *(optional)*: `expect_text`, `expect_alert`, `expect_url`, `expect_status`, `assert_payload`
 
@@ -62,6 +71,7 @@ Only use `WHAT_TYPES` in `what.yaml`:
 > 2. Keep `ApiEndpointState` nodes reusable—avoid duplicating endpoints for different input payloads (those belong in `What` `bindings[].inputs`).
 > 3. Every UI transition must include `observable_delta` (or distinct `aria_snapshot` headings) so `verify_state_observability` reports 0 silent transitions.
 > 4. Declare `allowed_roles` on restricted endpoints and `BLOCKED_BY` edges for unauthorized roles.
+> 5. Set `base_url` on `how.yaml` if needed; `merge_specs` preserves `how.yaml`'s `base_url` when `what.yaml` omits it.
 
 ### Prompt B: Populate `what.yaml` & Close Gaps Using `coverage` Output
 > Read the product requirements and the frozen `how.yaml`. Starting from `symphony-svts scaffold-what`, author `what.yaml` using strictly `WHAT_TYPES` and `bindings`:

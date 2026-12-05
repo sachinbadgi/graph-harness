@@ -19,15 +19,17 @@
    .venv/bin/python -m symphony_svts.tooling.cli scaffold-what how.yaml --out what.yaml
    ```
 2. **Keep `What` and `How` strictly separated:**
-   - `how.yaml`: only `HOW_TYPES` (`Role`, `ScreenState`, `ViewState`, `ApiEndpointState`, `Endpoint`, etc.). Parameterize inputs via `What` `bindings[].inputs` rather than duplicating `How` nodes.
+   - `how.yaml`: only `HOW_TYPES` (`Role`, `ScreenState`, `ViewState`, `ApiEndpointState`, `Endpoint`, `ExternalService`, etc.). Parameterize inputs via `What` `bindings[].inputs` rather than duplicating `How` nodes.
    - `what.yaml`: only `WHAT_TYPES` (`Requirement`, `Rule`, `ConvergenceGate`, etc.) + `bindings`.
-3. **Measure gaps deterministically:**
+3. **Lint, measure gaps, and generate tests deterministically:**
    ```bash
-   .venv/bin/python -m symphony_svts.tooling.cli coverage <spec.yaml> --report-dir build/reports
+   .venv/bin/python -m symphony_svts.tooling.cli lint examples/shopping
+   .venv/bin/python -m symphony_svts.tooling.cli coverage <spec_or_dir> --report-dir build/reports
+   .venv/bin/python -m symphony_svts.tooling.cli generate <spec_or_dir> --out tests/generated
    ```
    Iterate until `unbound_whats == []`, `binding_satisfaction == 1.0`, `how_node_coverage == 1.0`, `how_edge_coverage == 1.0`, and `rbac_matrix_coverage == 1.0`.
 4. **Verify tests & architectural budgets:**
    ```bash
    .venv/bin/pytest tests/test_architecture.py tests/test_dual_graph_optimization.py tests/test_shopping_dual_graph.py -q
    ```
-   Note: `test_lean_glue_code_budget` enforces strict LOC limits on `src/symphony_svts/*.py`, `finance/`, and `tooling/`.
+   Note: `test_lean_glue_code_budget` enforces strict LOC limits: `< 1060` on `src/symphony_svts/*.py`, `< 650` on `finance/`, and `< 250` on `tooling/`.

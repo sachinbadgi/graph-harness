@@ -34,24 +34,24 @@ Testing against an unmodified third-party site also surfaced **6 concrete capabi
 
 ## 3. Real-World Gaps Found
 
-1. **UI `click` Only Targets `role="button"`** (`src/symphony_svts/behavior.py#L70-L71`)
-   - On `demoblaze.com`, category filters (`Phones`, `Laptops`, `Monitors`), product cards (`Sony vaio i5`), and `"Add to cart"` (`a.btn`) are all `<a role="link">`. Because `default_viewstate_handler` hardcodes `get_by_role("button", name=...)`, link-based navigation and AJAX triggers cannot be expressed declaratively without a custom handler.
-2. **No Native Browser Dialog (`alert`/`confirm`) Handling** (`src/symphony_svts/behavior.py#L74-L75`)
+1. **UI `click` Only Targets `role="button"`** (`src/symphony_svts/behavior.py`) — **Partially Resolved**
+   - On `demoblaze.com`, category filters (`Phones`, `Laptops`, `Monitors`), product cards (`Sony vaio i5`), and `"Add to cart"` (`a.btn`) are `<a role="link">`. `click_link` (`get_by_role("link", name=...)`) is now supported natively in `behavior.py`; arbitrary CSS selector clicks (`css:...`) still require a custom handler.
+2. **No Native Browser Dialog (`alert`/`confirm`) Handling** (`src/symphony_svts/behavior.py`) — **Open**
    - Clicking `"Add to cart"` triggers a native JS `window.alert("Product added")`. `expect_alert` in `behavior.py` hardcodes `page.get_by_role("alert")`, so native `page.expect_event("dialog")` flows cannot be tested with the built-in handler.
-3. **`fill` / `form` Require Exact Accessible Labels (`get_by_label`)** (`src/symphony_svts/behavior.py#L59-L64`)
+3. **`fill` / `form` Require Exact Accessible Labels (`get_by_label`)** (`src/symphony_svts/behavior.py`) — **Open**
    - Demoblaze's `"Name:"` input (`#name`) has a broken accessibility association (`Total: 790` in the accessibility tree). Because `behavior.py` has no `locator` / `placeholder` / `test_id` fallback for `fill`, `#name` could not be filled via YAML without a custom handler.
-4. **Fixed Action Ordering (`fill` Before `click`) in `ViewState` / `ModalState`** (`src/symphony_svts/behavior.py#L59-L71`)
-   - `default_viewstate_handler` always runs `route` → `fill` → `form` → `click` → assertions. Putting `click: "Place Order"` on `How_FillOrderForm` caused Playwright to fill the modal and then attempt to click `"Place Order"` behind the open modal backdrop, timing out after 30s.
-5. **`merge_specs` Overwrites `how.yaml` `base_url` with `what.yaml` Default** (`src/symphony_svts/schema.py#L86-L91`)
-   - `DomainSpec.base_url` defaults to `"http://localhost:3000"`. When merging `(how_spec, what_spec)` where `what.yaml` omits `base_url`, `merge_specs` sets `base_url = spec.base_url or base_url`, silently overwriting `https://www.demoblaze.com` with `http://localhost:3000` in generated API tests.
-6. **Unregistered `pytest` Marks Outside Repo Config** (`src/symphony_svts/codegen.py#L20-L28`)
-   - Generated tests emit `@pytest.mark.one_p` and `@pytest.mark.pi`, which produce `PytestUnknownMarkWarning` when executed outside a directory covered by `pyproject.toml`.
+4. **Fixed Action Ordering (`fill` Before `click`) in `ViewState` / `ModalState`** (`src/symphony_svts/behavior.py`) — **Open**
+   - `default_viewstate_handler` always runs `route` → `fill` → `select` → `form` → `wait_for` → `click`/`click_link` → `press` → assertions. Putting `click: "Place Order"` on `How_FillOrderForm` caused Playwright to fill the modal and then attempt to click `"Place Order"` behind the open modal backdrop, timing out after 30s.
+5. **`merge_specs` Overwrites `how.yaml` `base_url` with `what.yaml` Default** (`src/symphony_svts/schema.py#L91-L92`) — **Fixed**
+   - Resolved in `merge_specs`: only specs where `"base_url" in spec.model_fields_set and spec.base_url` override `base_url`, so a `what.yaml` omitting `base_url` no longer overwrites `how.yaml`'s `base_url`.
+6. **Unregistered `pytest` Marks Outside Repo Config** (`src/symphony_svts/plugin.py`) — **Fixed**
+   - Resolved in `pytest_configure` inside `symphony_svts.plugin`, which registers `one_p`, `two_p`, `three_p`, `two_i`, `ip`, and `pi` automatically.
 
 ---
 
 ## 4. Solution Options
 
-All core changes below are designed to remain within `test_lean_glue_code_budget`'s `< 1040` LOC limit in `tests/test_architecture.py`.
+All core changes below are designed to remain within `test_lean_glue_code_budget`'s `< 1060` LOC limit in `tests/test_architecture.py`.
 
 ### Option A: Zero Core Changes (Use Existing Extension Points)
 - **Custom Node Handlers:** Register project-specific handlers via `@register_node_handler("LinkClickState")` or `@register_node_handler("DialogActionState")` to emit `get_by_role("link", ...)`, `page.locator("#name").fill(...)`, or `with page.expect_event("dialog")` without modifying `src/symphony_svts/`.

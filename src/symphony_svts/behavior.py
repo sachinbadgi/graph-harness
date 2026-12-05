@@ -129,8 +129,8 @@ def default_endpoint_handler(node: Dict[str, Any], context: Dict[str, Any]) -> s
     p = context.get("actor", "page")
     req = context.get("request_client") or f"{p}.request"
     method = node.get("method", "get").lower()
-    data_val = dict(node["data"]) if "data" in node and isinstance(node["data"], dict) else node.get("data")
     cv = context.get("case_vars") or {}
+    data_val = dict(node["data"]) if isinstance(node.get("data"), dict) else ({} if (cv.get("inputs") and method in ("post", "put", "patch")) else node.get("data"))
     if isinstance(data_val, dict):
         inp = cv.get("inputs") or {}
         node_inp = inp.get(node.get("id")) if isinstance(inp.get(node.get("id")), dict) else {k: v for k, v in inp.items() if not isinstance(v, dict)}
@@ -172,10 +172,11 @@ def default_batch_handler(node: Dict[str, Any], context: Dict[str, Any]) -> str:
 
 @register_node_handler("AsyncQueueState")
 def default_async_queue_handler(node: Dict[str, Any], context: Dict[str, Any]) -> str:
-    p = context.get("actor", "page")
-    url = json.dumps(node.get("poll_endpoint", "/api/state"))
+    req = context.get("request_client") or f'{context.get("actor", "page")}.request'
+    url = _fmt_captured(node.get("poll_endpoint", "/api/state"))
     exp = json.dumps(node.get("expect_status_text", "completed"))
-    return f"expect(lambda: {p}.request.get({url}).text()).to_pass(timeout={int(node.get('timeout_ms', 5000))})\nassert {exp} in {p}.request.get({url}).text()"
+    iters = max(1, int(node.get("timeout_ms", 5000)) // 100)
+    return f"for _ in range({iters}):\n    if {exp} in {req}.get({url}).text(): break\n    __import__('threading').Event().wait(0.1)\nassert {exp} in {req}.get({url}).text()"
 
 
 @register_node_handler("ExternalService")
@@ -185,6 +186,8 @@ def default_external_service_handler(node: Dict[str, Any], context: Dict[str, An
     status = node.get("status", 200 if node.get("mode", "online") == "online" else 503)
     resp = node.get("response") or node.get("body") or ({"status": "ok"} if status < 400 else {"error": "unavailable"})
     body_str = json.dumps(resp) if isinstance(resp, (dict, list)) else str(resp)
+    if node.get("local_stub"):
+        return f'svts_local_stub.set_route({json.dumps(node.get("method", "get"))}, {json.dumps(url)}, {status}, {repr(body_str)})'
     return f'{p}.route({json.dumps(url)}, lambda r: r.fulfill(status={status}, body={repr(body_str)}))'
 
 
@@ -207,7 +210,7 @@ def default_invariant_handler(edge: Dict[str, Any], context: Dict[str, Any]) -> 
         lines.append(f'assert response.status == {int(inv["expect_status"])}')
     if inv.get("assert_payload"):
         lines.append("payload = response.json()")
-        lines.extend(f'assert payload.get({json.dumps(k)}) == {repr(v)}' for k, v in inv["assert_payload"].items())
+        lines.extend(f'assert {_json_get(k)} == {json.dumps(v) if isinstance(v, str) else repr(v)}' for k, v in inv["assert_payload"].items())
     return "\n".join(lines)
 
 

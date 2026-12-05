@@ -14,7 +14,7 @@ import yaml
 from symphony_svts.behavior import get_node_behavior, get_relation_behavior
 from symphony_svts.dual_graph import HOW_TYPES, build_dual_kg, find_unbound_whats, minimize_dual_tests, propagate_what_meta
 from symphony_svts.graph import build_kg, verify_liveness
-from symphony_svts.schema import DomainSpec
+from symphony_svts.schema import DomainSpec, load_spec_directory
 from symphony_svts.solver import TopologyPattern, TopologySkeleton, compute_prime_paths, minimize_tests, sample_topologies, synthesize_mcdc_2i, verify_state_observability
 
 TOPOLOGY_MARKERS = {"1p": "one_p", "2p": "two_p", "3p": "three_p", "2i": "two_i", "ip": "ip", "pi": "pi"}
@@ -29,7 +29,7 @@ from playwright.sync_api import Page, expect
 {% if not has_body %}
 @pytest.mark.skip(reason="No behavior handler registered")
 {% endif %}
-def test_svts_{{ skeleton.topology.value }}_{{ safe_name }}({{ ("new_context, " if multi_role else "") + "page: Page" if needs_browser else ("playwright" if api_only else "") }}):
+def test_svts_{{ skeleton.topology.value }}_{{ safe_name }}({{ ((["new_context"] if multi_role else []) + (["page: Page"] if needs_browser else (["playwright"] if api_only else [])) + (["svts_local_stub"] if local_stub else [])) | join(", ") }}):
     \"\"\"Verification for path: {{ skeleton.path }}\"\"\"
 {% if has_capture %}
     captured = {}
@@ -137,9 +137,10 @@ def cardinality_cases(node: Dict[str, Any]) -> List[tuple]:
 
 
 def render_skeleton_test(skeleton: TopologySkeleton, reset_endpoint: Optional[str] = None, count: int = 1, expect_ok: bool = True, roles: Optional[Dict[str, Any]] = None, base_url: Optional[str] = None, case_vars: Optional[Dict[str, Any]] = None) -> str:
-    needs_browser = any(n.get("type") in ("ViewState", "ScreenState", "ModalState", "AuthSessionState", "Role", "Endpoint", "ExternalService", "AsyncQueueState") for n in skeleton.step_nodes)
-    api_only = not needs_browser and any(n.get("type") == "ApiEndpointState" for n in skeleton.step_nodes)
-    has_capture = any("capture" in n or "capture_text" in n or re.search(r"\{[a-zA-Z_]\w*\}", " ".join(str(n.get(k, "")) for k in ("endpoint", "data", "fill", "within"))) for n in skeleton.step_nodes)
+    local_stub = any(n.get("type") == "ExternalService" and n.get("local_stub") for n in skeleton.step_nodes)
+    needs_browser = any(n.get("type") in ("ViewState", "ScreenState", "ModalState", "AuthSessionState", "Role", "Endpoint") or (n.get("type") == "ExternalService" and not n.get("local_stub")) for n in skeleton.step_nodes)
+    api_only = not needs_browser and any(n.get("type") in ("ApiEndpointState", "AsyncQueueState") or (n.get("type") == "ExternalService" and n.get("local_stub")) for n in skeleton.step_nodes)
+    has_capture = any("capture" in n or "capture_text" in n or re.search(r"\{[a-zA-Z_]\w*\}", " ".join(str(n.get(k, "")) for k in ("endpoint", "data", "fill", "within", "poll_endpoint"))) for n in skeleton.step_nodes)
     multi_role = len({n.get("actor") or n.get("role") or n["id"] for n in skeleton.step_nodes + skeleton.step_edges if n.get("type") == "Role" or n.get("actor")}) > 1 or any(r.get("storage_state") for r in (roles or {}).values())
     ctx: Dict[str, Any] = {"skeleton": skeleton, "actor": "page", "routes": {}, "pages": set(), "multi_role": multi_role, "roles": roles or {}, "request_client": "api" if api_only else None, "case_vars": case_vars or {}}
     steps = []
@@ -167,7 +168,7 @@ def render_skeleton_test(skeleton: TopologySkeleton, reset_endpoint: Optional[st
     marker = TOPOLOGY_MARKERS.get(skeleton.topology.value, skeleton.topology.value)
     safe_name = re.sub(r"[^a-zA-Z0-9_]", "_", skeleton.name)
     has_body = any(s["code"] for s in steps) or bool(barrier)
-    return Template(UNIFIED_TEST_TEMPLATE).render(skeleton=skeleton, safe_name=safe_name, steps=steps, barrier_code=barrier, marker=marker, reset_endpoint=reset_endpoint, multi_role=multi_role, needs_browser=needs_browser, api_only=api_only, has_capture=has_capture, teardowns=teardowns, has_body=has_body, base_url=base_url)
+    return Template(UNIFIED_TEST_TEMPLATE).render(skeleton=skeleton, safe_name=safe_name, steps=steps, barrier_code=barrier, marker=marker, reset_endpoint=reset_endpoint, multi_role=multi_role, needs_browser=needs_browser, api_only=api_only, local_stub=local_stub, has_capture=has_capture, teardowns=teardowns, has_body=has_body, base_url=base_url)
 
 
 def expand_skeleton_cases(skel: TopologySkeleton, coverage: str = "edge") -> List[Dict[str, Any]]:
@@ -188,6 +189,9 @@ def expand_skeleton_cases(skel: TopologySkeleton, coverage: str = "edge") -> Lis
                 cases.extend({"count": 1, "expect_ok": m["_expected_pass"], "mcdc": m} for m in synthesize_mcdc_2i(n["conditions"]))
             if n.get("constraint") and n.get("oracle"):
                 cases.extend({"count": 1, "expect_ok": False, "boundary_value": neg["value"], **neg} for neg in generate_rule_anchored_negatives(n["constraint"], n["oracle"]))
+    dyn = {k: v for n in skel.step_nodes + skel.answer_set.get("what_meta", []) for k, v in (n.get("dynamic_schema") or {}).items()}
+    if dyn:
+        cases = [{**c, "inputs": {**generate_dynamic_data(dyn), **(c.get("inputs") or {})}} for c in cases]
     return cases
 
 
@@ -207,9 +211,9 @@ def _prime_skeletons(g: Any, existing: List[TopologySkeleton]) -> List[TopologyS
 
 
 def compile_spec(spec_path: str, strict: bool = False, coverage: str = "edge") -> Tuple[DomainSpec, List[TopologySkeleton], Dict[str, Any]]:
-    """Loads spec YAML, validates via Pydantic, builds KG, and synthesizes topologies per coverage policy."""
-    raw = yaml.safe_load(Path(spec_path).read_text(encoding="utf-8")) or {}
-    spec = DomainSpec(**raw)
+    """Loads spec YAML or directory, validates via Pydantic, builds KG, and synthesizes topologies per coverage policy."""
+    p = Path(spec_path)
+    spec = load_spec_directory(spec_path) if p.is_dir() else DomainSpec(**(yaml.safe_load(p.read_text(encoding="utf-8")) or {}))
     roles = {n.get("role") or n["id"]: n for n in spec.nodes if n.get("type") == "Role"}
     g = build_kg(spec.nodes, spec.edges, allow_cycles=True)
     obs = verify_state_observability(spec.nodes, spec.edges)
@@ -218,8 +222,8 @@ def compile_spec(spec_path: str, strict: bool = False, coverage: str = "edge") -
     issues = ([f"silent transitions: {obs['silent_transitions']}"] if obs["silent_transitions"] else []) + (
         [f"liveness failure: {live}"] if not live["is_live"] else []
     )
-    if spec.bindings:
-        g_what, g_how = build_dual_kg(spec)
+    g_what, g_how = build_dual_kg(spec) if spec.bindings else (None, None)
+    if spec.bindings and g_what is not None:
         unbound = find_unbound_whats(g_what, spec.bindings)
         if unbound:
             issues.append(f"unbound What nodes: {unbound}")
@@ -228,8 +232,7 @@ def compile_spec(spec_path: str, strict: bool = False, coverage: str = "edge") -
         if strict:
             raise ValueError(msg)
         warnings.warn(msg, UserWarning, stacklevel=2)
-    if spec.bindings:
-        g_what, g_how = build_dual_kg(spec)
+    if spec.bindings and g_what is not None and g_how is not None:
         skels = sample_topologies(g_how)
         selected = _prime_skeletons(g_how, skels) if coverage in ("prime", "full") else minimize_dual_tests(g_how, spec.bindings, skels, coverage=coverage)
         return spec, propagate_what_meta(g_what, spec.bindings, selected), roles

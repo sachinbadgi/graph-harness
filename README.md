@@ -39,6 +39,9 @@ A lean, open-source-first framework for capturing software requirements as a **t
 
 # Measure dual-graph coverage & write JSON/HTML report
 .venv/bin/python -m symphony_svts.tooling.cli coverage examples/commercial_lending_fullstack_spec.yaml --report-dir build/reports
+
+# Generate standalone pytest-playwright tests from a merged spec YAML
+.venv/bin/python -m symphony_svts.tooling.cli generate examples/commercial_lending_fullstack_spec.yaml --out tests/generated
 ```
 
 ## Sample Applications

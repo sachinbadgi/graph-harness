@@ -15,6 +15,7 @@ import json
 import threading
 from typing import Any, Dict, List, Optional, Tuple
 from urllib.parse import parse_qs, urlparse
+import urllib.request
 
 
 DEFAULT_PRODUCTS: List[Dict[str, Any]] = [
@@ -35,6 +36,8 @@ class ShoppingAppModel:
         self.sessions: Dict[str, str] = {}
         self.carts: Dict[str, List[Dict[str, Any]]] = {}
         self.orders: List[Dict[str, Any]] = []
+        self.external_orders: Dict[str, Dict[str, Any]] = {}
+        self.jobs: Dict[str, int] = {}
         self._session_seq = 0
 
     def create_session(self, role: str) -> str:
@@ -64,6 +67,9 @@ class ShoppingAppModel:
         entry = {"id": prod["id"], "name": prod["name"], "price": prod["price"], "qty": qty}
         cart.append(entry)
         return entry
+
+    def remove_from_cart(self, sid: str, product_id: str) -> None:
+        self.carts[sid] = [i for i in self.get_cart(sid) if i["id"] != product_id]
 
     def cart_summary(self, sid: str, role: str) -> Dict[str, Any]:
         cart = self.get_cart(sid)
@@ -119,6 +125,7 @@ def _page_shell(title: str, role: str, cart_count: int, body: str) -> bytes:
       <a href="/login">Sign In</a> |
       <a href="/cart">Shopping Cart ({cart_count})</a> |
       <a href="/checkout">Checkout</a> |
+      <a href="/orders">Orders</a> |
       <a href="/admin">Admin</a>
     </nav>
   </header>
@@ -130,7 +137,7 @@ def _page_shell(title: str, role: str, cart_count: int, body: str) -> bytes:
     return doc.encode("utf-8")
 
 
-def create_shopping_server(port: int = 0) -> Tuple[ThreadingHTTPServer, int]:
+def create_shopping_server(port: int = 0, external_quote_url: Optional[str] = None) -> Tuple[ThreadingHTTPServer, int]:
     """Starts the shopping website HTTP server on an ephemeral or given port."""
     model = ShoppingAppModel()
 
@@ -230,11 +237,23 @@ def create_shopping_server(port: int = 0) -> Tuple[ThreadingHTTPServer, int]:
                     rows = "<p>Your cart is empty.</p>"
                 else:
                     lis = "".join(
-                        f"<li>{html.escape(i['name'])} x{i['qty']} - ${i['price'] * i['qty']:.2f}</li>"
+                        f'<li>{html.escape(i["name"])} x{i["qty"]} - ${i["price"] * i["qty"]:.2f} '
+                        f'<form method="post" action="/cart/remove" style="display:inline">'
+                        f'<input type="hidden" name="product_id" value="{html.escape(i["id"])}" />'
+                        f'<button type="submit">Remove</button></form></li>'
                         for i in summary["items"]
                     )
                     rows = f"<ul>{lis}</ul><p>Subtotal: ${summary['subtotal']:.2f}</p><a href=\"/checkout\">Proceed to Checkout</a>"
                 self._send_html(200, _page_shell("Shopping Cart", role, summary["item_count"], rows), new_cookie)
+                return
+
+            if path == "/orders":
+                if not model.orders:
+                    body = "<p>No orders yet.</p>"
+                else:
+                    lis = "".join(f'<li>{html.escape(o["order_id"])} - {html.escape(o["status"])} - Total: ${o["total"]:.2f}</li>' for o in model.orders)
+                    body = f"<ul>{lis}</ul>"
+                self._send_html(200, _page_shell("Order History", role, summary["item_count"], body), new_cookie)
                 return
 
             if path == "/checkout":
@@ -255,8 +274,26 @@ def create_shopping_server(port: int = 0) -> Tuple[ThreadingHTTPServer, int]:
                     body = '<div role="alert">Access Denied: Admin privileges required.</div>'
                     self._send_html(403, _page_shell("Access Denied", role, summary["item_count"], body), new_cookie)
                     return
-                body = '<div role="status">Admin Inventory Panel</div>'
+                plist = "".join(f'<li>{html.escape(p["name"])} - ${p["price"]:.2f}</li>' for p in model.products)
+                body = (
+                    '<div role="status">Admin Inventory Panel</div>'
+                    '<form method="post" action="/admin/products">'
+                    '<label for="prod_name">Product Name</label><input id="prod_name" name="name" type="text" required />'
+                    '<label for="prod_price">Price</label><input id="prod_price" name="price" type="number" step="0.01" required />'
+                    '<button type="submit">Add Product</button></form>'
+                    f'<ul>{plist}</ul>'
+                )
                 self._send_html(200, _page_shell("Admin Panel", role, summary["item_count"], body), new_cookie)
+                return
+
+            if path == "/api/orders":
+                self._send_json(200, {"orders": model.orders}, new_cookie)
+                return
+
+            if path.startswith("/api/orders/"):
+                oid = path.split("/api/orders/", 1)[1]
+                order = next((o for o in model.orders if o["order_id"] == oid), None)
+                self._send_json(200 if order else 404, order or {"error": "Order not found"}, new_cookie)
                 return
 
             if path == "/api/products":
@@ -265,6 +302,16 @@ def create_shopping_server(port: int = 0) -> Tuple[ThreadingHTTPServer, int]:
 
             if path == "/api/cart":
                 self._send_json(200, summary, new_cookie)
+                return
+
+            if path.startswith("/api/jobs/"):
+                jid = path.split("/api/jobs/", 1)[1]
+                if jid not in model.jobs:
+                    self._send_json(404, {"error": "Job not found"}, new_cookie)
+                    return
+                model.jobs[jid] += 1
+                state = "completed" if model.jobs[jid] >= 2 else "pending"
+                self._send_json(200, {"job_id": jid, "status": state}, new_cookie)
                 return
 
             self._send_json(404, {"error": "Not found"}, new_cookie)
@@ -297,6 +344,11 @@ def create_shopping_server(port: int = 0) -> Tuple[ThreadingHTTPServer, int]:
                 self._redirect("/cart", new_cookie)
                 return
 
+            if path == "/cart/remove":
+                model.remove_from_cart(sid, str(params.get("product_id", "")))
+                self._redirect("/cart", new_cookie)
+                return
+
             if path == "/checkout":
                 promo = str(params.get("promo_code", ""))
                 status, payload = model.place_order(sid, role, promo)
@@ -324,6 +376,11 @@ def create_shopping_server(port: int = 0) -> Tuple[ThreadingHTTPServer, int]:
                 self._send_json(200, model.cart_summary(sid, role), new_cookie)
                 return
 
+            if path == "/api/cart/remove":
+                model.remove_from_cart(sid, str(params.get("product_id", "")))
+                self._send_json(200, model.cart_summary(sid, role), new_cookie)
+                return
+
             if path == "/api/checkout":
                 promo = str(params.get("promo_code", ""))
                 status, payload = model.place_order(sid, role, promo)
@@ -343,6 +400,39 @@ def create_shopping_server(port: int = 0) -> Tuple[ThreadingHTTPServer, int]:
                 self._send_json(201, new_p, new_cookie)
                 return
 
+            if path == "/admin/products":
+                if role != "ADMIN":
+                    self._send_html(403, _page_shell("Access Denied", role, summary["item_count"], '<div role="alert">Access Denied: Admin privileges required.</div>'), new_cookie)
+                    return
+                model.products.append({
+                    "id": f"item-{len(model.products) + 1}",
+                    "name": str(params.get("name", "New Item")),
+                    "price": float(params.get("price", 25.0)),
+                })
+                self._redirect("/admin", new_cookie)
+                return
+
+            if path == "/api/external/orders":
+                quote = {"price": 0.0}
+                if external_quote_url:
+                    with urllib.request.urlopen(f"{external_quote_url}/ext/quote", timeout=3) as resp:
+                        quote = json.loads(resp.read().decode("utf-8"))
+                jid = f"job-{len(model.jobs) + 1}"
+                model.jobs[jid] = 0
+                oid = str(params.get("order_id") or jid)
+                ext = {"job_id": jid, "order_id": oid, "customer_email": params.get("customer_email"), "quote": quote}
+                model.external_orders[oid] = ext
+                self._send_json(201, ext, new_cookie)
+                return
+
+            self._send_json(404, {"error": "Not found"}, new_cookie)
+
+        def do_PATCH(self) -> None:
+            path = urlparse(self.path).path
+            sid, role, new_cookie = self._get_sid_and_role()
+            if path.startswith("/api/external/orders/"):
+                self._send_json(403, {"error": "Externally mastered order cannot be modified locally"}, new_cookie)
+                return
             self._send_json(404, {"error": "Not found"}, new_cookie)
 
     server = ThreadingHTTPServer(("127.0.0.1", port), Handler)

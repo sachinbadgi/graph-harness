@@ -46,9 +46,9 @@ def test_a2_a3_inline_edge_rule_teardown_and_nonweb_adapters():
     )
     code = render_skeleton_test(skel)
     assert "subprocess.run(['echo', 'etl'], check=True)" in code
-    assert "to_pass(timeout=5000)" in code
+    assert "for _ in range(50):" in code and 'assert "done" in api.get("/jobs/1").text()' in code
     assert "assert (total > 0)" in code
-    assert 'page.request.post("/cleanup")' in code
+    assert 'api.post("/cleanup")' in code
 
 
 def test_a4_capture_text_and_a5_runtime_logger_and_a6_configs(tmp_path: Path):
