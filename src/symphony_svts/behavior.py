@@ -47,6 +47,11 @@ def _ensure_actor(actor: Optional[str], context: Dict[str, Any]) -> List[str]:
     return _login_role(actor, role_node, context)
 
 
+def _case_inputs(node: Dict[str, Any], context: Dict[str, Any]) -> Dict[str, Any]:
+    inp = (context.get("case_vars") or {}).get("inputs") or {}
+    return inp.get(node.get("id")) if isinstance(inp.get(node.get("id")), dict) else {k: v for k, v in inp.items() if not isinstance(v, dict)}
+
+
 @register_node_handler("ViewState")
 def default_viewstate_handler(node: Dict[str, Any], context: Dict[str, Any]) -> str:
     lines = _ensure_actor(node.get("actor") or context.pop("edge_actor", None), context)
@@ -56,14 +61,16 @@ def default_viewstate_handler(node: Dict[str, Any], context: Dict[str, Any]) -> 
     if route and route != routes.get(p):
         lines.append(f"{p}.goto({json.dumps(route)})")
         routes[p] = route
-    for label, val in node.get("fill", {}).items():
+    node_inp = _case_inputs(node, context)
+    fills = {**node.get("fill", {}), **{k: v for k, v in node_inp.items() if k in node.get("fill", {}) or "form" not in node}}
+    for label, val in fills.items():
         lines.append(f"{p}.get_by_label({json.dumps(label)}).fill({_fmt_captured(str(val))})")
     for label, val in node.get("select", {}).items():
         lines.append(f"{p}.get_by_label({json.dumps(label)}).select_option({_fmt_captured(str(val))})")
     if "form" in node:
         form = node["form"]
         for field in form.get("fields", []):
-            lines.append(f'{p}.get_by_label({json.dumps(field["label"])}).fill({_fmt_captured(str(field["value"]))})')
+            lines.append(f'{p}.get_by_label({json.dumps(field["label"])}).fill({_fmt_captured(str(node_inp.get(field["label"], field["value"])))})')
         if form.get("submit_button"):
             lines.append(f'{p}.get_by_role("button", name={json.dumps(form["submit_button"])}).click()')
     within_role = node.get("within_role", "listitem")
@@ -132,8 +139,7 @@ def default_endpoint_handler(node: Dict[str, Any], context: Dict[str, Any]) -> s
     cv = context.get("case_vars") or {}
     data_val = dict(node["data"]) if isinstance(node.get("data"), dict) else ({} if (cv.get("inputs") and method in ("post", "put", "patch")) else node.get("data"))
     if isinstance(data_val, dict):
-        inp = cv.get("inputs") or {}
-        node_inp = inp.get(node.get("id")) if isinstance(inp.get(node.get("id")), dict) else {k: v for k, v in inp.items() if not isinstance(v, dict)}
+        node_inp = _case_inputs(node, context)
         if node_inp:
             data_val.update(node_inp)
         if "boundary_value" in cv:

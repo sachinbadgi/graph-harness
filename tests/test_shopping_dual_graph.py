@@ -466,3 +466,68 @@ def test_live_shopping_enhanced_workflows_and_svts_features(playwright: Playwrig
             browser.close()
     finally:
         server.shutdown()
+
+
+def test_live_shopping_ui_only_mode_with_what_inputs(playwright: Playwright, tmp_path: Path):
+    """Live E2E: 100% UI-only mode (no APIs, no reset_endpoint) using What bindings[].inputs and dynamic_schema on ScreenStates."""
+    from symphony_svts.tooling.cli import main as cli_main
+
+    server, port = create_shopping_server(port=0)
+    base = f"http://127.0.0.1:{port}"
+    try:
+        spec_dir = tmp_path / "ui_only_shop"
+        spec_dir.mkdir()
+        (spec_dir / "how.yaml").write_text(
+            yaml.safe_dump({
+                "domain": "UiOnlyShopHow",
+                "base_url": base,
+                "nodes": [
+                    {"id": "Role_Admin", "type": "Role", "role": "ADMIN", "login_url": "/login", "login_button": "Sign In as Admin"},
+                    {"id": "How_AdminForm", "type": "ScreenState", "route": "/admin", "actor": "ADMIN", "form": {"fields": [{"label": "Product Name", "value": "Default"}, {"label": "Price", "value": "40.00"}], "submit_button": "Add Product"}, "expect_text": "Admin Inventory Panel"},
+                    {"id": "How_CatalogAdd", "type": "ScreenState", "route": "/", "click": "Add USB-C Hub to Cart", "expect_text": "USB-C Hub"},
+                    {"id": "How_Checkout", "type": "ScreenState", "route": "/checkout", "fill": {"Promo Code": ""}, "click": "Place Order", "expect_text": "Order Checkout"},
+                ],
+                "edges": [
+                    {"source": "Role_Admin", "target": "How_AdminForm", "edge_type": "UiActionEdge", "observable_delta": {"role": "status", "contains": "Admin Inventory Panel"}},
+                    {"source": "How_CatalogAdd", "target": "How_Checkout", "edge_type": "UiActionEdge"},
+                ],
+            }),
+            encoding="utf-8",
+        )
+        (spec_dir / "what.yaml").write_text(
+            yaml.safe_dump({
+                "nodes": [
+                    {"id": "Req_UiAdminDynamic", "type": "Requirement", "dynamic_schema": {"Product Name": "token"}},
+                    {"id": "Rule_UiPromoRejected", "type": "Rule"},
+                ],
+                "edges": [],
+                "bindings": [
+                    {"what_id": "Req_UiAdminDynamic", "how_targets": ["How_AdminForm"], "channel": "ui", "policy": "any_how"},
+                    {"what_id": "Rule_UiPromoRejected", "how_targets": ["How_CatalogAdd", "How_Checkout"], "channel": "ui", "policy": "any_how", "inputs": {"How_Checkout": {"Promo Code": "PROMO10"}}, "invariant": {"expect_alert": "Promo requires subtotal >= $50.00"}},
+                ],
+            }),
+            encoding="utf-8",
+        )
+        gen_dir = tmp_path / "gen_ui_only"
+        assert cli_main(["generate", str(spec_dir), "--out", str(gen_dir), "--strict"]) == 0
+        gen_files = sorted(gen_dir.glob("test_svts_*.py"))
+        assert gen_files
+        for gf in gen_files:
+            txt = gf.read_text(encoding="utf-8")
+            assert "page.request" not in txt and "api." not in txt
+
+        browser = playwright.chromium.launch()
+        try:
+            for gf in gen_files:
+                ns: dict = {}
+                exec(compile(gf.read_text(encoding="utf-8"), str(gf), "exec"), ns)
+                fn = next(v for k, v in ns.items() if k.startswith("test_svts_") and callable(v))
+                ctx = browser.new_context(base_url=base)
+                try:
+                    fn(ctx.new_page())
+                finally:
+                    ctx.close()
+        finally:
+            browser.close()
+    finally:
+        server.shutdown()

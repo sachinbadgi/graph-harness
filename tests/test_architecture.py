@@ -1455,6 +1455,23 @@ def test_dynamic_schema_propagates_generated_inputs():
     assert "@" in cases[0]["inputs"]["customer_email"] and len(cases[0]["inputs"]["order_id"]) >= 32
 
 
+def test_viewstate_handler_applies_case_vars_inputs_to_fill_and_form():
+    """default_viewstate_handler must apply case_vars.inputs to fill and form fields for UI-only parameterization."""
+    from symphony_svts.behavior import get_node_behavior
+
+    fill_code = get_node_behavior(
+        {"id": "V1", "type": "ScreenState", "fill": {"Promo Code": ""}},
+        {"case_vars": {"inputs": {"V1": {"Promo Code": "PROMO10"}}}},
+    )
+    assert 'get_by_label("Promo Code").fill("PROMO10")' in fill_code
+
+    form_code = get_node_behavior(
+        {"id": "V2", "type": "ScreenState", "form": {"fields": [{"label": "Product Name", "value": "Old"}], "submit_button": "Save"}},
+        {"case_vars": {"inputs": {"Product Name": "Dynamic Item"}}},
+    )
+    assert 'get_by_label("Product Name").fill("Dynamic Item")' in form_code and form_code.count("fill(") == 1
+
+
 
 
 
