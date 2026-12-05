@@ -23,6 +23,12 @@ def register_node_handler(node_type: str):
     return decorator
 
 
+def snapshot_handlers(): return dict(NODE_HANDLERS), dict(RELATION_HANDLERS)
+
+
+def restore_handlers(snap): NODE_HANDLERS.clear(); NODE_HANDLERS.update(snap[0]); RELATION_HANDLERS.clear(); RELATION_HANDLERS.update(snap[1])
+
+
 def _login_role(role_key: str, role_node: Dict[str, Any], context: Dict[str, Any]) -> List[str]:
     p = f"page_{role_key.lower()}" if context.get("multi_role") else "page"
     context["actor"], context["current_role"] = p, role_key
@@ -97,12 +103,18 @@ def default_viewstate_handler(node: Dict[str, Any], context: Dict[str, Any]) -> 
     return "\n".join(lines)
 
 
+NODE_HANDLERS["ScreenState"] = NODE_HANDLERS["ModalState"] = default_viewstate_handler
+
+
 @register_node_handler("Role")
 def default_role_handler(node: Dict[str, Any], context: Dict[str, Any]) -> str:
     if not (node.get("storage_state") or (node.get("login_url") and node.get("login_button"))):
         return ""
     role_key = node.get("role") or node["id"]
     return "\n".join(_login_role(role_key, node, context))
+
+
+NODE_HANDLERS["AuthSessionState"] = default_role_handler
 
 
 def _fmt_captured(text: str) -> str:

@@ -13,10 +13,12 @@ def lint_spec_directory(directory: str, pattern: str = "**/*.yaml") -> List[str]
     """Detects conflicting node definitions across modular story YAML files."""
     seen: Dict[str, Dict[str, Any]] = {}
     sources: Dict[str, Path] = {}
-    errors: List[str] = []
+    edges, bindings, errors = [], [], []
     for path in sorted(Path(directory).glob(pattern)):
         raw = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
         spec = DomainSpec(domain=raw.get("domain", path.stem), **{k: v for k, v in raw.items() if k != "domain"})
+        edges.extend((path, e) for e in spec.edges)
+        bindings.extend((path, b) for b in spec.bindings)
         for n in spec.nodes:
             nid = n["id"]
             if nid not in seen:
@@ -27,6 +29,13 @@ def lint_spec_directory(directory: str, pattern: str = "**/*.yaml") -> List[str]
                     if k in seen[nid] and k in n and seen[nid][k] != n[k]:
                         errors.append(f"{path}: Node '{nid}' conflicts on '{k}' ({seen[nid][k]!r} in {sources[nid]} vs {n[k]!r})")
                 seen[nid] = {**seen[nid], **n}
+            ntype = n.get("type")
+            if path.stem.startswith("how") and ntype in WHAT_TYPES:
+                errors.append(f"{path}: What node '{nid}' ({ntype}) in how spec")
+            elif path.stem.startswith("what") and ntype in HOW_TYPES:
+                errors.append(f"{path}: How node '{nid}' ({ntype}) in what spec")
+    errors.extend(f"{p}: Dangling edge {e.get('source')} -> {e.get('target')}" for p, e in edges if e.get("source") not in seen or e.get("target") not in seen)
+    errors.extend(f"{p}: Dangling binding {b.what_id} -> {b.how_targets}" for p, b in bindings if b.what_id not in seen or any(t not in seen for t in b.how_targets))
     return errors
 
 

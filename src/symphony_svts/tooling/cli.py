@@ -4,10 +4,9 @@ import argparse
 import json
 from pathlib import Path
 from typing import List, Optional
-import yaml
 
 from symphony_svts.codegen import compile_spec, generate_tests
-from symphony_svts.schema import DomainSpec, load_spec_directory
+from symphony_svts.schema import load_spec
 from symphony_svts.tooling.drift import detect_openapi_drift
 from symphony_svts.tooling.lint import generate_json_schema, lint_spec_directory
 from symphony_svts.tooling.report import compute_dual_coverage, write_svts_report
@@ -30,13 +29,10 @@ def main(argv: Optional[List[str]] = None) -> int:
         print("\n".join(errs) if errs else "OK")
         return 1 if errs else 0
     if args.cmd == "schema":
-        p = Path(args.spec)
-        spec = load_spec_directory(str(p)) if p.is_dir() else DomainSpec(**(yaml.safe_load(p.read_text(encoding="utf-8")) or {}))
-        print(generate_json_schema(spec, out_path=args.out))
+        print(generate_json_schema(load_spec(args.spec), out_path=args.out))
         return 0
     if args.cmd == "drift":
-        spec = DomainSpec(**(yaml.safe_load(Path(args.spec).read_text(encoding="utf-8")) or {}))
-        res = detect_openapi_drift(spec, json.loads(Path(args.openapi).read_text(encoding="utf-8")))
+        res = detect_openapi_drift(load_spec(args.spec), json.loads(Path(args.openapi).read_text(encoding="utf-8")))
         print(json.dumps(res, indent=2))
         return 1 if res["has_drift"] else 0
     if args.cmd == "coverage":
@@ -47,8 +43,7 @@ def main(argv: Optional[List[str]] = None) -> int:
         print(json.dumps(cov, indent=2))
         return 0
     if args.cmd == "scaffold-what":
-        how_spec = DomainSpec(**(yaml.safe_load(Path(args.how_spec).read_text(encoding="utf-8")) or {}))
-        scaffold_what_from_how(how_spec, out_path=args.out)
+        scaffold_what_from_how(load_spec(args.how_spec), out_path=args.out)
         return 0
     if args.cmd == "generate":
         generate_tests(args.spec, output_dir=args.out, strict=args.strict, coverage=args.coverage)

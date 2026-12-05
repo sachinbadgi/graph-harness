@@ -1,6 +1,6 @@
 """Layer 1: Knowledge Graph Engine built on networkx.DiGraph."""
 
-from typing import Any, Dict, List, Set, Tuple
+from typing import Any, Dict, List, Sequence, Tuple, Union
 import networkx as nx
 
 
@@ -59,16 +59,13 @@ def diagnose_failure(
     }
 
 
-def verify_liveness(g: nx.DiGraph, compliant_state: str) -> Dict[str, Any]:
+def verify_liveness(g: nx.DiGraph, compliant_state: Union[str, Sequence[str]]) -> Dict[str, Any]:
     """SVTS Spec v2.4: Proves liveness and absence of dead-end trap states using reachability."""
+    targets = [compliant_state] if isinstance(compliant_state, str) else list(compliant_state)
     sink_nodes = [n for n in g.nodes() if g.out_degree(n) == 0 and not g.nodes[n].get("is_terminal")]
-    can_reach = nx.ancestors(g, compliant_state) | {compliant_state} if compliant_state in g else set()
+    can_reach = set().union(*(nx.ancestors(g, t) | {t} for t in targets if t in g))
     unrecoverable = [n for n in g.nodes() if n not in can_reach]
-    return {
-        "is_live": len(sink_nodes) == 0 and len(unrecoverable) == 0,
-        "sink_nodes": sink_nodes,
-        "unrecoverable_states": unrecoverable,
-    }
+    return {"is_live": len(sink_nodes) == 0 and len(unrecoverable) == 0, "sink_nodes": sink_nodes, "unrecoverable_states": unrecoverable}
 
 
 def validate_entity_fsm(

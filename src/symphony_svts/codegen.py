@@ -9,12 +9,11 @@ from typing import Any, Dict, List, Optional, Tuple
 import uuid
 import warnings
 from jinja2 import Template
-import yaml
 
 from symphony_svts.behavior import get_node_behavior, get_relation_behavior
 from symphony_svts.dual_graph import HOW_TYPES, build_dual_kg, find_unbound_whats, minimize_dual_tests, propagate_what_meta
 from symphony_svts.graph import build_kg, verify_liveness
-from symphony_svts.schema import DomainSpec, load_spec_directory
+from symphony_svts.schema import DomainSpec, load_spec
 from symphony_svts.solver import TopologyPattern, TopologySkeleton, compute_prime_paths, minimize_tests, sample_topologies, synthesize_mcdc_2i, verify_state_observability
 
 TOPOLOGY_MARKERS = {"1p": "one_p", "2p": "two_p", "3p": "three_p", "2i": "two_i", "ip": "ip", "pi": "pi"}
@@ -41,9 +40,9 @@ def test_svts_{{ skeleton.topology.value }}_{{ safe_name }}({{ ((["new_context"]
     try:
 {% endif %}
 {% if reset_endpoint and needs_browser %}
-    page.request.post("{{ reset_endpoint }}")
+    page.request.post({{ reset_endpoint | tojson }})
 {% elif reset_endpoint and api_only %}
-        api.post("{{ reset_endpoint }}")
+        api.post({{ reset_endpoint | tojson }})
 {% endif %}
 {% for step in steps %}
 {% if step.code %}
@@ -162,7 +161,7 @@ def render_skeleton_test(skeleton: TopologySkeleton, reset_endpoint: Optional[st
     case_inv = (case_vars or {}).get("case_invariant")
     extra_invs = [{"invariant": case_inv}] if case_inv else [{"invariant": inv} for inv in skeleton.answer_set.get("merged_invariants", [])]
     merged_invs = [get_relation_behavior(item, ctx) for item in extra_invs]
-    edge_rules = [compile_rule_assertion(str(e.get("condition") or e.get("rule"))) for e in skeleton.step_edges if any(op in str(e.get("condition") or e.get("rule") or "") for op in ("==", "!=", "<", ">", " and ", " or "))]
+    edge_rules = [compile_rule_assertion(str(e.get("condition") or e.get("rule"))) for e in skeleton.step_edges if (e.get("condition") or e.get("rule"))]
     teardowns = [f'{"api" if api_only else "page.request"}.post({json.dumps(e["teardown_endpoint"])})' for e in skeleton.step_edges if e.get("teardown_endpoint")]
     barrier = "\n".join([b for b in [barrier, *merged_invs, *edge_rules] if b])
     marker = TOPOLOGY_MARKERS.get(skeleton.topology.value, skeleton.topology.value)
@@ -212,13 +211,12 @@ def _prime_skeletons(g: Any, existing: List[TopologySkeleton]) -> List[TopologyS
 
 def compile_spec(spec_path: str, strict: bool = False, coverage: str = "edge") -> Tuple[DomainSpec, List[TopologySkeleton], Dict[str, Any]]:
     """Loads spec YAML or directory, validates via Pydantic, builds KG, and synthesizes topologies per coverage policy."""
-    p = Path(spec_path)
-    spec = load_spec_directory(spec_path) if p.is_dir() else DomainSpec(**(yaml.safe_load(p.read_text(encoding="utf-8")) or {}))
+    spec = load_spec(spec_path, strict=strict)
     roles = {n.get("role") or n["id"]: n for n in spec.nodes if n.get("type") == "Role"}
     g = build_kg(spec.nodes, spec.edges, allow_cycles=True)
     obs = verify_state_observability(spec.nodes, spec.edges)
     terminals = [n["id"] for n in spec.nodes if n.get("is_terminal")]
-    live = verify_liveness(g, terminals[0]) if len(terminals) == 1 else {"is_live": True}
+    live = verify_liveness(g, terminals) if terminals else {"is_live": True}
     issues = ([f"silent transitions: {obs['silent_transitions']}"] if obs["silent_transitions"] else []) + (
         [f"liveness failure: {live}"] if not live["is_live"] else []
     )
@@ -234,12 +232,10 @@ def compile_spec(spec_path: str, strict: bool = False, coverage: str = "edge") -
         warnings.warn(msg, UserWarning, stacklevel=2)
     if spec.bindings and g_what is not None and g_how is not None:
         skels = sample_topologies(g_how)
-        selected = _prime_skeletons(g_how, skels) if coverage in ("prime", "full") else minimize_dual_tests(g_how, spec.bindings, skels, coverage=coverage)
-        return spec, propagate_what_meta(g_what, spec.bindings, selected), roles
+        sel = _prime_skeletons(g_how, skels) if coverage in ("prime", "full") else minimize_dual_tests(g_how, spec.bindings, skels, coverage=coverage)
+        return spec, propagate_what_meta(g_what, spec.bindings, sel), roles
     skels = sample_topologies(g)
-    if coverage in ("prime", "full"):
-        return spec, _prime_skeletons(g, skels), roles
-    return spec, minimize_tests(g, skels), roles
+    return spec, (_prime_skeletons(g, skels) if coverage in ("prime", "full") else minimize_tests(g, skels)), roles
 
 
 def generate_tests(spec_path: str, output_dir: str = "tests/", strict: bool = False, coverage: str = "edge") -> List[str]:

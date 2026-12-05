@@ -30,70 +30,62 @@ def build_dual_kg(spec: DomainSpec) -> Tuple[nx.DiGraph, nx.DiGraph]:
 
 def _skeleton_channel(skel: TopologySkeleton) -> str:
     has_ui = any(n.get("type") in ("ViewState", "ScreenState", "ModalState") for n in skel.step_nodes)
-    has_api = any(n.get("type") in ("Endpoint", "ApiEndpointState", "ExternalService") for n in skel.step_nodes)
+    has_api = any(n.get("type") in ("Endpoint", "ApiEndpointState", "ExternalService", "BatchJobState", "AsyncQueueState") for n in skel.step_nodes)
     return "hybrid" if (has_ui and has_api) else ("api" if has_api else "ui")
+
+
+def _ob_keys(b: BindingModel, coverage: str = "edge") -> Set[Tuple[str, str, str]]:
+    ch = "*" if (b.policy == "any_how" and coverage != "full") else b.channel
+    return {(b.what_id, t, ch) for t in b.how_targets} if b.policy == "all_variants" else {(b.what_id, "*", ch)}
+
+
+def match_binding(b: BindingModel, skel: TopologySkeleton, coverage: str = "edge") -> Set[Tuple[str, str, str]]:
+    """Returns obligation keys of BindingModel satisfied by skel."""
+    path_set, ch = set(skel.path), _skeleton_channel(skel)
+    if not (b.channel in (ch, "hybrid") or ch == "hybrid"):
+        return set()
+    b_ch = "*" if (b.policy == "any_how" and coverage != "full") else b.channel
+    if b.policy == "all_variants":
+        return {(b.what_id, t, b_ch) for t in b.how_targets if t in path_set}
+    return {(b.what_id, "*", b_ch)} if set(b.how_targets).issubset(path_set) else set()
 
 
 def minimize_dual_tests(
     g_how: nx.DiGraph, bindings: List[BindingModel], skeletons: List[TopologySkeleton], coverage: str = "edge"
 ) -> List[TopologySkeleton]:
     """Cost-weighted greedy set-cover over What obligations while retaining all PI barriers."""
-    def _ob_keys(b: BindingModel) -> Set[Tuple[str, str, str]]:
-        ch = "*" if (b.policy == "any_how" and coverage != "full") else b.channel
-        return {(b.what_id, t, ch) for t in b.how_targets} if b.policy == "all_variants" else {(b.what_id, "*", ch)}
-
-    obligations: Set[Tuple[str, str, str]] = set().union(*(_ob_keys(b) for b in bindings)) if bindings else set()
+    obligations: Set[Tuple[str, str, str]] = set().union(*(_ob_keys(b, coverage) for b in bindings)) if bindings else set()
     pi_skels = [s for s in skeletons if s.topology == TopologyPattern.PI]
     pi_edges = set().union(*(s.edges for s in pi_skels)) if pi_skels else set()
-    selected: List[TopologySkeleton] = list(pi_skels)
-    remaining: List[TopologySkeleton] = []
-    for skel in skeletons:
-        if skel.topology == TopologyPattern.PI:
-            continue
-        if "invariant" in skel.answer_set and not (skel.edges <= pi_edges):
-            selected.append(skel)
-        else:
-            remaining.append(skel)
+    selected = list(pi_skels) + [s for s in skeletons if s.topology != TopologyPattern.PI and "invariant" in s.answer_set and not (s.edges <= pi_edges)]
+    sel_set = set(selected)
+    remaining = [s for s in skeletons if s not in sel_set]
 
     def _matches(skel: TopologySkeleton) -> Tuple[List[BindingModel], Set[Tuple[str, str, str]]]:
-        path_set, ch = set(skel.path), _skeleton_channel(skel)
-        matched_b, keys = [], set()
-        for b in bindings:
-            if not (b.channel in (ch, "hybrid") or ch == "hybrid"):
-                continue
-            b_ch = "*" if (b.policy == "any_how" and coverage != "full") else b.channel
-            if b.policy == "all_variants":
-                hits = {(b.what_id, t, b_ch) for t in b.how_targets if t in path_set}
-                if hits:
-                    matched_b.append(b); keys |= hits
-            elif set(b.how_targets).issubset(path_set):
-                matched_b.append(b); keys.add((b.what_id, "*", b_ch))
-        return matched_b, keys
+        hits = [(b, k) for b in bindings if (k := match_binding(b, skel, coverage))]
+        return [b for b, _ in hits], set().union(*(k for _, k in hits)) if hits else set()
 
     for skel in selected:
         obligations -= _matches(skel)[1]
 
     while obligations and remaining:
-        scored = []
-        for skel in remaining:
-            matched, keys = _matches(skel)
-            gain = keys & obligations
-            if gain:
-                cost = max(g_how.edge_subgraph(skel.edges).size(weight="cost"), 1.0)
-                scored.append((len(gain) / cost, skel, matched, gain))
+        scored = [
+            (len(gain) / max(g_how.edge_subgraph(s.edges).size(weight="cost"), 1.0), s, matched, gain)
+            for s in remaining
+            for matched, keys in (_matches(s),)
+            if (gain := keys & obligations)
+        ]
         if not scored:
             break
         _, best, matched, gain = max(scored, key=lambda x: x[0])
-        gain_matched = [b for b in matched if _ob_keys(b) & gain]
+        gain_matched = [b for b in matched if _ob_keys(b, coverage) & gain]
         invs = [b.invariant for b in gain_matched if b.invariant and not b.inputs]
         if invs:
             best.answer_set["merged_invariants"] = invs
         what_cases = [{"inputs": b.inputs, "invariant": b.invariant} for b in gain_matched if b.inputs]
         if what_cases:
             best.answer_set["what_cases"] = what_cases
-        selected.append(best)
-        obligations -= gain
-        remaining.remove(best)
+        selected.append(best); obligations -= gain; remaining.remove(best)
     return selected
 
 

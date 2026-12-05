@@ -117,6 +117,14 @@ def merge_specs(*specs: DomainSpec, domain: str = "Domain", strict: bool = False
     )
 
 
+def load_spec(spec_path: str, domain: str = "Domain", strict: bool = False) -> DomainSpec:
+    """Loads a single YAML spec file or merges a directory of YAML specs."""
+    p = Path(spec_path)
+    if p.is_dir():
+        return load_spec_directory(str(p), domain=domain, strict=strict)
+    return DomainSpec(**(yaml.safe_load(p.read_text(encoding="utf-8")) or {}))
+
+
 def load_spec_directory(
     directory: str, domain: str = "Domain", pattern: str = "*.yaml", strict: bool = False
 ) -> DomainSpec:

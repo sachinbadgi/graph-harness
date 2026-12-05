@@ -6,6 +6,7 @@ import pytest
 import yaml
 
 from symphony_svts.codegen import TOPOLOGY_MARKERS, compile_spec, expand_skeleton_cases, generate_tests
+from symphony_svts.runtime import ExecutionTraceLogger
 from symphony_svts.schema import DomainSpec
 from symphony_svts.solver import TopologySkeleton
 
@@ -56,6 +57,11 @@ def pytest_addoption(parser: Any) -> None:
     parser.addoption("--coverage", action="store", default="edge", choices=["edge", "prime", "full"], help="Coverage policy: edge, prime, or full")
     parser.addoption("--check-drift", action="store", default=None, help="Path to OpenAPI JSON/YAML to check endpoint drift")
     parser.addoption("--out", action="store", default="tests/generated", help="Directory to save generated tests")
+    parser.addoption("--trace-out", action="store", default=None, help="Path to write JSONL execution trace logs")
+
+
+@pytest.fixture(scope="session")
+def svts_trace_logger(request: Any) -> ExecutionTraceLogger: return ExecutionTraceLogger(out_path=request.config.getoption("--trace-out"))
 
 
 def pytest_configure(config: Any) -> None:

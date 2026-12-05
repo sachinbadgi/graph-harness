@@ -1472,6 +1472,45 @@ def test_viewstate_handler_applies_case_vars_inputs_to_fill_and_form():
     assert 'get_by_label("Product Name").fill("Dynamic Item")' in form_code and form_code.count("fill(") == 1
 
 
+def test_all_how_types_have_registered_handlers():
+    """Every declared HOW_TYPES entry must have an explicit NODE_HANDLERS registration."""
+    from symphony_svts.behavior import NODE_HANDLERS
+    from symphony_svts.dual_graph import HOW_TYPES
+
+    assert HOW_TYPES <= set(NODE_HANDLERS.keys())
+
+
+def test_runtime_isolation():
+    """Layer 3 runtime trace logger must not depend on plugin, codegen, finance, or playwright."""
+    (
+        archrule("runtime_isolation")
+        .match("symphony_svts.runtime")
+        .should_not_import("symphony_svts.plugin", "symphony_svts.codegen", "symphony_svts.finance.*", "playwright.*")
+        .check("symphony_svts")
+    )
+
+
+def test_plugin_wires_execution_trace_logger():
+    """Layer 3 pytest plugin must wire ExecutionTraceLogger from runtime."""
+    import symphony_svts.plugin as plugin_mod
+
+    assert hasattr(plugin_mod, "svts_trace_logger") and hasattr(plugin_mod, "ExecutionTraceLogger")
+
+
+def test_lint_enforces_what_how_separation_and_referential_integrity(tmp_path: Path):
+    """lint_spec_directory must catch What/How mixing and dangling edge/binding references."""
+    from symphony_svts.tooling.lint import lint_spec_directory
+
+    (tmp_path / "how.yaml").write_text("nodes:\n  - {id: R1, type: Requirement}\n  - {id: V1, type: ViewState}\nedges:\n  - {source: V1, target: Missing}\n", encoding="utf-8")
+    (tmp_path / "what.yaml").write_text("nodes:\n  - {id: V2, type: ScreenState}\nedges: []\nbindings:\n  - {what_id: MissingWhat, how_targets: [V1]}\n", encoding="utf-8")
+    errs = lint_spec_directory(str(tmp_path))
+    assert any("What node 'R1'" in e for e in errs)
+    assert any("How node 'V2'" in e for e in errs)
+    assert any("Dangling edge" in e for e in errs)
+    assert any("Dangling binding" in e for e in errs)
+
+
+
 
 
 

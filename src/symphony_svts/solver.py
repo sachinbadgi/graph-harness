@@ -170,9 +170,9 @@ def compute_coverage(g: nx.DiGraph, skeletons: List[TopologySkeleton]) -> Dict[s
     }
 
 
-def compute_prime_paths(g: nx.DiGraph) -> List[List[str]]:
+def compute_prime_paths(g: nx.DiGraph, cutoff: int = 8) -> List[List[str]]:
     """SVTS Spec v2.4 (Ammann-Offutt): Computes maximal simple paths (Prime Paths)."""
-    prime = [p for s in g.nodes() for t in g.nodes() if s != t for p in nx.all_simple_paths(g, s, t)]
+    prime = [p for s in g.nodes() for t in g.nodes() if s != t for p in nx.all_simple_paths(g, s, t, cutoff=cutoff)]
     for c in nx.simple_cycles(g):
         for i in range(len(c)):
             rot = c[i:] + c[:i]
@@ -244,14 +244,14 @@ def verify_state_observability(
 
 
 def analyze_multidimensional_health(
-    nodes: List[Dict[str, Any]], edges: List[Dict[str, Any]], sod_config: Optional[Dict[str, Any]] = None
+    nodes: List[Dict[str, Any]], edges: List[Dict[str, Any]], sod_config: Optional[Dict[str, Any]] = None, cutoff: int = 8
 ) -> Dict[str, Any]:
     """Multi-perspective health scorecard for UI and Governance."""
     obs = verify_state_observability(nodes, edges)
     g = nx.DiGraph((e["source"], e["target"], e) for e in edges)
     g.add_nodes_from((n["id"], n) for n in nodes)
     sod_kw = sod_config or {}
-    sod_ok = all(verify_trajectory_sod(p, g, **sod_kw)["is_sod_compliant"] for r in g if g.in_degree(r) == 0 for s in g if r != s and g.out_degree(s) == 0 for p in nx.all_simple_paths(g, r, s))
+    sod_ok = all(verify_trajectory_sod(p, g, **sod_kw)["is_sod_compliant"] for r in g if g.in_degree(r) == 0 for s in g if r != s and g.out_degree(s) == 0 for p in nx.all_simple_paths(g, r, s, cutoff=cutoff))
     return {"ui_perspective": {"observability_score": obs["observability_score"], "silent_transitions": obs["silent_transitions"]}, "governance_perspective": {"is_four_eyes_sound": sod_ok}}
 
 
@@ -263,10 +263,11 @@ def verify_trajectory_sod(
     approval_keywords: Tuple[str, ...] = ("Approv", "Disburs"),
 ) -> Dict[str, Any]:
     """Verifies that an execution trajectory does not bypass Four-Eyes / SoD controls."""
-    roles = {str(d.get("role") or d.get("actor") or d.get("properties", {}).get("role")).upper() for d in ([g.nodes[n] for n in path if g and n in g] + [g[u][v] for u, v in zip(path, path[1:]) if g and g.has_edge(u, v)]) if d.get("role") or d.get("actor") or d.get("properties", {}).get("role")}
+    step_dicts = ([g.nodes[n] for n in path if g and n in g] + [g[u][v] for u, v in zip(path, path[1:]) if g and g.has_edge(u, v)])
+    roles = {str(d.get("role") or d.get("actor") or d.get("properties", {}).get("role")).upper() for d in step_dicts if d.get("role") or d.get("actor") or d.get("properties", {}).get("role")}
     has_maker = maker_role.upper() in roles or any(maker_role.capitalize() in n for n in path)
     has_checker = checker_role.upper() in roles or any(checker_role.capitalize() in n for n in path)
-    has_approval = any(kw in n for n in path for kw in approval_keywords)
+    has_approval = any(d.get("is_approval") or d.get("action_type") == "approval" for d in step_dicts) or any(kw in n for n in path for kw in approval_keywords)
     conflict = has_maker and has_approval and not has_checker
     return {"is_sod_compliant": not conflict, "path": path}
 
