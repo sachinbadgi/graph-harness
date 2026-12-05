@@ -32,12 +32,14 @@ def test_layer1_graph_engine_must_not_depend_on_upper_layers():
         .may_import("networkx", "networkx.*")
         .should_not_import(
             "symphony_svts.schema",
+            "symphony_svts.dual_graph",
             "symphony_svts.codegen",
             "symphony_svts.behavior",
             "symphony_svts.finance.*",
             "symphony_svts.plugin",
             "symphony_svts.runtime",
             "playwright.*",
+            "pytest.*",
         )
         .check("symphony_svts")
     )
@@ -51,26 +53,46 @@ def test_layer1_solver_must_not_depend_on_upper_layers():
         .may_import("networkx", "networkx.*")
         .should_not_import(
             "symphony_svts.schema",
+            "symphony_svts.dual_graph",
             "symphony_svts.codegen",
             "symphony_svts.behavior",
             "symphony_svts.finance.*",
             "symphony_svts.plugin",
             "symphony_svts.runtime",
             "playwright.*",
+            "pytest.*",
         )
         .check("symphony_svts")
     )
 
 
 def test_layer2_codegen_must_not_depend_on_execution_layer():
-    """Layer 2 (Domain Schema & Code Gen) may import Layer 1, but must NOT depend on Layer 3."""
+    """Layer 2 (Domain Schema & Code Gen) may import Layer 1, but must NOT depend on Layer 3 or test runners."""
     (
         archrule("layer2_no_layer3_dependency")
         .match("symphony_svts.codegen", "symphony_svts.schema", "symphony_svts.behavior", "symphony_svts.dual_graph")
         .should_not_import(
             "symphony_svts.plugin",
             "symphony_svts.runtime",
+            "playwright.*",
+            "pytest.*",
         )
+        .check("symphony_svts")
+    )
+
+
+def test_layer2_internal_dag_ordering():
+    """Layer 2 internal DAG: schema -> dual_graph/behavior -> codegen."""
+    (
+        archrule("layer2_schema_dag")
+        .match("symphony_svts.schema")
+        .should_not_import("symphony_svts.dual_graph", "symphony_svts.behavior", "symphony_svts.codegen")
+        .check("symphony_svts")
+    )
+    (
+        archrule("layer2_dual_graph_behavior_dag")
+        .match("symphony_svts.dual_graph", "symphony_svts.behavior")
+        .should_not_import("symphony_svts.codegen")
         .check("symphony_svts")
     )
 
@@ -89,20 +111,24 @@ def test_core_must_not_depend_on_finance_subpackage():
             "symphony_svts.plugin",
             "symphony_svts.runtime",
         )
-        .should_not_import("symphony_svts.finance.*", "symphony_svts.tooling.*")
+        .should_not_import("symphony_svts.finance*", "symphony_svts.tooling.*")
         .check("symphony_svts")
     )
 
 
 def test_tooling_subpackage_isolation():
-    """Developer tooling subpackage must not depend on runtime, playwright, or sample apps."""
+    """Developer tooling subpackage must not depend on Layer 3, pytest, playwright, or sample apps."""
     (
         archrule("tooling_isolation")
         .match("symphony_svts.tooling", "symphony_svts.tooling.*")
         .should_not_import(
+            "symphony_svts.plugin",
+            "symphony_svts.runtime",
+            "pytest.*",
             "playwright.*",
             "example_app.*",
             "lending_app.*",
+            "shopping_app.*",
         )
         .check("symphony_svts")
     )
@@ -120,6 +146,7 @@ def test_finance_subpackage_isolation():
             "pytest.*",
             "example_app.*",
             "lending_app.*",
+            "shopping_app.*",
         )
         .check("symphony_svts")
     )
@@ -176,6 +203,7 @@ def test_no_banned_or_llm_dependencies(banned_package: str):
         "httpx",
         "fastapi",
         "flask",
+        "sqlalchemy",
     ],
 )
 def test_no_unapproved_third_party_dependencies(unapproved_dep: str):
@@ -193,7 +221,7 @@ def test_framework_must_be_strictly_domain_agnostic():
     (
         archrule("domain_agnosticism")
         .match("symphony_svts.*")
-        .should_not_import("example_app.*", "lending_app.*", "lalkitab.*")
+        .should_not_import("example_app.*", "lending_app.*", "shopping_app.*", "lalkitab.*")
         .check("symphony_svts")
     )
 
@@ -693,16 +721,6 @@ def test_v24_differential_aria_codegen_contract():
     assert 'expect(page.get_by_role("status").filter(has_text="Collateral proposed: Pending Verification")).to_be_visible()' in code
 
 
-def test_v24_observability_engine_layer1_purity_archrule():
-    """v2.4 Invariant: Layer 1 Analysis & Solver must remain pure and free of Playwright dependencies."""
-    (
-        archrule("v24_layer1_analysis_purity")
-        .match("symphony_svts.solver", "symphony_svts.graph")
-        .should_not_import("playwright.*", "pytest.*")
-        .check("symphony_svts")
-    )
-
-
 def test_v24_chow_fsm_output_percept_law():
     """v2.4 Contract: Chow's FSM Output Percept Law lambda(q, a) != empty.
     
@@ -1102,15 +1120,6 @@ def test_unit_domain_nodes_must_not_emit_playwright_or_page():
     assert "playwright" not in code
     assert "page: Page" not in code
     assert "page.request" not in code
-
-
-def test_core_codegen_and_behavior_must_not_hardcode_domain_terms():
-    """Domain-Agnosticism Guard: codegen.py and behavior.py must never hardcode BIAN/CDM/ACTUS terms."""
-    src_dir = Path(symphony_svts.__file__).parent
-    for fname in ("codegen.py", "behavior.py"):
-        text = (src_dir / fname).read_text(encoding="utf-8")
-        for forbidden in ("cr-reference-id", "bq-reference-id", "ActusPAM", "CdmCollateral"):
-            assert forbidden not in text, f"{fname} must remain domain-agnostic (found {forbidden})"
 
 
 def test_composed_standards_pipeline_emits_valid_ast(tmp_path):

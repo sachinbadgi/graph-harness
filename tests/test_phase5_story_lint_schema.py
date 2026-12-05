@@ -55,3 +55,10 @@ def test_lint_spec_directory_and_generate_json_schema(tmp_path: Path):
     edge_props = schema["properties"]["edges"]["items"]["properties"]
     assert "Dash" in edge_props["source"]["enum"]
     assert "Dash" in edge_props["target"]["enum"]
+
+    generic_file = tmp_path / "build" / "generic-schema.json"
+    generic_written = generate_json_schema(clean_spec, out_path=str(generic_file), include_node_enums=False)
+    generic_schema = json.loads(generic_written.read_text(encoding="utf-8"))
+    generic_edge_props = generic_schema["properties"]["edges"]["items"]["properties"]
+    assert "enum" not in generic_edge_props["source"]
+    assert "enum" not in generic_edge_props["target"]

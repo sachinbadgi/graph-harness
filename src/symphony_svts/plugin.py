@@ -7,7 +7,7 @@ import yaml
 
 from symphony_svts.codegen import TOPOLOGY_MARKERS, compile_spec, expand_skeleton_cases, generate_tests
 from symphony_svts.runtime import ExecutionTraceLogger
-from symphony_svts.schema import DomainSpec
+from symphony_svts.schema import DomainSpec, detect_openapi_drift
 from symphony_svts.solver import TopologySkeleton
 
 
@@ -77,10 +77,9 @@ def pytest_configure(config: Any) -> None:
     if openapi_path:
         import json
         spec_obj, _, _ = compile_spec(spec_path, strict=False, coverage=coverage)
-        paths = json.loads(Path(openapi_path).read_text(encoding="utf-8")).get("paths", {})
-        missing = [n["endpoint"] for n in spec_obj.nodes if n.get("type") == "Endpoint" and not n.get("deferred") and n.get("endpoint") and n["endpoint"] not in paths]
-        if missing and strict:
-            raise ValueError(f"OpenAPI drift detected, missing paths: {missing}")
+        drift = detect_openapi_drift(spec_obj, json.loads(Path(openapi_path).read_text(encoding="utf-8")))
+        if drift["has_drift"] and strict:
+            raise ValueError(f"OpenAPI drift detected: {drift}")
     if config.getoption("--generate-only") or config.getoption("--emit-tests"):
         generate_tests(spec_path, output_dir=config.getoption("--out"), strict=strict, coverage=coverage)
         if config.getoption("--generate-only"):

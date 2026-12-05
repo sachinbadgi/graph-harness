@@ -80,3 +80,14 @@ def test_detect_openapi_drift_includes_edge_bound_endpoints_and_deduplicates():
     drift = detect_openapi_drift(spec, openapi)
     assert drift["missing_paths"] == ["/missing"]
     assert drift["undocumented_paths"] == []
+
+
+def test_detect_openapi_drift_covers_api_endpoint_state():
+    spec = DomainSpec(
+        domain="Shop",
+        nodes=[{"id": "ApiState", "type": "ApiEndpointState", "endpoint": "/cart/add", "method": "post"}],
+        edges=[],
+    )
+    drift = detect_openapi_drift(spec, {"paths": {"/health": {"get": {}}}})
+    assert drift["has_drift"] is True
+    assert drift["missing_paths"] == ["/cart/add"]

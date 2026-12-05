@@ -85,16 +85,13 @@ class EligibleCollateralSchedule:
 
     def is_eligible(self, asset: CollateralAsset) -> bool:
         """Evaluate if an asset satisfies all eligibility criteria."""
-        if asset.asset_class not in self.allowed_asset_classes:
+        if asset.asset_class not in self.allowed_asset_classes or asset.currency.upper() not in self.allowed_currencies:
             return False
 
-        if asset.currency.upper() not in self.allowed_currencies:
-            return False
-
-        if self.min_credit_rating and asset.credit_rating:
-            asset_tier = RATING_TIERS.get(asset.credit_rating.upper(), 0)
-            min_tier = RATING_TIERS.get(self.min_credit_rating, 0)
-            if asset_tier < min_tier:
+        if self.min_credit_rating:
+            if asset.asset_class in (AssetClass.SOVEREIGN_BOND, AssetClass.CORPORATE_BOND) and not asset.credit_rating:
+                return False
+            if asset.credit_rating and RATING_TIERS.get(asset.credit_rating.upper(), 0) < RATING_TIERS.get(self.min_credit_rating, 0):
                 return False
 
         return True

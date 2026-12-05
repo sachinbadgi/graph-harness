@@ -57,6 +57,25 @@ def test_cdm_collateral_eligibility():
     )
     assert schedule.is_eligible(junk_bond) is False
 
+    # 4. Unrated sovereign bond rejected, while unrated cash remains eligible
+    unrated_bond = CollateralAsset(
+        asset_id="UST-UNRATED",
+        asset_class=AssetClass.SOVEREIGN_BOND,
+        currency="USD",
+        market_value=Decimal("100000.00"),
+        credit_rating=None,
+    )
+    assert schedule.is_eligible(unrated_bond) is False
+
+    unrated_cash = CollateralAsset(
+        asset_id="CASH-USD-0",
+        asset_class=AssetClass.CASH,
+        currency="USD",
+        market_value=Decimal("100000.00"),
+        credit_rating=None,
+    )
+    assert schedule.is_eligible(unrated_cash) is True
+
 
 def test_cdm_haircut_matrix_and_net_valuation():
     """Verify haircut discounts are applied deterministically to compute net collateral value."""

@@ -12,28 +12,7 @@ from pytest_archon import archrule
 
 
 # ─────────────────────────────────────────────────────────────────────────────
-# 1. CORE ENGINE DECOUPLING & DOMAIN AGNOSTICISM
-# ─────────────────────────────────────────────────────────────────────────────
-
-def test_core_framework_must_not_depend_on_finance_layer():
-    """Core framework (Layers 1, 2, 3) must remain strictly domain-agnostic and never import finance."""
-    (
-        archrule("core_finance_isolation")
-        .match(
-            "symphony_svts.graph",
-            "symphony_svts.solver",
-            "symphony_svts.schema",
-            "symphony_svts.codegen",
-            "symphony_svts.behavior",
-            "symphony_svts.plugin",
-        )
-        .should_not_import("symphony_svts.finance*")
-        .check("symphony_svts")
-    )
-
-
-# ─────────────────────────────────────────────────────────────────────────────
-# 2. STANDARDS ADAPTERS ISOLATION (Single Responsibility)
+# 1. STANDARDS ADAPTERS ISOLATION (Single Responsibility)
 # ─────────────────────────────────────────────────────────────────────────────
 
 def test_financial_adapters_layer_isolation():
@@ -64,32 +43,7 @@ def test_financial_adapters_layer_isolation():
 
 
 # ─────────────────────────────────────────────────────────────────────────────
-# 3. ZERO-LLM PURITY & LEAN DEPENDENCY BUDGET
-# ─────────────────────────────────────────────────────────────────────────────
-
-def test_finance_layer_must_not_import_llm_or_unapproved_libs():
-    """Finance extension must adhere to the strict zero-LLM determinism policy."""
-    (
-        archrule("finance_zero_llm_purity")
-        .match("symphony_svts.finance.*")
-        .should_not_import(
-            "openai*",
-            "anthropic*",
-            "langchain*",
-            "torch*",
-            "transformers*",
-            "fastapi*",
-            "flask*",
-            "sqlalchemy*",
-            "requests*",
-            "httpx*",
-        )
-        .check("symphony_svts")
-    )
-
-
-# ─────────────────────────────────────────────────────────────────────────────
-# 4. FORMAL STANDARDS BOUNDARY MATRIX INVARIANTS
+# 2. FORMAL STANDARDS BOUNDARY MATRIX INVARIANTS
 # ─────────────────────────────────────────────────────────────────────────────
 
 def test_standards_boundary_matrix_invariants():

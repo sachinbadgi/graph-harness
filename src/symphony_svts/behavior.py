@@ -135,7 +135,7 @@ def _fmt_expr(val: Any) -> str:
 def _json_get(path: str) -> str:
     if "." not in path:
         return f"payload.get({json.dumps(path)})"
-    return f'__import__("functools").reduce(lambda d, k: d.get(k) if isinstance(d, dict) else None, {json.dumps(path.split("."))}, payload)'
+    return f'functools.reduce(lambda d, k: d.get(k) if isinstance(d, dict) else None, {json.dumps(path.split("."))}, payload)'
 
 
 @register_node_handler("Endpoint")
@@ -194,7 +194,7 @@ def default_async_queue_handler(node: Dict[str, Any], context: Dict[str, Any]) -
     url = _fmt_captured(node.get("poll_endpoint", "/api/state"))
     exp = json.dumps(node.get("expect_status_text", "completed"))
     iters = max(1, int(node.get("timeout_ms", 5000)) // 100)
-    return f"for _ in range({iters}):\n    if {exp} in {req}.get({url}).text(): break\n    __import__('threading').Event().wait(0.1)\nassert {exp} in {req}.get({url}).text()"
+    return f"for _ in range({iters}):\n    if {exp} in {req}.get({url}).text(): break\n    threading.Event().wait(0.1)\nassert {exp} in {req}.get({url}).text()"
 
 
 @register_node_handler("ExternalService")

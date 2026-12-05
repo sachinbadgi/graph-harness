@@ -17,7 +17,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     parser = argparse.ArgumentParser(prog="symphony-svts")
     sub = parser.add_subparsers(dest="cmd", required=True)
     p_lint = sub.add_parser("lint"); p_lint.add_argument("directory")
-    p_sch = sub.add_parser("schema"); p_sch.add_argument("spec"); p_sch.add_argument("--out", default="build/spec-schema.json")
+    p_sch = sub.add_parser("schema"); p_sch.add_argument("spec"); p_sch.add_argument("--out", default="build/spec-schema.json"); p_sch.add_argument("--generic", action="store_true")
     p_dr = sub.add_parser("drift"); p_dr.add_argument("spec"); p_dr.add_argument("openapi")
     p_sc = sub.add_parser("scaffold"); p_sc.add_argument("openapi"); p_sc.add_argument("--out", default=None)
     p_sw = sub.add_parser("scaffold-what"); p_sw.add_argument("how_spec"); p_sw.add_argument("--out", default=None)
@@ -29,7 +29,7 @@ def main(argv: Optional[List[str]] = None) -> int:
         print("\n".join(errs) if errs else "OK")
         return 1 if errs else 0
     if args.cmd == "schema":
-        print(generate_json_schema(load_spec(args.spec), out_path=args.out))
+        print(generate_json_schema(load_spec(args.spec), out_path=args.out, include_node_enums=not args.generic))
         return 0
     if args.cmd == "drift":
         res = detect_openapi_drift(load_spec(args.spec), json.loads(Path(args.openapi).read_text(encoding="utf-8")))

@@ -16,23 +16,19 @@ def _flatten_properties(node: Dict[str, Any]) -> Dict[str, Any]:
 
 class NodeModel(BaseModel):
     """Represents a vertex in the requirements knowledge graph."""
-
     id: str
     type: str = "ViewState"
     properties: Dict[str, Any] = Field(default_factory=dict)
-
     model_config = {"extra": "allow"}
 
 
 class EdgeModel(BaseModel):
     """Represents a directed transition or relational constraint."""
-
     source: str
     target: str
     relation: str = "TRANSITIONS_TO"
     constraints: Dict[str, Any] = Field(default_factory=dict)
     invariant: Optional[Dict[str, Any]] = None
-
     model_config = {"extra": "allow"}
 
 
@@ -125,12 +121,17 @@ def load_spec(spec_path: str, domain: str = "Domain", strict: bool = False) -> D
     return DomainSpec(**(yaml.safe_load(p.read_text(encoding="utf-8")) or {}))
 
 
-def load_spec_directory(
-    directory: str, domain: str = "Domain", pattern: str = "*.yaml", strict: bool = False
-) -> DomainSpec:
+def load_spec_directory(directory: str, domain: str = "Domain", pattern: str = "**/*.yaml", strict: bool = False) -> DomainSpec:
     """Aggregates modular YAML specification files from a directory (supports glob patterns)."""
-    specs = [
-        DomainSpec(**{"domain": domain, **(yaml.safe_load(p.read_text(encoding="utf-8")) or {})})
-        for p in sorted(Path(directory).glob(pattern))
-    ]
+    specs = [DomainSpec(**{"domain": domain, **(yaml.safe_load(p.read_text(encoding="utf-8")) or {})}) for p in sorted(Path(directory).glob(pattern))]
     return merge_specs(*specs, domain=domain, strict=strict)
+
+
+def detect_openapi_drift(spec: DomainSpec, openapi: Dict[str, Any]) -> Dict[str, Any]:
+    """Compares spec Endpoint/ApiEndpointState nodes and edge-bound endpoints against OpenAPI paths."""
+    paths: Dict[str, Dict[str, Any]] = openapi.get("paths", {})
+    items = [n for n in spec.nodes if n.get("type") in ("Endpoint", "ApiEndpointState")] + [e for e in spec.edges if e.get("endpoint")]
+    pairs = list(dict.fromkeys((it["endpoint"], str(it.get("method", "get" if "type" in it else "post")).lower()) for it in items if not it.get("deferred") and it.get("endpoint")))
+    missing = list(dict.fromkeys(ep for ep, _ in pairs if ep not in paths))
+    mismatches = [{"endpoint": ep, "expected": m, "available": sorted(k.lower() for k in paths[ep])} for ep, m in pairs if ep in paths and m not in {k.lower() for k in paths[ep]}]
+    return {"has_drift": bool(missing or mismatches), "missing_paths": missing, "method_mismatches": mismatches, "undocumented_paths": sorted(p for p in paths if p not in {ep for ep, _ in pairs})}
