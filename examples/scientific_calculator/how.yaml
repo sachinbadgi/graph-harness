@@ -1,0 +1,134 @@
+# Structural How Graph for Scientific Calculator (with W3C ARIA component contract)
+domain: "ScientificCalculatorHow"
+base_url: "http://127.0.0.1:8000"
+reset_endpoint: "/reset"
+
+nodes:
+  - id: How_CalcHome
+    type: ScreenState
+    route: "/"
+    aria_snapshot: |
+      - heading "Scientific Calculator" [level=1]
+      - textbox "Expression"
+      - group "Scientific Functions":
+        - button "sin"
+        - button "cos"
+        - button "tan"
+        - button "sqrt"
+        - button "log"
+        - button "ln"
+        - button "pi"
+        - button "e"
+      - group "Keypad":
+        - button "7"
+        - button "8"
+        - button "9"
+        - button "/"
+        - button "4"
+        - button "5"
+        - button "6"
+        - button "*"
+        - button "1"
+        - button "2"
+        - button "3"
+        - button "-"
+        - button "0"
+        - button "."
+        - button "("
+        - button ")"
+        - button "+"
+        - button "Evaluate"
+        - button "Clear History"
+
+  - id: How_UiCalculate
+    type: ScreenState
+    route: "/"
+    form:
+      fields:
+        - label: "Expression"
+          value: "2 + 3 * 4"
+      submit_button: "Evaluate"
+
+  - id: How_UiKeypadSin
+    type: ScreenState
+    route: "/"
+    click: "sin"
+
+  - id: How_UiClearHistory
+    type: ScreenState
+    route: "/"
+    click: "Clear History"
+
+  - id: How_ApiEval
+    type: ApiEndpointState
+    endpoint: "/api/eval"
+    method: "post"
+    data:
+      expression: "2 + 3 * 4"
+
+  - id: How_ApiEvalError
+    type: ApiEndpointState
+    endpoint: "/api/eval"
+    method: "post"
+    data:
+      expression: "10 / 0"
+    expect_status: 400
+
+  - id: How_ApiHistory
+    type: ApiEndpointState
+    endpoint: "/api/history"
+    method: "get"
+
+  - id: How_ApiReset
+    type: ApiEndpointState
+    endpoint: "/reset"
+    method: "post"
+
+edges:
+  - source: How_CalcHome
+    target: How_UiCalculate
+    edge_type: UiActionEdge
+    relation: TRANSITIONS_TO
+    observable_delta:
+      role: heading
+      contains: "Scientific Calculator"
+
+  - source: How_CalcHome
+    target: How_UiKeypadSin
+    edge_type: UiActionEdge
+    relation: TRANSITIONS_TO
+    observable_delta:
+      role: heading
+      contains: "Scientific Calculator"
+
+  - source: How_CalcHome
+    target: How_UiClearHistory
+    edge_type: UiActionEdge
+    relation: TRANSITIONS_TO
+    observable_delta:
+      role: heading
+      contains: "Scientific Calculator"
+
+  - source: How_ApiEval
+    target: How_ApiHistory
+    edge_type: ApiCallEdge
+    relation: CALLS_API
+    observable_delta:
+      role: heading
+      contains: "Scientific Calculator"
+
+  - source: How_ApiHistory
+    target: How_ApiReset
+    edge_type: ApiCallEdge
+    relation: CALLS_API
+    observable_delta:
+      role: heading
+      contains: "Scientific Calculator"
+
+  - source: How_ApiHistory
+    target: How_ApiEvalError
+    edge_type: ApiCallEdge
+    relation: CALLS_API
+    observable_delta:
+      role: heading
+      contains: "Scientific Calculator"

@@ -1,0 +1,224 @@
+# What Graph for Scientific Calculator (Clean business rules + UI intent)
+# Composes with examples/scientific_calculator/how.yaml without modifying How.
+domain: "ScientificCalculatorWhat"
+
+nodes:
+  - id: Req_LoadCalculator
+    type: Requirement
+  - id: Req_UiEvaluateExpression
+    type: Requirement
+  - id: Req_UiScientificKeypad
+    type: Requirement
+  - id: Req_UiClearHistory
+    type: Requirement
+  - id: Rule_ArithmeticPrecedence
+    type: Rule
+  - id: Rule_ParenthesesGrouping
+    type: Rule
+  - id: Rule_TrigSinZero
+    type: Rule
+  - id: Rule_TrigCosZero
+    type: Rule
+  - id: Rule_SqrtAndPower
+    type: Rule
+  - id: Rule_LogBase10
+    type: Rule
+  - id: Rule_NaturalLog
+    type: Rule
+  - id: Rule_DivisionByZeroError
+    type: Rule
+  - id: Rule_DomainErrorNegativeSqrt
+    type: Rule
+  - id: Rule_InvalidSyntaxError
+    type: Rule
+  - id: Req_HistoryRecordsEval
+    type: Requirement
+  - id: Req_ResetClearsHistory
+    type: Requirement
+
+edges:
+  - source: Req_LoadCalculator
+    target: Req_UiEvaluateExpression
+    relation: REQUIRES
+  - source: Req_UiEvaluateExpression
+    target: Req_UiScientificKeypad
+    relation: REQUIRES
+  - source: Req_UiScientificKeypad
+    target: Req_UiClearHistory
+    relation: REQUIRES
+  - source: Req_LoadCalculator
+    target: Rule_ArithmeticPrecedence
+    relation: ENFORCES
+  - source: Rule_ArithmeticPrecedence
+    target: Req_HistoryRecordsEval
+    relation: REQUIRES
+  - source: Req_HistoryRecordsEval
+    target: Req_ResetClearsHistory
+    relation: REQUIRES
+
+bindings:
+  - what_id: Req_LoadCalculator
+    how_targets: ["How_CalcHome"]
+    channel: ui
+    policy: all_variants
+    invariant:
+      expect_text: "Scientific Calculator"
+
+  - what_id: Req_UiEvaluateExpression
+    how_targets: ["How_UiCalculate"]
+    channel: ui
+    policy: all_variants
+    invariant:
+      expect_text: "14"
+
+  - what_id: Req_UiScientificKeypad
+    how_targets: ["How_UiKeypadSin"]
+    channel: ui
+    policy: all_variants
+    invariant:
+      expect_text: "Scientific Calculator"
+
+  - what_id: Req_UiClearHistory
+    how_targets: ["How_UiClearHistory"]
+    channel: ui
+    policy: all_variants
+    invariant:
+      expect_text: "No history"
+
+  - what_id: Rule_ArithmeticPrecedence
+    how_targets: ["How_ApiEval"]
+    channel: api
+    policy: all_variants
+    inputs:
+      How_ApiEval:
+        expression: "2 + 3 * 4"
+    invariant:
+      expect_status: 200
+      assert_payload:
+        result: 14
+
+  - what_id: Rule_ParenthesesGrouping
+    how_targets: ["How_ApiEval"]
+    channel: api
+    policy: all_variants
+    inputs:
+      How_ApiEval:
+        expression: "(2 + 3) * 4"
+    invariant:
+      expect_status: 200
+      assert_payload:
+        result: 20
+
+  - what_id: Rule_TrigSinZero
+    how_targets: ["How_ApiEval"]
+    channel: api
+    policy: all_variants
+    inputs:
+      How_ApiEval:
+        expression: "sin(0)"
+    invariant:
+      expect_status: 200
+      assert_payload:
+        result: 0.0
+
+  - what_id: Rule_TrigCosZero
+    how_targets: ["How_ApiEval"]
+    channel: api
+    policy: all_variants
+    inputs:
+      How_ApiEval:
+        expression: "cos(0)"
+    invariant:
+      expect_status: 200
+      assert_payload:
+        result: 1.0
+
+  - what_id: Rule_SqrtAndPower
+    how_targets: ["How_ApiEval"]
+    channel: api
+    policy: all_variants
+    inputs:
+      How_ApiEval:
+        expression: "sqrt(16) + pow(2, 3)"
+    invariant:
+      expect_status: 200
+      assert_payload:
+        result: 12.0
+
+  - what_id: Rule_LogBase10
+    how_targets: ["How_ApiEval"]
+    channel: api
+    policy: all_variants
+    inputs:
+      How_ApiEval:
+        expression: "log(100)"
+    invariant:
+      expect_status: 200
+      assert_payload:
+        result: 2.0
+
+  - what_id: Rule_NaturalLog
+    how_targets: ["How_ApiEval"]
+    channel: api
+    policy: all_variants
+    inputs:
+      How_ApiEval:
+        expression: "ln(e)"
+    invariant:
+      expect_status: 200
+      assert_payload:
+        result: 1.0
+
+  - what_id: Rule_DivisionByZeroError
+    how_targets: ["How_ApiEvalError"]
+    channel: api
+    policy: all_variants
+    inputs:
+      How_ApiEvalError:
+        expression: "10 / 0"
+    invariant:
+      expect_status: 400
+      assert_payload:
+        error: "division_by_zero"
+
+  - what_id: Rule_DomainErrorNegativeSqrt
+    how_targets: ["How_ApiEvalError"]
+    channel: api
+    policy: all_variants
+    inputs:
+      How_ApiEvalError:
+        expression: "sqrt(-1)"
+    invariant:
+      expect_status: 400
+      assert_payload:
+        error: "domain_error"
+
+  - what_id: Rule_InvalidSyntaxError
+    how_targets: ["How_ApiEvalError"]
+    channel: api
+    policy: all_variants
+    inputs:
+      How_ApiEvalError:
+        expression: "2 + * 3"
+    invariant:
+      expect_status: 400
+      assert_payload:
+        error: "invalid_expression"
+
+  - what_id: Req_HistoryRecordsEval
+    how_targets: ["How_ApiEval", "How_ApiHistory"]
+    channel: api
+    policy: all_variants
+    invariant:
+      expect_status: 200
+      assert_payload:
+        count: 1
+
+  - what_id: Req_ResetClearsHistory
+    how_targets: ["How_ApiHistory", "How_ApiReset"]
+    channel: api
+    policy: all_variants
+    invariant:
+      expect_status: 200
+      assert_payload:
+        status: "reset"
