@@ -1,0 +1,379 @@
+domain: "CommercialLendingHow"
+base_url: "http://127.0.0.1:8000"
+reset_endpoint: "/reset"
+
+nodes:
+  - id: Role_Maker
+    type: Role
+    role: MAKER
+    login_url: "/login"
+    login_button: "Sign In as Maker (Lending Operations)"
+
+  - id: Role_Checker
+    type: Role
+    role: CHECKER
+    login_url: "/login"
+    login_button: "Sign In as Checker (Credit Risk Officer)"
+
+  - id: How_Cockpit
+    type: ScreenState
+    route: "/dashboard"
+    expect_text: "Commercial Lending & Collateral Cockpit"
+
+  - id: How_CockpitCured
+    type: ScreenState
+    route: "/dashboard?status=cured"
+    expect_text: "Covenant Restored"
+
+  - id: How_Logout
+    type: ScreenState
+    route: "/logout"
+    expect_text: "Institutional Lending Portal - Sign In"
+
+  - id: How_ApiOpenApi
+    type: ApiEndpointState
+    endpoint: "/openapi.json"
+    method: "get"
+    expect_status: 200
+    assert_payload:
+      openapi: "3.0.3"
+
+  - id: How_ApiState
+    type: ApiEndpointState
+    endpoint: "/api/state"
+    method: "get"
+    expect_status: 200
+    assert_payload:
+      margin_region_state: "HEALTHY"
+
+  - id: How_ApiDrawdown
+    type: ApiEndpointState
+    endpoint: "/drawdown"
+    method: "post"
+    expect_status: 200
+
+  - id: How_ApiShock
+    type: ApiEndpointState
+    endpoint: "/shock"
+    method: "post"
+    expect_status: 200
+
+  - id: How_ApiRepay
+    type: ApiEndpointState
+    endpoint: "/loan/repay"
+    method: "post"
+    data:
+      amount: "500000.00"
+    expect_status: 200
+
+  - id: How_ApiDrawdownPropose
+    type: ApiEndpointState
+    endpoint: "/loan/drawdown/propose"
+    method: "post"
+    allowed_roles: ["MAKER"]
+    expect_status: 200
+
+  - id: How_ApiDrawdownAuthorize
+    type: ApiEndpointState
+    endpoint: "/loan/drawdown/authorize"
+    method: "post"
+    allowed_roles: ["CHECKER"]
+    expect_status: 200
+
+  - id: How_ApiDrawdownReject
+    type: ApiEndpointState
+    endpoint: "/loan/drawdown/authorize"
+    method: "post"
+    data:
+      action: "reject"
+      reason: "Insufficient documentation"
+    expect_status: 200
+
+  - id: How_ApiDrawdownCancel
+    type: ApiEndpointState
+    endpoint: "/loan/drawdown/cancel"
+    method: "post"
+    allowed_roles: ["MAKER"]
+    expect_status: 200
+
+  - id: How_ApiCollateralCreate
+    type: ApiEndpointState
+    endpoint: "/collateral/create"
+    method: "post"
+    data:
+      asset_id: "UST-10Y-02"
+      asset_class: "SOVEREIGN_BOND"
+      currency: "USD"
+      market_value: "1000000.00"
+      credit_rating: "AAA"
+    expect_status: 200
+
+  - id: How_ApiStateAfterCollateral
+    type: ApiEndpointState
+    endpoint: "/api/state"
+    method: "get"
+    expect_status: 200
+
+  - id: How_ApiCollateralPropose
+    type: ApiEndpointState
+    endpoint: "/collateral/propose"
+    method: "post"
+    allowed_roles: ["MAKER"]
+    data:
+      asset_id: "UST-5Y-02"
+      asset_class: "SOVEREIGN_BOND"
+      currency: "USD"
+      market_value: "500000.00"
+      credit_rating: "AAA"
+    expect_status: 200
+
+  - id: How_ApiCollateralAuthorize
+    type: ApiEndpointState
+    endpoint: "/collateral/authorize"
+    method: "post"
+    allowed_roles: ["CHECKER"]
+    expect_status: 200
+
+  - id: How_ApiCollateralCancel
+    type: ApiEndpointState
+    endpoint: "/collateral/cancel"
+    method: "post"
+    allowed_roles: ["MAKER"]
+    expect_status: 200
+
+  - id: How_ApiReleasePropose
+    type: ApiEndpointState
+    endpoint: "/collateral/release/propose"
+    method: "post"
+    allowed_roles: ["MAKER"]
+    data:
+      asset_id: "UST-5Y-001"
+    expect_status: 200
+
+  - id: How_ApiReleaseAuthorize
+    type: ApiEndpointState
+    endpoint: "/collateral/release/authorize"
+    method: "post"
+    allowed_roles: ["CHECKER"]
+    expect_status: 200
+
+  - id: How_ApiValuationRetry
+    type: ApiEndpointState
+    endpoint: "/collateral/valuation/retry"
+    method: "post"
+    expect_status: 200
+
+  - id: How_ApiValuationRetrySecond
+    type: ApiEndpointState
+    endpoint: "/collateral/valuation/retry"
+    method: "post"
+    expect_status: 200
+
+  - id: How_ApiStateEscalated
+    type: ApiEndpointState
+    endpoint: "/api/state"
+    method: "get"
+    expect_status: 200
+    assert_payload:
+      margin_region_state: "ESCALATED_RISK_REVIEW"
+      valuation_retries: 2
+
+  - id: How_ApiValuationResolve
+    type: ApiEndpointState
+    endpoint: "/collateral/valuation/escalate/resolve"
+    method: "post"
+    allowed_roles: ["CHECKER"]
+    expect_status: 200
+
+edges:
+  - source: Role_Maker
+    target: How_Cockpit
+    edge_type: UiActionEdge
+    relation: TRANSITIONS_TO
+
+  - source: How_Cockpit
+    target: How_Logout
+    edge_type: UiActionEdge
+    relation: TRANSITIONS_TO
+
+  - source: How_Cockpit
+    target: How_ApiOpenApi
+    edge_type: ApiCallEdge
+    relation: CALLS_API
+
+  - source: How_Cockpit
+    target: How_ApiState
+    edge_type: ApiCallEdge
+    relation: CALLS_API
+
+  - source: Role_Checker
+    target: How_ApiDrawdown
+    edge_type: ApiCallEdge
+    relation: CALLS_API
+
+  - source: How_ApiDrawdown
+    target: How_ApiState
+    edge_type: ApiCallEdge
+    relation: CALLS_API
+
+  - source: How_ApiDrawdown
+    target: How_ApiShock
+    edge_type: ApiCallEdge
+    relation: CALLS_API
+
+  - source: How_ApiShock
+    target: How_ApiRepay
+    edge_type: ApiCallEdge
+    relation: CALLS_API
+
+  - source: How_ApiRepay
+    target: How_CockpitCured
+    edge_type: UiActionEdge
+    relation: TRANSITIONS_TO
+
+  - source: Role_Maker
+    target: How_ApiDrawdownPropose
+    edge_type: ApiCallEdge
+    relation: CALLS_API
+
+  - source: Role_Checker
+    target: How_ApiDrawdownPropose
+    relation: BLOCKED_BY
+    invariant:
+      expect_status: 403
+
+  - source: How_ApiDrawdownPropose
+    target: How_ApiDrawdownAuthorize
+    edge_type: ApiCallEdge
+    relation: CALLS_API
+    actor: CHECKER
+
+  - source: How_ApiDrawdownPropose
+    target: How_ApiDrawdownReject
+    edge_type: ApiCallEdge
+    relation: CALLS_API
+    actor: CHECKER
+
+  - source: Role_Maker
+    target: How_ApiDrawdownAuthorize
+    relation: BLOCKED_BY
+    invariant:
+      expect_status: 403
+
+  - source: How_ApiDrawdownPropose
+    target: How_ApiDrawdownCancel
+    edge_type: ApiCallEdge
+    relation: CALLS_API
+    actor: MAKER
+
+  - source: Role_Checker
+    target: How_ApiDrawdownCancel
+    relation: BLOCKED_BY
+    invariant:
+      expect_status: 403
+
+  - source: Role_Maker
+    target: How_ApiCollateralCreate
+    edge_type: ApiCallEdge
+    relation: CALLS_API
+
+  - source: How_ApiCollateralCreate
+    target: How_ApiStateAfterCollateral
+    edge_type: ApiCallEdge
+    relation: CALLS_API
+
+  - source: Role_Maker
+    target: How_ApiCollateralPropose
+    edge_type: ApiCallEdge
+    relation: CALLS_API
+
+  - source: Role_Checker
+    target: How_ApiCollateralPropose
+    relation: BLOCKED_BY
+    invariant:
+      expect_status: 403
+
+  - source: How_ApiCollateralPropose
+    target: How_ApiCollateralAuthorize
+    edge_type: ApiCallEdge
+    relation: CALLS_API
+    actor: CHECKER
+
+  - source: Role_Maker
+    target: How_ApiCollateralAuthorize
+    relation: BLOCKED_BY
+    invariant:
+      expect_status: 403
+
+  - source: How_ApiCollateralPropose
+    target: How_ApiCollateralCancel
+    edge_type: ApiCallEdge
+    relation: CALLS_API
+    actor: MAKER
+
+  - source: Role_Checker
+    target: How_ApiCollateralCancel
+    relation: BLOCKED_BY
+    invariant:
+      expect_status: 403
+
+  - source: Role_Maker
+    target: How_ApiReleasePropose
+    edge_type: ApiCallEdge
+    relation: CALLS_API
+
+  - source: How_ApiDrawdown
+    target: How_ApiReleasePropose
+    edge_type: ApiCallEdge
+    relation: CALLS_API
+    actor: MAKER
+
+  - source: How_ApiReleasePropose
+    target: How_ApiStateAfterCollateral
+    edge_type: ApiCallEdge
+    relation: CALLS_API
+
+  - source: Role_Checker
+    target: How_ApiReleasePropose
+    relation: BLOCKED_BY
+    invariant:
+      expect_status: 403
+
+  - source: How_ApiReleasePropose
+    target: How_ApiReleaseAuthorize
+    edge_type: ApiCallEdge
+    relation: CALLS_API
+    actor: CHECKER
+
+  - source: Role_Maker
+    target: How_ApiReleaseAuthorize
+    relation: BLOCKED_BY
+    invariant:
+      expect_status: 403
+
+  - source: How_ApiShock
+    target: How_ApiValuationRetry
+    edge_type: ApiCallEdge
+    relation: CALLS_API
+
+  - source: How_ApiValuationRetry
+    target: How_ApiValuationRetrySecond
+    edge_type: ApiCallEdge
+    relation: CALLS_API
+
+  - source: How_ApiValuationRetrySecond
+    target: How_ApiStateEscalated
+    edge_type: ApiCallEdge
+    relation: CALLS_API
+
+  - source: How_ApiValuationRetrySecond
+    target: How_ApiValuationResolve
+    edge_type: ApiCallEdge
+    relation: CALLS_API
+    actor: CHECKER
+
+  - source: Role_Maker
+    target: How_ApiValuationResolve
+    relation: BLOCKED_BY
+    invariant:
+      expect_status: 403

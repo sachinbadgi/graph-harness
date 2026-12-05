@@ -21,6 +21,7 @@ class BianOperation:
     summary: str
     control_record: Optional[str] = None
     behavior_qualifier: Optional[str] = None
+    expect_status: int = 200
 
 
 @dataclass
@@ -34,53 +35,30 @@ class BianServiceDomain:
 
     def to_symphony_spec(self) -> DomainSpec:
         """Convert BIAN service domain operations and CRs into a SYMPHONY-SVTS DomainSpec."""
-        safe_domain_id = "".join(c for c in self.name if c.isalnum())
-        nodes: List[NodeModel] = [
-            NodeModel(
-                id=safe_domain_id,
-                type="ServiceDomain",
-                description=self.description,
-                version=self.version,
-            )
-        ]
-
+        sid = "".join(c for c in self.name if c.isalnum())
+        nodes: List[NodeModel] = [NodeModel(id=sid, type="ServiceDomain", description=self.description, version=self.version), NodeModel(id=f"{sid}_Session", type="AuthSessionState")]
         edges: List[EdgeModel] = []
         seen_crs: set = set()
+        ep_ids: List[str] = []
 
         for op in self.operations:
             cr_name = op.control_record or "ControlRecord"
             cr_id = f"CR_{cr_name}"
-
             if cr_id not in seen_crs:
-                nodes.append(
-                    NodeModel(
-                        id=cr_id,
-                        type="ControlRecord",
-                        name=cr_name,
-                        service_domain=safe_domain_id,
-                    )
-                )
+                nodes.append(NodeModel(id=cr_id, type="ControlRecord", name=cr_name, service_domain=sid))
                 seen_crs.add(cr_id)
-                # Link Service Domain to its Control Record
-                edges.append(
-                    EdgeModel(
-                        source=safe_domain_id,
-                        target=cr_id,
-                        relation="HAS_CONTROL_RECORD",
-                    )
-                )
+                edges.append(EdgeModel(source=sid, target=cr_id, relation="HAS_CONTROL_RECORD"))
 
-            op_relation, ep_id = op.operation_id.upper(), f"{safe_domain_id}_{op.operation_id}"
+            op_rel, ep_id = op.operation_id.upper(), f"{sid}_{op.operation_id}"
+            ep_ids.append(ep_id)
             ep_extra = {"cardinality": "1:N", "min_items": 0} if op.behavior_qualifier else {"cardinality": "1:1", "min_items": 1, "max_items": 1}
-            nodes.append(NodeModel(id=ep_id, type="Endpoint", method=op.http_method.lower(), endpoint=op.path, **ep_extra))
-            edges.append(EdgeModel(source=safe_domain_id, target=cr_id, relation=op_relation, method=op.http_method, path=op.path))
-            edges.append(EdgeModel(source=cr_id, target=ep_id, relation=op_relation, **ep_extra))
+            nodes.append(NodeModel(id=ep_id, type="Endpoint", method=op.http_method.lower(), endpoint=op.path, expect_status=op.expect_status, **ep_extra))
+            edges.append(EdgeModel(source=sid, target=cr_id, relation=op_rel, method=op.http_method, path=op.path))
+            edges.append(EdgeModel(source=cr_id, target=ep_id, relation=op_rel, edge_type="ApiCallEdge", **ep_extra))
+            edges.append(EdgeModel(source=f"{sid}_Session", target=ep_id, relation="CALLS_API", edge_type="ApiCallEdge"))
 
-        return DomainSpec(
-            domain=self.name,
-            nodes=[n.model_dump() for n in nodes],
-            edges=[e.model_dump() for e in edges],
-        )
+        bindings = [{"what_id": sid, "how_targets": ep_ids, "channel": "api", "policy": "all_variants"}] if ep_ids else []
+        return DomainSpec(domain=self.name, nodes=[n.model_dump() for n in nodes], edges=[e.model_dump() for e in edges], bindings=bindings)
 
 
 def parse_bian_openapi(spec_path: Union[str, Path]) -> BianServiceDomain:
@@ -123,6 +101,7 @@ def parse_bian_openapi(spec_path: Union[str, Path]) -> BianServiceDomain:
                     elif not cr_name:
                         cr_name = tag.strip()
 
+            codes = [int(c) for c in details.get("responses", {}) if str(c).isdigit() and 200 <= int(c) < 400]
             operations.append(
                 BianOperation(
                     operation_id=op_id,
@@ -131,6 +110,7 @@ def parse_bian_openapi(spec_path: Union[str, Path]) -> BianServiceDomain:
                     summary=summary,
                     control_record=cr_name,
                     behavior_qualifier=bq_name,
+                    expect_status=codes[0] if codes else 200,
                 )
             )
 

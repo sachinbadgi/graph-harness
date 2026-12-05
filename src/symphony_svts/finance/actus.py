@@ -245,4 +245,5 @@ def load_actus_event_spec(json_path: str) -> "DomainSpec":
         for ev in events
     ]
     edges = [{"source": "ACTUS_Contract_Lifecycle", "target": f"ACTUS_{ev['acronym']}", "relation": "PERMITS_EVENT"} for ev in events]
-    return DomainSpec(domain="ACTUS_Events", nodes=nodes, edges=edges)
+    bindings = [{"what_id": "ACTUS_Contract_Lifecycle", "how_targets": [f"ACTUS_{ev['acronym']}" for ev in events], "channel": "api", "policy": "any_how"}] if events else []
+    return DomainSpec(domain="ACTUS_Events", nodes=nodes, edges=edges, bindings=bindings)

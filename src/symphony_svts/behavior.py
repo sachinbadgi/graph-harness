@@ -135,7 +135,7 @@ def _fmt_expr(val: Any) -> str:
 def _json_get(path: str) -> str:
     if "." not in path:
         return f"payload.get({json.dumps(path)})"
-    return f'functools.reduce(lambda d, k: d.get(k) if isinstance(d, dict) else None, {json.dumps(path.split("."))}, payload)'
+    return f'__import__("functools").reduce(lambda d, k: d.get(k) if isinstance(d, dict) else None, {json.dumps(path.split("."))}, payload)'
 
 
 @register_node_handler("Endpoint")

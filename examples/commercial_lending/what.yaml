@@ -1,0 +1,216 @@
+domain: "CommercialLendingWhat"
+
+nodes:
+  - id: CorporateLoan
+    type: ServiceDomain
+    standard: BIAN
+
+  - id: DisbursedLoanActive
+    type: ContractState
+    standard: ACTUS
+
+  - id: LoanDisbursementGate
+    type: ConvergenceGate
+    standard: FINOS_CDM
+
+  - id: Req_CockpitAndLogout
+    type: Requirement
+  - id: Req_OpenApiAndState
+    type: Requirement
+  - id: Req_DrawdownShockRepay
+    type: Requirement
+  - id: Req_DrawdownDualControl
+    type: Requirement
+  - id: Rule_DrawdownRejected
+    type: Rule
+  - id: Req_DrawdownCancel
+    type: Requirement
+  - id: Req_CollateralCreateValid
+    type: Requirement
+  - id: Rule_CollateralRejectIneligible
+    type: Rule
+  - id: Req_CollateralDualControl
+    type: Requirement
+  - id: Req_CollateralCancel
+    type: Requirement
+  - id: Req_ReleaseDualControl
+    type: Requirement
+  - id: Rule_BlockedReleaseOnLtvBreach
+    type: Rule
+  - id: Req_ValuationRetryAndEscalateResolve
+    type: Requirement
+  - id: Req_ValuationResolve
+    type: Requirement
+  - id: Rule_UiDrawdownAndCure
+    type: Rule
+
+edges:
+  - source: CorporateLoan
+    target: LoanDisbursementGate
+    relation: ENFORCES
+  - source: LoanDisbursementGate
+    target: DisbursedLoanActive
+    relation: REQUIRES
+
+bindings:
+  - what_id: CorporateLoan
+    how_targets: ["How_Cockpit", "How_ApiState"]
+    channel: hybrid
+    policy: any_how
+    invariant:
+      expect_status: 200
+      assert_payload:
+        margin_region_state: "HEALTHY"
+
+  - what_id: Rule_UiDrawdownAndCure
+    how_targets: ["How_ApiDrawdown", "How_ApiShock", "How_ApiRepay", "How_CockpitCured"]
+    channel: hybrid
+    policy: any_how
+    invariant:
+      expect_text: "Covenant Restored"
+
+  - what_id: DisbursedLoanActive
+    how_targets: ["Role_Checker", "How_ApiDrawdown", "How_ApiState"]
+    channel: api
+    policy: any_how
+    invariant:
+      expect_status: 200
+      assert_payload:
+        covenant.current_ltv: "0.6803"
+        loan.status: "ACTIVE PERFORMING"
+
+  - what_id: LoanDisbursementGate
+    how_targets: ["Role_Checker", "How_ApiDrawdown", "How_ApiShock"]
+    channel: api
+    policy: any_how
+    invariant:
+      expect_status: 200
+
+  - what_id: Req_CockpitAndLogout
+    how_targets: ["Role_Maker", "How_Cockpit", "How_Logout"]
+    channel: ui
+    policy: any_how
+
+  - what_id: Req_OpenApiAndState
+    how_targets: ["How_Cockpit", "How_ApiOpenApi"]
+    channel: hybrid
+    policy: any_how
+    invariant:
+      expect_status: 200
+      assert_payload:
+        openapi: "3.0.3"
+
+  - what_id: Req_DrawdownShockRepay
+    how_targets: ["How_ApiDrawdown", "How_ApiShock", "How_ApiRepay"]
+    channel: api
+    policy: any_how
+    invariant:
+      expect_status: 200
+
+  - what_id: Req_DrawdownDualControl
+    how_targets: ["Role_Maker", "How_ApiDrawdownPropose", "How_ApiDrawdownAuthorize"]
+    channel: api
+    policy: any_how
+    invariant:
+      expect_status: 200
+
+  - what_id: Rule_DrawdownRejected
+    how_targets: ["Role_Maker", "How_ApiDrawdownPropose", "How_ApiDrawdownReject"]
+    channel: api
+    policy: any_how
+    invariant:
+      expect_status: 200
+
+  - what_id: Req_DrawdownCancel
+    how_targets: ["Role_Maker", "How_ApiDrawdownPropose", "How_ApiDrawdownCancel"]
+    channel: api
+    policy: any_how
+    invariant:
+      expect_status: 200
+
+  - what_id: Req_CollateralCreateValid
+    how_targets: ["Role_Maker", "How_ApiCollateralCreate", "How_ApiStateAfterCollateral"]
+    channel: api
+    policy: any_how
+    inputs:
+      How_ApiCollateralCreate:
+        asset_id: "UST-10Y-02"
+        asset_class: "SOVEREIGN_BOND"
+        currency: "USD"
+        market_value: "1000000.00"
+        credit_rating: "AAA"
+    invariant:
+      expect_status: 200
+      assert_payload:
+        collateral.total_net_value: "3920000.00"
+
+  - what_id: Rule_CollateralRejectIneligible
+    how_targets: ["Role_Maker", "How_ApiCollateralCreate", "How_ApiStateAfterCollateral"]
+    channel: api
+    policy: any_how
+    inputs:
+      How_ApiCollateralCreate:
+        asset_id: "JGB-10Y-01"
+        asset_class: "SOVEREIGN_BOND"
+        currency: "JPY"
+        market_value: "500000.00"
+        credit_rating: "CCC"
+    invariant:
+      expect_status: 200
+      assert_payload:
+        collateral.total_net_value: "2940000.00"
+
+  - what_id: Req_CollateralDualControl
+    how_targets: ["Role_Maker", "How_ApiCollateralPropose", "How_ApiCollateralAuthorize"]
+    channel: api
+    policy: any_how
+    invariant:
+      expect_status: 200
+
+  - what_id: Req_CollateralCancel
+    how_targets: ["Role_Maker", "How_ApiCollateralPropose", "How_ApiCollateralCancel"]
+    channel: api
+    policy: any_how
+    invariant:
+      expect_status: 200
+
+  - what_id: Req_ReleaseDualControl
+    how_targets: ["Role_Maker", "How_ApiReleasePropose", "How_ApiReleaseAuthorize"]
+    channel: api
+    policy: any_how
+    invariant:
+      expect_status: 200
+
+  - what_id: Rule_BlockedReleaseOnLtvBreach
+    how_targets: ["Role_Checker", "How_ApiDrawdown", "How_ApiReleasePropose", "How_ApiStateAfterCollateral"]
+    channel: api
+    policy: any_how
+    invariant:
+      expect_status: 200
+      assert_payload:
+        pending_releases: []
+        collateral.total_net_value: "2940000.00"
+
+  - what_id: Req_ValuationRetryAndEscalateResolve
+    how_targets: ["How_ApiShock", "How_ApiValuationRetry", "How_ApiValuationRetrySecond", "How_ApiStateEscalated"]
+    channel: api
+    policy: any_how
+    invariant:
+      expect_status: 200
+      assert_payload:
+        margin_region_state: "ESCALATED_RISK_REVIEW"
+        valuation_retries: 2
+
+  - what_id: Req_ValuationResolve
+    how_targets: ["How_ApiShock", "How_ApiValuationRetry", "How_ApiValuationRetrySecond", "How_ApiValuationResolve"]
+    channel: api
+    policy: any_how
+    invariant:
+      expect_status: 200
+
+  - what_id: Rule_UiDrawdownAndCure
+    how_targets: ["How_ApiDrawdown", "How_ApiShock", "How_ApiRepay", "How_CockpitCured"]
+    channel: hybrid
+    policy: any_how
+    invariant:
+      expect_text: "Covenant Restored"

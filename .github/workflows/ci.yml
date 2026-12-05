@@ -1,0 +1,36 @@
+name: SYMPHONY-SVTS CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install dependencies
+        run: python -m pip install -e .
+      - name: Lint and enforce 100% dual-graph coverage
+        run: |
+          python -m symphony_svts.tooling.cli lint examples/shopping
+          python -m symphony_svts.tooling.cli lint examples/commercial_lending
+          python -c "
+          import json, subprocess, sys
+          for spec in ('examples/shopping', 'examples/commercial_lending'):
+              out = subprocess.check_output([sys.executable, '-m', 'symphony_svts.tooling.cli', 'coverage', spec], text=True)
+              cov = json.loads(out)
+              assert cov['unbound_whats'] == [], f'{spec}: unbound_whats={cov[\"unbound_whats\"]}'
+              for k in ('binding_satisfaction', 'how_node_coverage', 'how_edge_coverage', 'rbac_matrix_coverage'):
+                  assert cov[k] == 1.0, f'{spec}: {k}={cov[k]}'
+          "
+      - name: Generate spec-driven tests
+        run: |
+          python -m symphony_svts.tooling.cli generate examples/shopping --out build/generated_shopping
+          python -m symphony_svts.tooling.cli generate examples/commercial_lending --out build/generated_lending
+      - name: Run architecture, finance, and core framework tests
+        run: pytest tests/test_architecture.py tests/test_finance_architecture.py tests/test_finance_bian.py tests/test_finance_actus.py tests/test_finance_cdm.py tests/test_finance_dispatcher.py tests/test_framework_refinements.py tests/test_dual_graph_optimization.py -q

@@ -19,19 +19,21 @@ def compute_dual_coverage(spec: DomainSpec, skeletons: List[TopologySkeleton]) -
         for b in spec.bindings
         if not (_ob_keys(b) <= set().union(*(match_binding(b, s) for s in skeletons)))
     ]
-    cov_nodes = ({n for s in skeletons for n in s.path} & set(g_how.nodes())) if skeletons else set()
-    cov_edges = ({e for s in skeletons for e in s.edges} & set(g_how.edges())) if skeletons else set()
+    how_nodes, how_edges = set(g_how.nodes()), set(g_how.edges())
+    cov_nodes = {n for s in skeletons for n in s.path} & how_nodes
+    cov_edges = {e for s in skeletons for e in s.edges} & how_edges
     roles = [n.get("role") or n["id"] for n in spec.nodes if n.get("type") == "Role"]
     restricted = [n["id"] for n in spec.nodes if n.get("type") in ("Endpoint", "ApiEndpointState") and n.get("allowed_roles")]
     rbac_pairs = {(r, ep) for r in roles for ep in restricted}
-    rbac_cov = {(r, ep) for s in skeletons for r in {n.get("role") or n["id"] for n in s.step_nodes if n.get("type") == "Role"} for ep in {n["id"] for n in s.step_nodes if n.get("type") in ("Endpoint", "ApiEndpointState")} if (r, ep) in rbac_pairs}
-    n_b, n_n, n_e, n_r = len(spec.bindings), g_how.number_of_nodes(), g_how.number_of_edges(), len(rbac_pairs)
+    rbac_cov = ({(n.get("role") or n["id"], ep["id"]) for s in skeletons for n in s.step_nodes if n.get("type") == "Role" for ep in s.step_nodes}
+                | {(e["actor"], e["target"]) for s in skeletons for e in s.step_edges if e.get("actor")}) & rbac_pairs
+    n_b, n_n, n_e, n_r = len(spec.bindings), len(how_nodes), len(how_edges), len(rbac_pairs)
     return {
         "what_nodes": g_what.number_of_nodes(), "unbound_whats": find_unbound_whats(g_what, spec.bindings),
         "binding_satisfaction": (n_b - len(unsat)) / n_b if n_b else 1.0, "unsatisfied_bindings": unsat,
-        "how_node_coverage": len(cov_nodes) / n_n if n_n else 1.0, "uncovered_how_nodes": sorted(set(g_how.nodes()) - cov_nodes),
-        "how_edge_coverage": len(cov_edges) / n_e if n_e else 1.0, "uncovered_how_edges": sorted(list(set(g_how.edges()) - cov_edges)),
-        "rbac_matrix_coverage": len(rbac_cov) / n_r if n_r else 1.0, "rbac_gaps": sorted(list(rbac_pairs - rbac_cov)),
+        "how_node_coverage": len(cov_nodes) / n_n if n_n else 1.0, "uncovered_how_nodes": sorted(how_nodes - cov_nodes),
+        "how_edge_coverage": len(cov_edges) / n_e if n_e else 1.0, "uncovered_how_edges": sorted(how_edges - cov_edges),
+        "rbac_matrix_coverage": len(rbac_cov) / n_r if n_r else 1.0, "rbac_gaps": sorted(rbac_pairs - rbac_cov),
     }
 
 
@@ -42,9 +44,12 @@ def write_svts_report(
     out_dir: str = "build/reports",
 ) -> Dict[str, Path]:
     """Writes svts-report.json and svts-report.html with Story/Binding <-> Edge <-> Test traceability."""
-    g = build_kg(spec.nodes, spec.edges, allow_cycles=True)
-    roots = [n for n in g if g.in_degree(n) == 0]
-    diags = {fn: diagnose_failure(g, fn, roots[0]) for fn in (failed_nodes or []) if roots and fn in g}
+    diags: Dict[str, Any] = {}
+    if failed_nodes:
+        g = build_kg(spec.nodes, spec.edges, allow_cycles=True)
+        roots = [n for n in g if g.in_degree(n) == 0]
+        if roots:
+            diags = {fn: diagnose_failure(g, fn, roots[0]) for fn in failed_nodes if fn in g}
     cov = compute_dual_coverage(spec, skeletons)
     rows = [
         {"test": f"test_svts_{s.topology.value}_{s.name}", "topology": s.topology.value, "path": s.path, "edges": [list(e) for e in s.edges]}

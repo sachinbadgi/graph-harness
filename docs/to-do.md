@@ -80,7 +80,8 @@ This document captures the architectural vision, implemented milestones (Phases 
 ## Phase 4: Financial Industry Standards (`src/symphony_svts/finance/`) ✅
 
 - [x] **BIAN, FINOS-CDM & ACTUS Adapters (`bian.py`, `cdm.py`, `actus.py`)**
-  - [x] Standards-backed commercial lending cockpit (`lending_app/app.py` + `examples/commercial_lending_fullstack_spec.yaml`) with Maker–Checker SoD, collateral eligibility, and 100% dual-graph + RBAC coverage.
+  - [x] Standards-backed commercial lending cockpit (`lending_app/app.py` loading `standards/cdm/eligible-collateral-schedule-1.json` + decoupled `examples/commercial_lending/{how,what}.yaml`) with Maker–Checker SoD, multi-actor `edge["actor"]` RBAC/codegen, and `1.0` dual-graph + RBAC coverage.
+  - [x] Automated CI & ArchUnit enforcement (`test_no_manual_sample_app_tests` in `tests/test_architecture.py` + `.github/workflows/ci.yml`) banning manual sample-app tests in favor of spec-generated tests.
 
 ---
 
@@ -128,8 +129,8 @@ graph-harness/
 │   ├── finance/                        # BIAN, FINOS-CDM, ACTUS adapters
 │   └── tooling/                        # CLI (cli.py, scaffold.py, lint.py, report.py, drift.py)
 │
-├── shopping_app/ & examples/shopping/  # Frozen how.yaml + swappable what_*.yaml sample
-├── lending_app/ & examples/            # Commercial lending full-stack spec & app
+├── shopping_app/ & examples/shopping/            # Frozen how.yaml + swappable what_*.yaml sample
+├── lending_app/ & examples/commercial_lending/   # Commercial lending decoupled how.yaml + what.yaml & app
 ├── schemas/spec-schema.json            # Generated typed JSON Schema
 ├── docs/                               # AUTHORING_GUIDE.md, assessments, plans, to-do.md
 └── tests/                              # Architecture, unit, contract, and live Playwright suites

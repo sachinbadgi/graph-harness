@@ -1519,6 +1519,27 @@ def test_lint_enforces_what_how_separation_and_referential_integrity(tmp_path: P
     assert any("Dangling binding" in e for e in errs)
 
 
+def test_no_manual_sample_app_tests():
+    """Enforce that no manual sample-app tests exist in tests/; app E2E tests must be spec-generated."""
+    import ast
+
+    tests_dir = Path(__file__).parent
+    banned_modules = {"lending_app", "shopping_app", "example_app"}
+    violations = []
+    for py_file in sorted(tests_dir.glob("test_*.py")):
+        tree = ast.parse(py_file.read_text(encoding="utf-8"), filename=str(py_file))
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Import):
+                for alias in node.names:
+                    if alias.name.split(".")[0] in banned_modules:
+                        violations.append(f"{py_file.name}: imports {alias.name}")
+            elif isinstance(node, ast.ImportFrom) and node.module:
+                if node.module.split(".")[0] in banned_modules:
+                    violations.append(f"{py_file.name}: imports from {node.module}")
+    assert not violations, "Manual sample-app tests are banned; generate them from YAML specs:\n" + "\n".join(violations)
+
+
+
 
 
 

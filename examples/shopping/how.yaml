@@ -130,6 +130,75 @@ nodes:
       id: "item-99"
       name: "Monitor Stand"
 
+  - id: How_UiOrdersEmpty
+    type: ScreenState
+    route: "/orders"
+    expect_text: "No orders yet."
+
+  - id: How_UiOrdersList
+    type: ScreenState
+    route: "/orders"
+    expect_text: "CONFIRMED"
+
+  - id: How_ApiOrdersList
+    type: ApiEndpointState
+    endpoint: "/api/orders"
+    method: "get"
+    expect_status: 200
+
+  - id: How_ApiCartRemove
+    type: ApiEndpointState
+    endpoint: "/api/cart/remove"
+    method: "post"
+    data:
+      product_id: "kb-01"
+    expect_status: 200
+    assert_payload:
+      item_count: 0
+
+  - id: How_UiCartRemove
+    type: ScreenState
+    route: "/cart"
+    click: "Remove"
+    expect_text: "Your cart is empty."
+
+  - id: How_UiAdminCreateProduct
+    type: ScreenState
+    route: "/admin"
+    form:
+      fields:
+        - label: "Product Name"
+          value: "USB-C Dock"
+        - label: "Price"
+          value: "85.00"
+      submit_button: "Add Product"
+    expect_text: "USB-C Dock"
+
+  - id: How_ApiExternalOrderCreate
+    type: ApiEndpointState
+    endpoint: "/api/external/orders"
+    method: "post"
+    data:
+      order_id: "ext-1"
+      customer_email: "ext@example.com"
+    expect_status: 201
+    assert_payload:
+      job_id: "job-1"
+
+  - id: How_ApiJobStatus
+    type: ApiEndpointState
+    endpoint: "/api/jobs/job-1"
+    method: "get"
+    expect_status: 200
+    assert_payload:
+      job_id: "job-1"
+
+  - id: How_ApiExternalOrderPatchBlocked
+    type: ApiEndpointState
+    endpoint: "/api/external/orders/ext-1"
+    method: "patch"
+    expect_status: 403
+
 edges:
   - source: How_Catalog
     target: How_UiAddToCart
@@ -262,3 +331,56 @@ edges:
     observable_delta:
       role: heading
       contains: "ShopSphere Catalog"
+
+  - source: How_Catalog
+    target: How_UiOrdersEmpty
+    edge_type: UiActionEdge
+    relation: TRANSITIONS_TO
+    observable_delta:
+      role: heading
+      contains: "Order History"
+
+  - source: How_ApiCheckout
+    target: How_UiOrdersList
+    edge_type: UiActionEdge
+    relation: TRANSITIONS_TO
+    observable_delta:
+      role: heading
+      contains: "Order History"
+
+  - source: How_ApiCheckout
+    target: How_ApiOrdersList
+    edge_type: ApiCallEdge
+    relation: CALLS_API
+
+  - source: How_ApiCartAdd
+    target: How_ApiCartRemove
+    edge_type: ApiCallEdge
+    relation: CALLS_API
+
+  - source: How_UiAddToCart
+    target: How_UiCartRemove
+    edge_type: UiActionEdge
+    relation: TRANSITIONS_TO
+
+  - source: Role_Admin
+    target: How_UiAdminCreateProduct
+    edge_type: UiActionEdge
+    relation: TRANSITIONS_TO
+
+  - source: How_Catalog
+    target: How_ApiExternalOrderCreate
+    edge_type: ApiCallEdge
+    relation: CALLS_API
+
+  - source: How_ApiExternalOrderCreate
+    target: How_ApiJobStatus
+    edge_type: ApiCallEdge
+    relation: CALLS_API
+
+  - source: How_ApiExternalOrderCreate
+    target: How_ApiExternalOrderPatchBlocked
+    edge_type: ApiCallEdge
+    relation: BLOCKED_BY
+    invariant:
+      expect_status: 403

@@ -16,11 +16,12 @@ A lean, open-source-first framework for capturing software requirements as a **t
 ## Quickstart
 
 ```bash
-# Run unit, dual-graph, and architecture tests
-.venv/bin/pytest tests/test_architecture.py tests/test_dual_graph_optimization.py -q
+# Run unit, dual-graph, and architecture tests (no manual sample-app tests allowed)
+.venv/bin/pytest tests/test_architecture.py tests/test_finance_architecture.py tests/test_dual_graph_optimization.py -q
 
-# Run live sample apps (Shopping & Commercial Lending)
-.venv/bin/pytest tests/test_shopping_dual_graph.py tests/test_live_commercial_lending_ui.py -q
+# Generate spec-driven E2E tests for Shopping & Commercial Lending
+.venv/bin/python -m symphony_svts.tooling.cli generate examples/shopping --out build/generated_shopping
+.venv/bin/python -m symphony_svts.tooling.cli generate examples/commercial_lending --out build/generated_lending
 ```
 
 ## CLI Tooling (`symphony_svts.tooling.cli`)
@@ -38,15 +39,15 @@ A lean, open-source-first framework for capturing software requirements as a **t
 .venv/bin/python -m symphony_svts.tooling.cli drift spec.yaml openapi.json
 
 # Measure dual-graph coverage & write JSON/HTML report
-.venv/bin/python -m symphony_svts.tooling.cli coverage examples/commercial_lending_fullstack_spec.yaml --report-dir build/reports
+.venv/bin/python -m symphony_svts.tooling.cli coverage examples/commercial_lending --report-dir build/reports
 
-# Generate standalone pytest-playwright tests from a merged spec YAML
-.venv/bin/python -m symphony_svts.tooling.cli generate examples/commercial_lending_fullstack_spec.yaml --out tests/generated
+# Generate standalone pytest-playwright tests from a merged spec directory
+.venv/bin/python -m symphony_svts.tooling.cli generate examples/commercial_lending --out tests/generated
 ```
 
 ## Sample Applications
-- **Online Shopping (`shopping_app/` + `examples/shopping/`):** Demonstrates a frozen [how.yaml](examples/shopping/how.yaml) composed with three independent `What` specs ([what_base.yaml](examples/shopping/what_base.yaml), [what_thorough.yaml](examples/shopping/what_thorough.yaml), [what_rules.yaml](examples/shopping/what_rules.yaml)) without modifying `How`.
-- **Commercial Lending (`lending_app/` + [examples/commercial_lending_fullstack_spec.yaml](examples/commercial_lending_fullstack_spec.yaml)):** Full-stack ACTUS/CDM/BIAN lending cockpit with Maker–Checker SoD, ARIA snapshots, and 100% dual-graph + RBAC coverage.
+- **Online Shopping (`shopping_app/` + `examples/shopping/`):** Demonstrates a frozen [how.yaml](examples/shopping/how.yaml) composed with three independent `What` specs ([what_base.yaml](examples/shopping/what_base.yaml), [what_thorough.yaml](examples/shopping/what_thorough.yaml), [what_rules.yaml](examples/shopping/what_rules.yaml)) without modifying `How` (`1.0` coverage across all metrics).
+- **Commercial Lending (`lending_app/` + `examples/commercial_lending/`):** Decoupled [how.yaml](examples/commercial_lending/how.yaml) + [what.yaml](examples/commercial_lending/what.yaml) with CDM schedule loading (`standards/cdm/`), Maker–Checker SoD, valuation retry escalation, and `1.0` dual-graph + RBAC coverage.
 
 ## Documentation & Agent Artifacts
 - [AGENTS.md](AGENTS.md) — Agent entry point, invariants, and workflow

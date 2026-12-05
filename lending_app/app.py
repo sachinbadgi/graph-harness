@@ -31,17 +31,9 @@ class LendingAppModel:
     def __init__(self) -> None:
         self.composer = FinancialInvariantComposer()
         self.max_ltv_covenant = Decimal("0.75")
-        self.schedule = EligibleCollateralSchedule(
-            schedule_id="CRE-LENDING-SCHEDULE-2026",
-            allowed_asset_classes={
-                AssetClass.CASH,
-                AssetClass.SOVEREIGN_BOND,
-                AssetClass.CORPORATE_BOND,
-                AssetClass.EQUITY,
-            },
-            allowed_currencies={"USD", "EUR", "GBP"},
-            min_credit_rating="BBB",
-        )
+        from pathlib import Path
+        cdm_path = Path(__file__).resolve().parent.parent / "standards" / "cdm" / "eligible-collateral-schedule-1.json"
+        self.schedule = EligibleCollateralSchedule.from_cdm_json(str(cdm_path))
         self.reset()
 
     def reset(self) -> None:

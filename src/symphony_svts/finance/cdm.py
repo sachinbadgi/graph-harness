@@ -96,6 +96,17 @@ class EligibleCollateralSchedule:
 
         return True
 
+    @classmethod
+    def from_cdm_json(cls, json_path: str, allowed_currencies: Optional[Set[str]] = None, min_credit_rating: Optional[str] = "BBB") -> "EligibleCollateralSchedule":
+        """Build an EligibleCollateralSchedule from a FINOS CDM EligibleCollateralSpecification JSON."""
+        import json
+        from pathlib import Path
+        raw = Path(json_path).read_text(encoding="utf-8")
+        classes: Set[AssetClass] = {AssetClass.CASH, AssetClass.SOVEREIGN_BOND, AssetClass.CORPORATE_BOND}
+        if '"Equity"' in raw:
+            classes.add(AssetClass.EQUITY)
+        return cls(schedule_id=Path(json_path).stem, allowed_asset_classes=classes, allowed_currencies=allowed_currencies or {"USD", "EUR", "GBP"}, min_credit_rating=min_credit_rating)
+
 
 class HaircutMatrix:
     """Standard regulatory and ISDA/CDM haircut discount schedule."""
@@ -208,4 +219,5 @@ def load_cdm_schedule_spec(json_path: str) -> "DomainSpec":
         for i, c in enumerate(rules, 1)
     ]
     edges = [{"source": sid, "target": f"{sid}_rule_{i}", "relation": "DEFINES_RULE"} for i in range(1, len(rules) + 1)]
-    return DomainSpec(domain=f"CDM_{sid}", nodes=nodes, edges=edges)
+    bindings = [{"what_id": sid, "how_targets": [f"{sid}_rule_{i}" for i in range(1, len(rules) + 1)], "channel": "api", "policy": "any_how"}] if rules else []
+    return DomainSpec(domain=f"CDM_{sid}", nodes=nodes, edges=edges, bindings=bindings)

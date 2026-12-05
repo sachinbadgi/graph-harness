@@ -33,6 +33,24 @@ nodes:
     type: Requirement
   - id: Gate_AdminRbac
     type: ConvergenceGate
+  - id: Req_UiAddToCart
+    type: Requirement
+  - id: Req_UiOrdersEmpty
+    type: Requirement
+  - id: Req_UiOrdersList
+    type: Requirement
+  - id: Req_ApiOrdersList
+    type: Requirement
+  - id: Req_ApiCartRemove
+    type: Requirement
+  - id: Req_UiCartRemove
+    type: Requirement
+  - id: Req_UiAdminCreateProduct
+    type: Requirement
+  - id: Req_ApiExternalOrderAndJob
+    type: Requirement
+  - id: Rule_ExternalOrderPatchBlocked
+    type: Rule
 
 edges:
   - source: Req_CatalogApi
@@ -49,7 +67,7 @@ bindings:
     policy: any_how
 
   - what_id: Req_CartReadClear
-    how_targets: ["How_ApiCartClear"]
+    how_targets: ["How_ApiCartAdd", "How_ApiCartGet", "How_ApiCartClear"]
     channel: api
     policy: any_how
 
@@ -179,3 +197,70 @@ bindings:
     how_targets: ["How_ApiAdminProducts"]
     channel: api
     policy: any_how
+
+  - what_id: Req_UiAddToCart
+    how_targets: ["How_Catalog", "How_UiAddToCart"]
+    channel: ui
+    policy: any_how
+    invariant:
+      expect_text: "Mechanical Keyboard"
+
+  - what_id: Req_UiOrdersEmpty
+    how_targets: ["How_Catalog", "How_UiOrdersEmpty"]
+    channel: ui
+    policy: any_how
+    invariant:
+      expect_text: "No orders yet."
+
+  - what_id: Req_UiOrdersList
+    how_targets: ["How_ApiCartAdd", "How_ApiCheckout", "How_UiOrdersList"]
+    channel: hybrid
+    policy: any_how
+    invariant:
+      expect_text: "CONFIRMED"
+
+  - what_id: Req_ApiOrdersList
+    how_targets: ["How_ApiCartAdd", "How_ApiCheckout", "How_ApiOrdersList"]
+    channel: api
+    policy: any_how
+    invariant:
+      expect_status: 200
+
+  - what_id: Req_ApiCartRemove
+    how_targets: ["How_ApiCartAdd", "How_ApiCartRemove"]
+    channel: api
+    policy: any_how
+    invariant:
+      expect_status: 200
+      assert_payload:
+        item_count: 0
+
+  - what_id: Req_UiCartRemove
+    how_targets: ["How_UiAddToCart", "How_UiCartRemove"]
+    channel: ui
+    policy: any_how
+    invariant:
+      expect_text: "Your cart is empty."
+
+  - what_id: Req_UiAdminCreateProduct
+    how_targets: ["Role_Admin", "How_UiAdminCreateProduct"]
+    channel: ui
+    policy: any_how
+    invariant:
+      expect_text: "USB-C Dock"
+
+  - what_id: Req_ApiExternalOrderAndJob
+    how_targets: ["How_Catalog", "How_ApiExternalOrderCreate", "How_ApiJobStatus"]
+    channel: api
+    policy: any_how
+    invariant:
+      expect_status: 200
+      assert_payload:
+        job_id: "job-1"
+
+  - what_id: Rule_ExternalOrderPatchBlocked
+    how_targets: ["How_ApiExternalOrderCreate", "How_ApiExternalOrderPatchBlocked"]
+    channel: api
+    policy: any_how
+    invariant:
+      expect_status: 403
