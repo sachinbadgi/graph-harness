@@ -1,0 +1,42 @@
+{
+  "openapi": "3.0.0",
+  "info": {"title": "Commercial Lending & Collateral API", "version": "1.0.0"},
+  "paths": {
+    "/openapi.json": {"get": {"responses": {"200": {"description": "OK"}}}},
+    "/api/state": {"get": {"responses": {"200": {"description": "OK"}}}},
+    "/drawdown": {"post": {"responses": {"200": {"description": "OK"}}}},
+    "/shock": {"post": {"responses": {"200": {"description": "OK"}}}},
+    "/loan/repay": {"post": {"responses": {"200": {"description": "OK"}}}},
+    "/loan/drawdown/propose": {
+      "post": {"responses": {"200": {"description": "OK"}, "401": {"description": "Unauthorized"}, "403": {"description": "Forbidden"}}}
+    },
+    "/loan/drawdown/authorize": {
+      "post": {"responses": {"200": {"description": "OK"}, "401": {"description": "Unauthorized"}, "403": {"description": "Forbidden"}}}
+    },
+    "/loan/drawdown/cancel": {
+      "post": {"responses": {"200": {"description": "OK"}, "401": {"description": "Unauthorized"}, "403": {"description": "Forbidden"}}}
+    },
+    "/collateral/create": {
+      "post": {"responses": {"200": {"description": "OK"}}}
+    },
+    "/collateral/propose": {
+      "post": {"responses": {"200": {"description": "OK"}, "401": {"description": "Unauthorized"}, "403": {"description": "Forbidden"}}}
+    },
+    "/collateral/authorize": {
+      "post": {"responses": {"200": {"description": "OK"}, "401": {"description": "Unauthorized"}, "403": {"description": "Forbidden"}}}
+    },
+    "/collateral/cancel": {
+      "post": {"responses": {"200": {"description": "OK"}, "401": {"description": "Unauthorized"}, "403": {"description": "Forbidden"}}}
+    },
+    "/collateral/release/propose": {
+      "post": {"responses": {"200": {"description": "OK"}, "401": {"description": "Unauthorized"}, "403": {"description": "Forbidden"}}}
+    },
+    "/collateral/release/authorize": {
+      "post": {"responses": {"200": {"description": "OK"}, "401": {"description": "Unauthorized"}, "403": {"description": "Forbidden"}, "409": {"description": "Conflict"}}}
+    },
+    "/collateral/valuation/retry": {"post": {"responses": {"200": {"description": "OK"}}}},
+    "/collateral/valuation/escalate/resolve": {
+      "post": {"responses": {"200": {"description": "OK"}, "401": {"description": "Unauthorized"}, "403": {"description": "Forbidden"}}}
+    }
+  }
+}

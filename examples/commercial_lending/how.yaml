@@ -2,6 +2,13 @@ domain: "CommercialLendingHow"
 base_url: "http://127.0.0.1:8000"
 reset_endpoint: "/reset"
 
+lifecycle:
+  states: ["PENDING_APPROVAL", "APPROVED"]
+  transitions:
+    How_ApiReleaseAuthorize:
+      from: "APPROVED"
+      to: "RELEASED"
+
 nodes:
   - id: Role_Maker
     type: Role
@@ -14,6 +21,10 @@ nodes:
     role: CHECKER
     login_url: "/login"
     login_button: "Sign In as Checker (Credit Risk Officer)"
+
+  - id: Role_Anonymous
+    type: Role
+    role: ANONYMOUS
 
   - id: How_Cockpit
     type: ScreenState
@@ -209,6 +220,12 @@ nodes:
     click: "Withdraw Drawdown Proposal"
     aria_snapshot: |
       - heading "Commercial Lending & Collateral Cockpit"
+
+  - id: How_ApiReleaseAuthorize_PENDING_APPROVAL_Blocked
+    type: ApiEndpointState
+    endpoint: "/collateral/release/authorize"
+    method: "post"
+    expect_status: 409
 
 edges:
   - source: Role_Maker
@@ -428,3 +445,64 @@ edges:
     observable_delta:
       role: status
       contains: "Drawdown proposal recalled by Maker"
+
+  - source: Role_Anonymous
+    target: How_ApiDrawdownPropose
+    relation: BLOCKED_BY
+    invariant:
+      expect_status: 401
+
+  - source: Role_Anonymous
+    target: How_ApiDrawdownAuthorize
+    relation: BLOCKED_BY
+    invariant:
+      expect_status: 401
+
+  - source: Role_Anonymous
+    target: How_ApiDrawdownCancel
+    relation: BLOCKED_BY
+    invariant:
+      expect_status: 401
+
+  - source: Role_Anonymous
+    target: How_ApiCollateralPropose
+    relation: BLOCKED_BY
+    invariant:
+      expect_status: 401
+
+  - source: Role_Anonymous
+    target: How_ApiCollateralAuthorize
+    relation: BLOCKED_BY
+    invariant:
+      expect_status: 401
+
+  - source: Role_Anonymous
+    target: How_ApiCollateralCancel
+    relation: BLOCKED_BY
+    invariant:
+      expect_status: 401
+
+  - source: Role_Anonymous
+    target: How_ApiReleasePropose
+    relation: BLOCKED_BY
+    invariant:
+      expect_status: 401
+
+  - source: Role_Anonymous
+    target: How_ApiReleaseAuthorize
+    relation: BLOCKED_BY
+    invariant:
+      expect_status: 401
+
+  - source: Role_Anonymous
+    target: How_ApiValuationResolve
+    relation: BLOCKED_BY
+    invariant:
+      expect_status: 401
+
+  - source: How_ApiReleasePropose
+    target: How_ApiReleaseAuthorize_PENDING_APPROVAL_Blocked
+    edge_type: ApiCallEdge
+    relation: BLOCKED_BY
+    invariant:
+      expect_status: 409

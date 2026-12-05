@@ -48,6 +48,9 @@ nodes:
   - id: Rule_UiDrawdownAndCure
     type: Rule
 
+  - id: Rule_ReleasePendingBlocked
+    type: Rule
+
 edges:
   - source: CorporateLoan
     target: LoanDisbursementGate
@@ -234,3 +237,10 @@ bindings:
     policy: any_how
     invariant:
       expect_text: "Covenant Restored"
+
+  - what_id: Rule_ReleasePendingBlocked
+    how_targets: ["How_ApiReleasePropose", "How_ApiReleaseAuthorize_PENDING_APPROVAL_Blocked"]
+    channel: api
+    policy: any_how
+    invariant:
+      expect_status: 409

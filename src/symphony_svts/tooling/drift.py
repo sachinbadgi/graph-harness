@@ -39,7 +39,13 @@ def detect_schema_boundary_gaps(spec: DomainSpec, openapi: Dict[str, Any]) -> Di
                 ep_statuses.setdefault(key, set()).add(int(st))
                 if int(st) in (400, 422):
                     neg_payloads.setdefault(key, []).append(t.get("data") or {})
-    missing_codes, missing_bounds = [], []
+    ui_nodes = [n for n in spec.nodes if n.get("type") in ("ScreenState", "ViewState", "ModalState")]
+    ui_labels = {
+        "".join(ch for ch in str(txt).lower() if ch.isalnum())
+        for n in ui_nodes
+        for txt in [*(n.get("aria_snapshot") or "").splitlines(), *(f.get("label", "") for f in (n.get("form") or {}).get("fields", []))]
+    }
+    missing_codes, missing_bounds, missing_ui = [], [], []
     for path, methods in (openapi.get("paths") or {}).items():
         for method, op in (methods or {}).items():
             key = (path, method.lower())
@@ -62,7 +68,10 @@ def detect_schema_boundary_gaps(spec: DomainSpec, openapi: Dict[str, Any]) -> Di
                     missing_bounds.append({"endpoint": path, "method": key[1], "field": prop, "rule": "minimum"})
                 if "enum" in ps and not any(prop in d and d[prop] not in ps["enum"] for d in negs):
                     missing_bounds.append({"endpoint": path, "method": key[1], "field": prop, "rule": "enum"})
-    return {"missing_error_codes": missing_codes, "missing_schema_boundaries": missing_bounds, "has_gaps": bool(missing_codes or missing_bounds)}
+                norm_p = "".join(ch for ch in prop.lower() if ch.isalnum())
+                if ui_nodes and not any(norm_p in lbl for lbl in ui_labels):
+                    missing_ui.append({"endpoint": path, "method": key[1], "field": prop, "rule": "ui_parity"})
+    return {"missing_error_codes": missing_codes, "missing_schema_boundaries": missing_bounds, "missing_ui_fields": missing_ui, "has_gaps": bool(missing_codes or missing_bounds or missing_ui)}
 
 
 __all__ = ["detect_openapi_drift", "detect_schema_boundary_gaps"]

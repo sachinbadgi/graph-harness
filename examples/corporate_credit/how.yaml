@@ -2,6 +2,13 @@ domain: "CorporateCreditHow"
 base_url: "http://127.0.0.1:8010"
 reset_endpoint: "/reset"
 
+lifecycle:
+  states: ["APPLIED", "APPROVED"]
+  transitions:
+    How_ApiCreditActivate:
+      from: "APPROVED"
+      to: "ACTIVE"
+
 nodes:
   - id: Role_Maker
     type: Role
@@ -73,6 +80,27 @@ nodes:
       application_id: "APP-001"
     expect_status: 200
 
+  - id: How_ApiBianDrawdown
+    type: ApiEndpointState
+    endpoint: "/CorporateLoan/CreditFacility/APP-CLM-01/Disbursement/Execute"
+    method: "post"
+    headers:
+      X-Role: "MAKER"
+    data:
+      amount: 1000000
+    expect_status: 200
+
+  - id: How_ApiBianRepay
+    type: ApiEndpointState
+    endpoint: "/CorporateLoan/CreditFacility/APP-CLM-01/Repayment/Execute"
+    method: "post"
+    headers:
+      X-Role: "MAKER"
+    data:
+      amount: 500000
+      days_elapsed: 30
+    expect_status: 200
+
   - id: How_ApiCreditRejectIneligible
     type: ApiEndpointState
     endpoint: "/credit/apply"
@@ -116,6 +144,8 @@ nodes:
     type: ApiEndpointState
     endpoint: "/credit/activate"
     method: "post"
+    state_precondition: "APPLIED"
+    action_target: "How_ApiCreditActivate"
     data:
       application_id: "APP-001"
     expect_status: 409
@@ -289,6 +319,16 @@ edges:
 
   - source: How_ApiCreditApprove
     target: How_ApiCreditActivate
+    edge_type: ApiCallEdge
+    actor: MAKER
+
+  - source: How_ApiCreditActivate
+    target: How_ApiBianDrawdown
+    edge_type: ApiCallEdge
+    actor: MAKER
+
+  - source: How_ApiBianDrawdown
+    target: How_ApiBianRepay
     edge_type: ApiCallEdge
     actor: MAKER
 

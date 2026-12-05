@@ -1,0 +1,45 @@
+domain: "CorporateCreditUiWhat"
+
+nodes:
+  - id: Req_UiCreditHome
+    type: Requirement
+
+  - id: Req_UiCreditOriginationFlow
+    type: Requirement
+
+  - id: Req_UiCreditActivateFlow
+    type: Requirement
+
+  - id: Rule_UiRejectIneligibleCollateral
+    type: Rule
+
+edges: []
+
+bindings:
+  - what_id: Req_UiCreditHome
+    how_targets: ["Role_Maker", "How_CreditHome"]
+    channel: ui
+    policy: any_how
+    invariant:
+      expect_text: "Corporate Credit Origination"
+
+  - what_id: Req_UiCreditOriginationFlow
+    how_targets: ["How_CreditHome", "How_UiApply", "How_UiUnderwrite"]
+    channel: ui
+    policy: any_how
+    invariant:
+      expect_text: "UNDERWRITTEN"
+
+  - what_id: Req_UiCreditActivateFlow
+    how_targets: ["How_UiUnderwrite", "How_UiApprove", "How_UiActivate"]
+    channel: ui
+    policy: any_how
+    invariant:
+      expect_text: "ACTIVE"
+
+  - what_id: Rule_UiRejectIneligibleCollateral
+    how_targets: ["How_CreditHome", "How_UiApplyInvalid"]
+    channel: ui
+    policy: any_how
+    invariant:
+      expect_text: "Ineligible asset class: CRYPTO"

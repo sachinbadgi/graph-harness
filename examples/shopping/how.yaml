@@ -3,6 +3,13 @@ domain: "ShopSphereHow"
 base_url: "http://127.0.0.1:8000"
 reset_endpoint: "/reset"
 
+lifecycle:
+  states: ["EMPTY_CART", "CART_READY"]
+  transitions:
+    How_ApiCheckout:
+      from: "CART_READY"
+      to: "CHECKED_OUT"
+
 nodes:
   - id: Role_Customer
     type: Role
@@ -179,6 +186,12 @@ nodes:
     endpoint: "/api/external/orders/ext-1"
     method: "patch"
     expect_status: 403
+
+  - id: How_ApiCheckout_EMPTY_CART_Blocked
+    type: ApiEndpointState
+    endpoint: "/api/checkout"
+    method: "post"
+    expect_status: 409
 
 edges:
   - source: How_Catalog
@@ -370,3 +383,10 @@ edges:
     relation: BLOCKED_BY
     invariant:
       expect_status: 403
+
+  - source: How_ApiCartClear
+    target: How_ApiCheckout_EMPTY_CART_Blocked
+    edge_type: ApiCallEdge
+    relation: BLOCKED_BY
+    invariant:
+      expect_status: 409

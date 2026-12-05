@@ -48,5 +48,5 @@ def test_svts_3p_Role_Maker_to_How_ApiCreditActivate(new_context, page: Page):
     assert response.status == 200
     payload = response.json()
     assert payload.get("facility_status") == "ACTIVE"
-    assert payload.get("actus_contract_type") == "PAM"
+    assert payload.get("actus_contract_type") == "CLM"
 

@@ -54,6 +54,9 @@ nodes:
   - id: Rule_ExternalOrderPatchBlocked
     type: Rule
 
+  - id: Rule_CheckoutEmptyCart
+    type: Rule
+
 edges:
   - source: Req_CatalogApi
     target: Req_CartReadClear
@@ -285,3 +288,10 @@ bindings:
     policy: any_how
     invariant:
       expect_status: 403
+
+  - what_id: Rule_CheckoutEmptyCart
+    how_targets: ["How_ApiCartClear", "How_ApiCheckout_EMPTY_CART_Blocked"]
+    channel: api
+    policy: any_how
+    invariant:
+      expect_status: 409

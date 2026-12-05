@@ -1,0 +1,69 @@
+{
+  "openapi": "3.0.0",
+  "info": {"title": "Corporate Credit Origination API", "version": "1.0.0"},
+  "paths": {
+    "/openapi.json": {"get": {"responses": {"200": {"description": "OK"}}}},
+    "/api/state": {"get": {"responses": {"200": {"description": "OK"}}}},
+    "/credit/apply": {
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "required": ["application_id"],
+                "properties": {
+                  "application_id": {"type": "string"},
+                  "requested_amount": {"type": "number", "minimum": 1},
+                  "asset_class": {"type": "string", "enum": ["CASH", "SOVEREIGN_BOND", "CORPORATE_BOND"]},
+                  "currency": {"type": "string"},
+                  "maturity_years": {"type": "number"}
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {"description": "Applied"},
+          "401": {"description": "Unauthorized"},
+          "403": {"description": "Forbidden"},
+          "422": {"description": "Validation or CDM failure"}
+        }
+      }
+    },
+    "/credit/underwrite": {
+      "post": {
+        "responses": {
+          "200": {"description": "Underwritten"},
+          "401": {"description": "Unauthorized"},
+          "403": {"description": "Forbidden"}
+        }
+      }
+    },
+    "/credit/approve": {
+      "post": {
+        "responses": {
+          "200": {"description": "Approved"},
+          "401": {"description": "Unauthorized"},
+          "403": {"description": "Forbidden"},
+          "409": {"description": "Invalid state"}
+        }
+      }
+    },
+    "/credit/activate": {
+      "post": {
+        "responses": {
+          "200": {"description": "Activated"},
+          "401": {"description": "Unauthorized"},
+          "403": {"description": "Forbidden"},
+          "409": {"description": "Invalid state"}
+        }
+      }
+    },
+    "/CorporateLoan/CreditFacility/APP-CLM-01/Disbursement/Execute": {
+      "post": {"responses": {"200": {"description": "Disbursed"}}}
+    },
+    "/CorporateLoan/CreditFacility/APP-CLM-01/Repayment/Execute": {
+      "post": {"responses": {"200": {"description": "Repaid"}}}
+    }
+  }
+}

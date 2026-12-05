@@ -1,0 +1,62 @@
+openapi: "3.0.3"
+info:
+  title: CorporateLoan
+  description: BIAN Corporate Loan Service Domain for Credit Facility Origination & Servicing
+  version: "12.0.0"
+paths:
+  /CorporateLoan/CreditFacility/Initiate:
+    post:
+      operationId: Initiate
+      summary: Initiate a Corporate Credit Facility Application
+      tags:
+        - "CR - CreditFacility"
+      responses:
+        "200":
+          description: Initiated
+  /CorporateLoan/CreditFacility/{cr-reference-id}/Update:
+    post:
+      operationId: Update
+      summary: Underwrite Collateral against FINOS CDM Schedule
+      tags:
+        - "CR - CreditFacility"
+      responses:
+        "200":
+          description: Underwritten
+  /CorporateLoan/CreditFacility/{cr-reference-id}/Control:
+    post:
+      operationId: Control
+      summary: Checker Approval Control Gate
+      tags:
+        - "CR - CreditFacility"
+      responses:
+        "200":
+          description: Approved
+  /CorporateLoan/CreditFacility/{cr-reference-id}/Activate:
+    post:
+      operationId: Activate
+      summary: Activate ACTUS CLM Revolving Credit Facility
+      tags:
+        - "CR - CreditFacility"
+      responses:
+        "200":
+          description: Activated
+  /CorporateLoan/CreditFacility/{cr-reference-id}/Disbursement/Execute:
+    post:
+      operationId: ExecuteDisbursement
+      summary: Execute ACTUS CLM Drawdown
+      tags:
+        - "CR - CreditFacility"
+        - "BQ - Disbursement"
+      responses:
+        "200":
+          description: Disbursed
+  /CorporateLoan/CreditFacility/{cr-reference-id}/Repayment/Execute:
+      post:
+        operationId: ExecuteRepayment
+        summary: Accrue Interest/Fees and Execute ACTUS CLM Repayment
+        tags:
+          - "CR - CreditFacility"
+          - "BQ - Repayment"
+        responses:
+          "200":
+            description: Repaid

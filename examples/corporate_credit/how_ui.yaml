@@ -1,0 +1,122 @@
+domain: "CorporateCreditUiHow"
+
+nodes:
+  - id: How_CreditHome
+    type: ScreenState
+    route: "/"
+    aria_snapshot: |
+      - heading "Corporate Credit Origination" [level=1]
+      - button "Switch to Maker"
+      - button "Switch to Checker"
+      - textbox "Application ID"
+      - textbox "Borrower"
+      - spinbutton "Requested Amount"
+      - textbox "Asset ID"
+      - combobox "Asset Class"
+      - spinbutton "Market Value"
+      - textbox "Credit Rating"
+      - textbox "Currency"
+      - spinbutton "Maturity Years"
+      - button "Submit Application"
+      - spinbutton "Drawn Rate"
+      - spinbutton "Commitment Fee Rate"
+      - spinbutton "Days Elapsed"
+      - button "Underwrite"
+      - button "Approve"
+      - button "Activate Facility"
+      - button "Drawdown $1M"
+      - button "Accrue & Repay $500K"
+
+  - id: How_UiApply
+    type: ScreenState
+    route: "/"
+    form:
+      fields:
+        - label: "Application ID"
+          value: "APP-UI-01"
+        - label: "Borrower"
+          value: "Acme Corp"
+        - label: "Requested Amount"
+          value: "5000000"
+        - label: "Asset ID"
+          value: "UST-10Y-01"
+        - label: "Asset Class"
+          value: "SOVEREIGN_BOND"
+        - label: "Market Value"
+          value: "7000000"
+        - label: "Credit Rating"
+          value: "AA"
+        - label: "Currency"
+          value: "USD"
+        - label: "Maturity Years"
+          value: "10"
+      submit_button: "Submit Application"
+
+  - id: How_UiUnderwrite
+    type: ScreenState
+    route: "/"
+    click: "Underwrite"
+
+  - id: How_UiApprove
+    type: ScreenState
+    route: "/"
+    click: "Approve"
+
+  - id: How_UiActivate
+    type: ScreenState
+    route: "/"
+    click: "Activate Facility"
+
+  - id: How_UiApplyInvalid
+    type: ScreenState
+    route: "/"
+    form:
+      fields:
+        - label: "Application ID"
+          value: "APP-UI-BAD"
+        - label: "Borrower"
+          value: "Risky Co"
+        - label: "Requested Amount"
+          value: "5000000"
+        - label: "Asset ID"
+          value: "CRYPTO-01"
+        - label: "Asset Class"
+          value: "CRYPTO"
+        - label: "Market Value"
+          value: "10000000"
+        - label: "Credit Rating"
+          value: "B"
+      submit_button: "Submit Application"
+
+edges:
+  - source: Role_Maker
+    target: How_CreditHome
+    edge_type: UiActionEdge
+    relation: TRANSITIONS_TO
+
+  - source: How_CreditHome
+    target: How_UiApply
+    edge_type: UiActionEdge
+    relation: TRANSITIONS_TO
+
+  - source: How_UiApply
+    target: How_UiUnderwrite
+    edge_type: UiActionEdge
+    relation: TRANSITIONS_TO
+
+  - source: How_UiUnderwrite
+    target: How_UiApprove
+    edge_type: UiActionEdge
+    relation: TRANSITIONS_TO
+    actor: CHECKER
+
+  - source: How_UiApprove
+    target: How_UiActivate
+    edge_type: UiActionEdge
+    relation: TRANSITIONS_TO
+    actor: MAKER
+
+  - source: How_CreditHome
+    target: How_UiApplyInvalid
+    edge_type: UiActionEdge
+    relation: TRANSITIONS_TO

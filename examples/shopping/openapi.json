@@ -1,0 +1,32 @@
+{
+  "openapi": "3.0.0",
+  "info": {"title": "ShopSphere API", "version": "1.0.0"},
+  "paths": {
+    "/api/products": {"get": {"responses": {"200": {"description": "OK"}}}},
+    "/api/cart": {"get": {"responses": {"200": {"description": "OK"}}}},
+    "/api/cart/add": {"post": {"responses": {"200": {"description": "OK"}}}},
+    "/api/cart/clear": {"post": {"responses": {"200": {"description": "OK"}}}},
+    "/api/cart/remove": {"post": {"responses": {"200": {"description": "OK"}}}},
+    "/api/checkout": {
+      "post": {
+        "responses": {
+          "200": {"description": "OK"},
+          "409": {"description": "Empty cart"}
+        }
+      }
+    },
+    "/api/admin/products": {
+      "post": {
+        "responses": {
+          "201": {"description": "Created"},
+          "403": {"description": "Forbidden"}
+        }
+      }
+    },
+    "/api/orders": {"get": {"responses": {"200": {"description": "OK"}}}},
+    "/api/orders/ORD-0001": {"get": {"responses": {"200": {"description": "OK"}}}},
+    "/api/external/orders": {"post": {"responses": {"200": {"description": "OK"}}}},
+    "/api/jobs/job-1": {"get": {"responses": {"200": {"description": "OK"}}}},
+    "/api/external/orders/ext-1": {"patch": {"responses": {"403": {"description": "Forbidden"}}}}
+  }
+}

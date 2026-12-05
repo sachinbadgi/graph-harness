@@ -1,50 +1,52 @@
 """Zero-dependency HTTP API backend for the Corporate Credit Application experiment.
 
-Wires BIAN-style credit origination, FINOS CDM collateral eligibility & haircut
-evaluation, and ACTUS PAM facility activation with zero HTML/UI routes.
+Wires BIAN CorporateLoan OpenAPI Service Domain operations, FINOS CDM JSON
+EligibleCollateralSchedule evaluation, and ACTUS CLM revolving credit-line
+cashflow events (drawdown, interest/commitment-fee accrual, and repayment).
 """
 
 from decimal import Decimal, InvalidOperation
 from http.cookies import SimpleCookie
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
+import mimetypes
+from pathlib import Path
 import threading
 from typing import Any, Dict, Optional, Tuple
 from urllib.parse import urlparse
 
 from symphony_svts.finance import (
-    ActusEventType,
-    ActusPAM,
+    ActusCLM,
     AssetClass,
     CdmCollateralEvaluator,
     CollateralAsset,
     EligibleCollateralSchedule,
     MarginStatus,
+    parse_bian_openapi,
 )
+
+_SPEC_DIR = Path(__file__).resolve().parent.parent / "examples" / "corporate_credit"
 
 
 class CreditApplicationService:
-    """In-memory corporate credit origination & facility service backed by FINOS CDM and ACTUS."""
+    """Corporate credit origination & CLM servicing backed by BIAN, FINOS CDM JSON, and ACTUS."""
 
     def __init__(self) -> None:
         self._lock = threading.Lock()
-        self.schedule = EligibleCollateralSchedule(
-            schedule_id="CORP-CREDIT-CDM-2026",
-            allowed_asset_classes={
-                AssetClass.CASH,
-                AssetClass.SOVEREIGN_BOND,
-                AssetClass.CORPORATE_BOND,
-            },
-            allowed_currencies={"USD"},
+        self.bian_domain = parse_bian_openapi(_SPEC_DIR / "bian_corporate_loan.yml")
+        self.schedule = EligibleCollateralSchedule.from_cdm_json(
+            str(_SPEC_DIR / "cdm_eligible_collateral.json"),
+            allowed_currencies={"USD", "EUR", "GBP"},
             min_credit_rating="BBB",
         )
         self.evaluator = CdmCollateralEvaluator()
         self.reset()
 
     def reset(self) -> None:
-        """Reset service state and seed baseline APPLIED application APP-001 for 3p mid-lifecycle slices."""
+        """Reset service state and seed baseline APPLIED application APP-001."""
         with self._lock:
             self.applications: Dict[str, Dict[str, Any]] = {}
+            self.clm_contracts: Dict[str, Tuple[ActusCLM, Any]] = {}
             self.facility_status = "INACTIVE"
             self.actus_contract_type: Optional[str] = None
             self.active_contract_state: Optional[Dict[str, Any]] = None
@@ -62,9 +64,22 @@ class CreditApplicationService:
                 "application_status": "APPLIED",
                 "cdm_eligible": True,
             }
+            clm = ActusCLM("CLM-APP-CLM-01", Decimal("5000000"), Decimal("0.065"), Decimal("0.005"))
+            self.clm_contracts["APP-CLM-01"] = (clm, clm.initial_state())
+
+    def _serialize_clm(self, clm: ActusCLM, state: Any) -> Dict[str, Any]:
+        return {
+            "facility_id": clm.facility_id,
+            "facility_limit": float(state.facility_limit),
+            "drawn_balance": float(state.drawn_balance),
+            "undrawn_limit": float(state.undrawn_limit),
+            "accrued_drawn_interest": float(state.accrued_drawn_interest),
+            "accrued_commitment_fee": float(state.accrued_commitment_fee),
+            "performance": state.performance.value,
+        }
 
     def apply(self, payload: Dict[str, Any]) -> Tuple[int, Dict[str, Any]]:
-        """Validate inputs & FINOS CDM collateral schedule/margin and record application."""
+        """BIAN Initiate: validate inputs & FINOS CDM JSON schedule/margin and record application."""
         app_id = str(payload.get("application_id", "")).strip()
         borrower = str(payload.get("borrower", "")).strip()
         if not app_id or not borrower:
@@ -83,12 +98,19 @@ class CreditApplicationService:
         except ValueError:
             return 422, {"error": f"Ineligible asset class: {raw_class}"}
 
+        mat_raw = payload.get("maturity_years")
+        try:
+            maturity_years = Decimal(str(mat_raw)) if mat_raw not in (None, "") else Decimal("10")
+        except InvalidOperation:
+            return 422, {"error": "maturity_years must be a valid number"}
+
         asset = CollateralAsset(
             asset_id=str(payload.get("asset_id", "COL-01")),
             asset_class=asset_class,
             currency=str(payload.get("currency", "USD")),
             market_value=market_value,
             credit_rating=payload.get("rating"),
+            maturity_years=maturity_years,
         )
         if not self.schedule.is_eligible(asset):
             return 422, {"error": "Collateral failed FINOS CDM eligibility schedule"}
@@ -113,13 +135,15 @@ class CreditApplicationService:
             }
         return 200, {
             "application_id": app_id,
+            "bian_domain": self.bian_domain.name,
+            "control_record": "CreditFacility",
             "application_status": "APPLIED",
             "cdm_eligible": True,
             "net_collateral_value": float(margin.net_collateral_value),
         }
 
     def underwrite(self, payload: Dict[str, Any]) -> Tuple[int, Dict[str, Any]]:
-        """Run FINOS CDM underwriting check and transition application to UNDERWRITTEN."""
+        """BIAN Update: run FINOS CDM underwriting check and transition to UNDERWRITTEN."""
         app_id = str(payload.get("application_id", "")).strip()
         with self._lock:
             app = self.applications.get(app_id)
@@ -142,7 +166,7 @@ class CreditApplicationService:
             }
 
     def approve(self, payload: Dict[str, Any]) -> Tuple[int, Dict[str, Any]]:
-        """Checker approval gate prior to ACTUS facility activation."""
+        """BIAN Control: Checker approval gate prior to ACTUS CLM activation."""
         app_id = str(payload.get("application_id", "")).strip()
         decision = str(payload.get("decision", "APPROVE")).upper()
         with self._lock:
@@ -162,7 +186,7 @@ class CreditApplicationService:
             }
 
     def activate(self, payload: Dict[str, Any]) -> Tuple[int, Dict[str, Any]]:
-        """Activate an approved corporate facility as an ACTUS PAM contract."""
+        """BIAN Activate: initialize an ACTUS CLM revolving credit-line facility."""
         app_id = str(payload.get("application_id", "")).strip()
         with self._lock:
             app = self.applications.get(app_id)
@@ -170,21 +194,20 @@ class CreditApplicationService:
                 return 404, {"error": f"Unknown application: {app_id}"}
             if app["application_status"] != "APPROVED":
                 return 409, {"error": f"Cannot activate application in status {app['application_status']}"}
-            pam = ActusPAM(
-                contract_id=f"PAM-{app_id}",
-                notional=Decimal(str(app["requested_amount"])),
-                nominal_rate=Decimal("0.055"),
+            drawn_rate = Decimal(str(payload.get("drawn_rate", "0.065")))
+            fee_rate = Decimal(str(payload.get("commitment_fee_rate", "0.005")))
+            clm = ActusCLM(
+                facility_id=f"CLM-{app_id}",
+                facility_limit=Decimal(str(app["requested_amount"])),
+                drawn_rate=drawn_rate,
+                commitment_fee_rate=fee_rate,
             )
-            state, _ = pam.apply_event(pam.initial_state(), ActusEventType.IED)
+            state = clm.initial_state()
+            self.clm_contracts[app_id] = (clm, state)
             app["application_status"] = "ACTIVE"
             self.facility_status = "ACTIVE"
-            self.actus_contract_type = "PAM"
-            self.active_contract_state = {
-                "contract_id": pam.contract_id,
-                "nominal_value": float(state.nominal_value),
-                "nominal_rate": float(state.nominal_rate),
-                "performance": state.performance.value,
-            }
+            self.actus_contract_type = "CLM"
+            self.active_contract_state = self._serialize_clm(clm, state)
             return 200, {
                 "application_id": app_id,
                 "facility_status": self.facility_status,
@@ -193,10 +216,63 @@ class CreditApplicationService:
                 "contract": self.active_contract_state,
             }
 
+    def drawdown(self, payload: Dict[str, Any]) -> Tuple[int, Dict[str, Any]]:
+        """BIAN BQ Disbursement Execute: draw funds against an active ACTUS CLM facility."""
+        app_id = str(payload.get("application_id", "")).strip()
+        with self._lock:
+            pair = self.clm_contracts.get(app_id)
+            if not pair:
+                return 409, {"error": f"Facility {app_id} is not active"}
+            clm, state = pair
+            try:
+                amt = Decimal(str(payload.get("amount", 0)))
+                if amt <= 0:
+                    return 422, {"error": "Drawdown amount must be positive"}
+                new_state, cashflow = clm.drawdown(state, amt)
+            except (InvalidOperation, ValueError) as exc:
+                return 422, {"error": str(exc)}
+            self.clm_contracts[app_id] = (clm, new_state)
+            self.active_contract_state = self._serialize_clm(clm, new_state)
+            return 200, {
+                "application_id": app_id,
+                "cashflow": float(cashflow),
+                "actus_contract_type": "CLM",
+                "contract": self.active_contract_state,
+            }
+
+    def repay(self, payload: Dict[str, Any]) -> Tuple[int, Dict[str, Any]]:
+        """BIAN BQ Repayment Execute: accrue 30-day interest/fees and repay ACTUS CLM principal."""
+        app_id = str(payload.get("application_id", "")).strip()
+        days = int(payload.get("days_elapsed", 30))
+        with self._lock:
+            pair = self.clm_contracts.get(app_id)
+            if not pair:
+                return 409, {"error": f"Facility {app_id} is not active"}
+            clm, state = pair
+            try:
+                amt = Decimal(str(payload.get("amount", 0)))
+                if amt <= 0:
+                    return 422, {"error": "Repayment amount must be positive"}
+                accrued = clm.accrue_interest_and_fees(state, days_elapsed=days)
+                new_state, cashflow = clm.repay(accrued, amt)
+            except (InvalidOperation, ValueError) as exc:
+                return 422, {"error": str(exc)}
+            self.clm_contracts[app_id] = (clm, new_state)
+            self.active_contract_state = self._serialize_clm(clm, new_state)
+            return 200, {
+                "application_id": app_id,
+                "cashflow": float(cashflow),
+                "actus_contract_type": "CLM",
+                "contract": self.active_contract_state,
+            }
+
     def snapshot(self) -> Dict[str, Any]:
         """Return current JSON state for /api/state assertions."""
         with self._lock:
             return {
+                "bian_domain": self.bian_domain.name,
+                "bian_operations": [op.operation_id for op in self.bian_domain.operations],
+                "cdm_schedule_id": self.schedule.schedule_id,
                 "facility_status": self.facility_status,
                 "actus_contract_type": self.actus_contract_type,
                 "active_contract": self.active_contract_state,
@@ -252,21 +328,30 @@ def _make_handler(service: CreditApplicationService) -> type[BaseHTTPRequestHand
         def do_GET(self) -> None:
             path = urlparse(self.path).path
             if path == "/openapi.json":
-                self._send_json(200, {
-                    "openapi": "3.0.0",
-                    "info": {"title": "Corporate Credit API", "version": "0.1.0"},
-                    "paths": {
-                        "/api/state": {"get": {}},
-                        "/credit/apply": {"post": {}},
-                        "/credit/underwrite": {"post": {}},
-                        "/credit/approve": {"post": {}},
-                        "/credit/activate": {"post": {}},
-                    },
-                })
+                self._send_json(200, service.bian_domain.raw_spec)
             elif path == "/api/state":
                 self._send_json(200, service.snapshot())
             else:
-                self._send_json(404, {"error": "Not found"})
+                dist = Path(__file__).resolve().parent.parent / "credit_react" / "dist"
+                rel = "index.html" if path in ("/", "") else path.lstrip("/")
+                target = (dist / rel).resolve()
+                if dist.exists() and target.is_file() and str(target).startswith(str(dist.resolve())):
+                    raw = target.read_bytes()
+                    ctype = mimetypes.guess_type(str(target))[0] or "application/octet-stream"
+                    self.send_response(200)
+                    self.send_header("Content-Type", ctype)
+                    self.send_header("Content-Length", str(len(raw)))
+                    self.end_headers()
+                    self.wfile.write(raw)
+                else:
+                    self._send_json(404, {"error": "Not found"})
+
+        def _dispatch(self, required_role: str, fn: Any, payload: Dict[str, Any], role: str) -> None:
+            if role != required_role:
+                self._send_json(403, {"error": f"{required_role} role required"})
+                return
+            status, body = fn(payload)
+            self._send_json(status, body)
 
         def do_POST(self) -> None:
             path = urlparse(self.path).path
@@ -284,30 +369,35 @@ def _make_handler(service: CreditApplicationService) -> type[BaseHTTPRequestHand
                 self._send_json(400, {"error": "Malformed JSON payload"})
                 return
 
-            if path == "/credit/apply":
-                if role != "MAKER":
-                    self._send_json(403, {"error": "MAKER role required"})
-                    return
-                status, body = service.apply(payload)
-                self._send_json(status, body)
+            parts = [p for p in path.split("/") if p]
+            if path in ("/credit/apply", "/CorporateLoan/CreditFacility/Initiate"):
+                self._dispatch("MAKER", service.apply, payload, role)
             elif path == "/credit/underwrite":
-                if role != "MAKER":
-                    self._send_json(403, {"error": "MAKER role required"})
-                    return
-                status, body = service.underwrite(payload)
-                self._send_json(status, body)
+                self._dispatch("MAKER", service.underwrite, payload, role)
             elif path == "/credit/approve":
-                if role != "CHECKER":
-                    self._send_json(403, {"error": "CHECKER role required"})
-                    return
-                status, body = service.approve(payload)
-                self._send_json(status, body)
+                self._dispatch("CHECKER", service.approve, payload, role)
             elif path == "/credit/activate":
-                if role != "MAKER":
-                    self._send_json(403, {"error": "MAKER role required"})
-                    return
-                status, body = service.activate(payload)
-                self._send_json(status, body)
+                self._dispatch("MAKER", service.activate, payload, role)
+            elif path == "/credit/drawdown":
+                self._dispatch("MAKER", service.drawdown, payload, role)
+            elif path == "/credit/repay":
+                self._dispatch("MAKER", service.repay, payload, role)
+            elif len(parts) >= 4 and parts[0] == "CorporateLoan" and parts[1] == "CreditFacility":
+                cr_id = parts[2]
+                merged = {"application_id": cr_id, **payload}
+                action = "/".join(parts[3:])
+                if action == "Update":
+                    self._dispatch("MAKER", service.underwrite, merged, role)
+                elif action == "Control":
+                    self._dispatch("CHECKER", service.approve, merged, role)
+                elif action == "Activate":
+                    self._dispatch("MAKER", service.activate, merged, role)
+                elif action == "Disbursement/Execute":
+                    self._dispatch("MAKER", service.drawdown, merged, role)
+                elif action == "Repayment/Execute":
+                    self._dispatch("MAKER", service.repay, merged, role)
+                else:
+                    self._send_json(404, {"error": "Not found"})
             else:
                 self._send_json(404, {"error": "Not found"})
 

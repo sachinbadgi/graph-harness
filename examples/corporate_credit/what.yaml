@@ -13,6 +13,9 @@ nodes:
     type: ContractState
     standard: ACTUS
 
+  - id: Req_ClmDrawdownAndRepay
+    type: Requirement
+
   - id: Req_OpenApiAndState
     type: Requirement
 
@@ -93,7 +96,16 @@ bindings:
       expect_status: 200
       assert_payload:
         facility_status: "ACTIVE"
-        actus_contract_type: "PAM"
+        actus_contract_type: "CLM"
+
+  - what_id: Req_ClmDrawdownAndRepay
+    how_targets: ["How_ApiBianDrawdown", "How_ApiBianRepay"]
+    channel: api
+    policy: any_how
+    invariant:
+      expect_status: 200
+      assert_payload:
+        actus_contract_type: "CLM"
 
   - what_id: Rule_RejectIneligibleCollateral
     how_targets: ["Role_Maker", "How_ApiState", "How_ApiCreditRejectIneligible"]

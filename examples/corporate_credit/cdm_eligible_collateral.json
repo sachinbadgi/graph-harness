@@ -1,0 +1,45 @@
+{
+  "eligibleCollateralSpecification": {
+    "identifier": [
+      {
+        "assignedIdentifier": {
+          "identifier": {
+            "value": "FINOS-CDM-CORP-CREDIT-2026"
+          }
+        }
+      }
+    ],
+    "criteria": [
+      {
+        "appliesTo": ["PLEDGE"],
+        "asset": [
+          {
+            "collateralTaxonomy": {
+              "taxonomySource": "ISDA",
+              "taxonomyValue": {
+                "name": {"value": "Cash"}
+              }
+            }
+          },
+          {
+            "collateralTaxonomy": {
+              "taxonomySource": "ISDA",
+              "taxonomyValue": {
+                "name": {"value": "SovereignBond"}
+              }
+            }
+          },
+          {
+            "collateralTaxonomy": {
+              "taxonomySource": "ISDA",
+              "taxonomyValue": {
+                "name": {"value": "CorporateBond"}
+              }
+            }
+          }
+        ],
+        "eligibleCurrency": ["USD", "EUR", "GBP"]
+      }
+    ]
+  }
+}
