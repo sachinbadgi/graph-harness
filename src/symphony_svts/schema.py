@@ -88,7 +88,8 @@ def merge_specs(*specs: DomainSpec, domain: str = "Domain", strict: bool = False
     sod_config: Optional[Dict[str, Any]] = None
     edge_costs: Dict[str, float] = {}
     for spec in specs:
-        base_url = spec.base_url or base_url
+        if "base_url" in spec.model_fields_set and spec.base_url:
+            base_url = spec.base_url
         reset_endpoint = spec.reset_endpoint or reset_endpoint
         sod_config = spec.sod_config or sod_config
         if spec.edge_costs:

@@ -58,17 +58,23 @@ def default_viewstate_handler(node: Dict[str, Any], context: Dict[str, Any]) -> 
         routes[p] = route
     for label, val in node.get("fill", {}).items():
         lines.append(f"{p}.get_by_label({json.dumps(label)}).fill({_fmt_captured(str(val))})")
+    for label, val in node.get("select", {}).items():
+        lines.append(f"{p}.get_by_label({json.dumps(label)}).select_option({_fmt_captured(str(val))})")
     if "form" in node:
         form = node["form"]
         for field in form.get("fields", []):
             lines.append(f'{p}.get_by_label({json.dumps(field["label"])}).fill({_fmt_captured(str(field["value"]))})')
         if form.get("submit_button"):
             lines.append(f'{p}.get_by_role("button", name={json.dumps(form["submit_button"])}).click()')
-    clicks = node.get("click", [])
     within_role = node.get("within_role", "listitem")
     scope = f'{p}.get_by_role({json.dumps(within_role)}).filter(has_text={_fmt_captured(node["within"])})' if node.get("within") else p
-    for btn in ([clicks] if isinstance(clicks, str) else clicks):
-        lines.append(f'{scope}.get_by_role("button", name={json.dumps(btn)}).click()')
+    if node.get("wait_for"):
+        lines.append(f'{p}.locator({json.dumps(node["wait_for"])}).wait_for()')
+    for role_name, targets in (("button", node.get("click", [])), ("link", node.get("click_link", []))):
+        for item in ([targets] if isinstance(targets, str) else targets):
+            lines.append(f'{scope}.get_by_role({json.dumps(role_name)}, name={json.dumps(item)}).click()')
+    if node.get("press"):
+        lines.append(f'{p}.keyboard.press({json.dumps(node["press"])})')
     if node.get("expect_text"):
         lines.append(f'expect({p}.locator("body")).to_contain_text({json.dumps(node["expect_text"])})')
     if node.get("expect_alert"):
@@ -79,7 +85,8 @@ def default_viewstate_handler(node: Dict[str, Any], context: Dict[str, Any]) -> 
     elif node.get("expect_url"):
         lines.append(f'expect({p}).to_have_url({json.dumps(node["expect_url"])})')
     for var, sel in node.get("capture_text", {}).items():
-        lines.append(f'captured[{json.dumps(var)}] = {p}.locator({json.dumps(sel)}).inner_text()')
+        loc = f'{p}.locator({json.dumps(sel["selector"])}).first' if isinstance(sel, dict) and sel.get("first") else f'{p}.locator({json.dumps(sel["selector"] if isinstance(sel, dict) else sel)})'
+        lines.append(f'captured[{json.dumps(var)}] = {loc}.inner_text()')
     return "\n".join(lines)
 
 
@@ -104,6 +111,12 @@ def _fmt_expr(val: Any) -> str:
     if isinstance(val, dict):
         return "{" + ", ".join(f"{repr(k)}: {_fmt_expr(v)}" for k, v in val.items()) + "}"
     return repr(val)
+
+
+def _json_get(path: str) -> str:
+    if "." not in path:
+        return f"payload.get({json.dumps(path)})"
+    return f'__import__("functools").reduce(lambda d, k: d.get(k) if isinstance(d, dict) else None, {json.dumps(path.split("."))}, payload)'
 
 
 @register_node_handler("Endpoint")
@@ -142,9 +155,9 @@ def default_endpoint_handler(node: Dict[str, Any], context: Dict[str, Any]) -> s
     if "assert_payload" in node or "capture" in node:
         lines.append('payload = response.json()')
     if "assert_payload" in node:
-        lines.extend(f'assert payload.get({json.dumps(k)}) == {json.dumps(v) if isinstance(v, str) else repr(v)}' for k, v in node["assert_payload"].items())
+        lines.extend(f'assert {_json_get(k)} == {json.dumps(v) if isinstance(v, str) else repr(v)}' for k, v in node["assert_payload"].items())
     for var, key in node.get("capture", {}).items():
-        lines.append(f'captured[{json.dumps(var)}] = payload.get({json.dumps(key)})')
+        lines.append(f'captured[{json.dumps(var)}] = {_json_get(key)}')
     return "\n".join(lines)
 
 

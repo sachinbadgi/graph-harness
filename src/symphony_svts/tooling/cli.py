@@ -6,7 +6,7 @@ from pathlib import Path
 from typing import List, Optional
 import yaml
 
-from symphony_svts.codegen import compile_spec
+from symphony_svts.codegen import compile_spec, generate_tests
 from symphony_svts.schema import DomainSpec, load_spec_directory
 from symphony_svts.tooling.drift import detect_openapi_drift
 from symphony_svts.tooling.lint import generate_json_schema, lint_spec_directory
@@ -23,6 +23,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     p_sc = sub.add_parser("scaffold"); p_sc.add_argument("openapi"); p_sc.add_argument("--out", default=None)
     p_sw = sub.add_parser("scaffold-what"); p_sw.add_argument("how_spec"); p_sw.add_argument("--out", default=None)
     p_cov = sub.add_parser("coverage"); p_cov.add_argument("spec"); p_cov.add_argument("--report-dir", default=None)
+    p_gen = sub.add_parser("generate"); p_gen.add_argument("spec"); p_gen.add_argument("--out", default="tests/generated")
     args = parser.parse_args(argv)
     if args.cmd == "lint":
         errs = lint_spec_directory(args.directory)
@@ -48,6 +49,9 @@ def main(argv: Optional[List[str]] = None) -> int:
     if args.cmd == "scaffold-what":
         how_spec = DomainSpec(**(yaml.safe_load(Path(args.how_spec).read_text(encoding="utf-8")) or {}))
         scaffold_what_from_how(how_spec, out_path=args.out)
+        return 0
+    if args.cmd == "generate":
+        generate_tests(args.spec, output_dir=args.out)
         return 0
     scaffold_from_openapi(json.loads(Path(args.openapi).read_text(encoding="utf-8")), out_path=args.out)
     return 0

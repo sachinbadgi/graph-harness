@@ -28,6 +28,7 @@ build-backend = "hatchling.build"
 testpaths = ["tests"]
 python_files = ["test_*.py"]
 pythonpath = [".", "src"]
+addopts = ["--tracing=retain-on-failure", "--screenshot=only-on-failure"]
 markers = [
     "one_p: 1-path motif",
     "two_p: 2-path motif",

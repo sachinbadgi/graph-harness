@@ -57,12 +57,12 @@ def test_svts_{{ skeleton.topology.value }}_{{ safe_name }}({{ ("new_context, " 
 {% endif %}
 {% if api_only or teardowns %}
     finally:
-{% if api_only %}
-        api.dispose()
-{% endif %}
 {% for td in teardowns %}
         {{ td }}
 {% endfor %}
+{% if api_only %}
+        api.dispose()
+{% endif %}
 {% endif %}
 """
 
@@ -162,7 +162,7 @@ def render_skeleton_test(skeleton: TopologySkeleton, reset_endpoint: Optional[st
     extra_invs = [{"invariant": case_inv}] if case_inv else [{"invariant": inv} for inv in skeleton.answer_set.get("merged_invariants", [])]
     merged_invs = [get_relation_behavior(item, ctx) for item in extra_invs]
     edge_rules = [compile_rule_assertion(str(e.get("condition") or e.get("rule"))) for e in skeleton.step_edges if any(op in str(e.get("condition") or e.get("rule") or "") for op in ("==", "!=", "<", ">", " and ", " or "))]
-    teardowns = [f'page.request.post({json.dumps(e["teardown_endpoint"])})' for e in skeleton.step_edges if e.get("teardown_endpoint")]
+    teardowns = [f'{"api" if api_only else "page.request"}.post({json.dumps(e["teardown_endpoint"])})' for e in skeleton.step_edges if e.get("teardown_endpoint")]
     barrier = "\n".join([b for b in [barrier, *merged_invs, *edge_rules] if b])
     marker = TOPOLOGY_MARKERS.get(skeleton.topology.value, skeleton.topology.value)
     safe_name = re.sub(r"[^a-zA-Z0-9_]", "_", skeleton.name)

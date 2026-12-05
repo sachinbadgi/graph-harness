@@ -150,3 +150,145 @@ def test_scaffold_from_openapi_generates_api_how_spec(tmp_path):
     assert out_yaml.exists()
     assert len(spec.nodes) == 3  # AuthSessionState + 2 ApiEndpointState
     assert len(spec.edges) == 2
+
+
+def test_api_only_teardown_uses_api_client():
+    from symphony_svts.codegen import render_skeleton_test
+    from symphony_svts.solver import TopologyPattern, TopologySkeleton
+
+    skel = TopologySkeleton(
+        TopologyPattern.ONE_P,
+        "api_td",
+        ["E1"],
+        set(),
+        {},
+        [{"id": "E1", "type": "ApiEndpointState", "method": "post", "endpoint": "/items"}],
+        [{"source": "E1", "target": "E1", "teardown_endpoint": "/reset"}],
+    )
+    code = render_skeleton_test(skel)
+    assert 'api.post("/reset")' in code
+    assert "page.request.post" not in code
+
+
+def test_viewstate_extended_actions_and_capture_first():
+    from symphony_svts.behavior import get_node_behavior
+
+    code = get_node_behavior({
+        "id": "V1",
+        "type": "ViewState",
+        "select": {"Country": "US"},
+        "click_link": "Docs",
+        "press": "Enter",
+        "wait_for": "#results",
+        "capture_text": {"title": {"selector": "h1", "first": True}, "sub": "h2"},
+    })
+    assert 'page.get_by_label("Country").select_option("US")' in code
+    assert 'page.get_by_role("link", name="Docs").click()' in code
+    assert 'page.keyboard.press("Enter")' in code
+    assert 'page.locator("#results").wait_for()' in code
+    assert 'captured["title"] = page.locator("h1").first.inner_text()' in code
+    assert 'captured["sub"] = page.locator("h2").inner_text()' in code
+
+
+def test_ensure_storage_states_uses_optional_browser_type_and_lazy_fixture(tmp_path):
+    from unittest.mock import MagicMock
+    from symphony_svts.plugin import ensure_storage_states, _svts_storage_states
+
+    auth_file = tmp_path / ".auth" / "checker.json"
+    spec = DomainSpec(
+        domain="AuthTest",
+        base_url="http://localhost:8000",
+        nodes=[{"id": "R1", "type": "Role", "role": "CHECKER", "storage_state": str(auth_file), "login_url": "/login", "login_button": "Sign In"}],
+        edges=[],
+    )
+    bt = MagicMock()
+    created = ensure_storage_states(spec, MagicMock(), browser_type=bt)
+    assert created == [auth_file]
+    bt.launch.return_value.new_context.return_value.storage_state.assert_called_once_with(path=str(auth_file))
+
+    req = MagicMock()
+    req.config._svts_compiled = None
+    _svts_storage_states.__wrapped__(req)
+    req.getfixturevalue.assert_not_called()
+
+
+def test_external_service_channel_and_multi_branch_how_targets():
+    from symphony_svts.dual_graph import _skeleton_channel, build_dual_kg, minimize_dual_tests
+    from symphony_svts.solver import TopologyPattern, TopologySkeleton
+    from symphony_svts.tooling.report import compute_dual_coverage
+
+    ext_skel = TopologySkeleton(TopologyPattern.ONE_P, "ext", ["H", "Ext"], {("H", "Ext")}, {}, [{"id": "H", "type": "ScreenState"}, {"id": "Ext", "type": "ExternalService"}], [])
+    assert _skeleton_channel(ext_skel) == "hybrid"
+
+    spec = DomainSpec(
+        domain="MultiBranch",
+        nodes=[
+            {"id": "W1", "type": "Requirement"},
+            {"id": "Root", "type": "ScreenState", "route": "/"},
+            {"id": "UI_B", "type": "ViewState", "route": "/ui"},
+            {"id": "API_B", "type": "ApiEndpointState", "method": "get", "endpoint": "/api"},
+        ],
+        edges=[
+            {"source": "Root", "target": "UI_B", "relation": "TRANSITIONS_TO"},
+            {"source": "Root", "target": "API_B", "relation": "CALLS_ENDPOINT"},
+        ],
+        bindings=[{"what_id": "W1", "how_targets": ["UI_B", "API_B"], "channel": "hybrid", "policy": "all_variants"}],
+    )
+    _, g_how = build_dual_kg(spec)
+    s_ui = TopologySkeleton(TopologyPattern.TWO_P, "ui", ["Root", "UI_B"], {("Root", "UI_B")}, {}, [spec.nodes[1], spec.nodes[2]], [])
+    s_api = TopologySkeleton(TopologyPattern.TWO_P, "api", ["Root", "API_B"], {("Root", "API_B")}, {}, [spec.nodes[1], spec.nodes[3]], [])
+    selected = minimize_dual_tests(g_how, spec.bindings, [s_ui, s_api])
+    assert {s.name for s in selected} == {"ui", "api"}
+    assert compute_dual_coverage(spec, selected)["binding_satisfaction"] == 1.0
+
+
+def test_merge_specs_preserves_how_base_url():
+    from symphony_svts.schema import merge_specs
+
+    how_spec = DomainSpec(domain="H", base_url="https://pypi.org", nodes=[{"id": "S1", "type": "ScreenState"}], edges=[])
+    what_spec = DomainSpec(domain="W", nodes=[{"id": "W1", "type": "Requirement"}], edges=[])
+    merged = merge_specs(how_spec, what_spec, domain="Merged")
+    assert merged.base_url == "https://pypi.org"
+
+
+def test_dot_path_json_assert_payload_and_capture():
+    import pytest
+    from symphony_svts.behavior import get_node_behavior
+
+    code = get_node_behavior({
+        "id": "E1", "type": "ApiEndpointState", "method": "get", "endpoint": "/pypi/playwright/json",
+        "assert_payload": {"info.name": "playwright"}, "capture": {"ver": "info.version"},
+    })
+    lines = [l for l in code.splitlines() if l.startswith("assert ") and "response.status" not in l or l.startswith("captured[")]
+    assert len(lines) == 2
+    ns = {"payload": {"info": {"name": "playwright", "version": "1.50"}}, "captured": {}}
+    exec("\n".join(lines), ns)
+    assert ns["captured"]["ver"] == "1.50"
+    with pytest.raises(AssertionError):
+        exec(lines[0], {"payload": {"info": None}})
+
+
+def test_plugin_registers_topology_markers_without_spec():
+    from unittest.mock import MagicMock
+    from symphony_svts.plugin import pytest_configure
+
+    cfg = MagicMock()
+    cfg.getoption.return_value = None
+    pytest_configure(cfg)
+    registered = [c.args[1] for c in cfg.addinivalue_line.call_args_list if c.args[0] == "markers"]
+    assert any("one_p:" in m for m in registered) and any("pi:" in m for m in registered)
+
+
+def test_cli_generate_subcommand(tmp_path):
+    import yaml
+    from symphony_svts.tooling.cli import main
+
+    spec_file = tmp_path / "spec.yaml"
+    spec_file.write_text(yaml.safe_dump({
+        "domain": "CliGen",
+        "nodes": [{"id": "S1", "type": "ScreenState", "route": "/"}, {"id": "E1", "type": "ApiEndpointState", "method": "get", "endpoint": "/ok"}],
+        "edges": [{"source": "S1", "target": "E1", "relation": "CALLS_ENDPOINT"}],
+    }))
+    out_dir = tmp_path / "gen"
+    assert main(["generate", str(spec_file), "--out", str(out_dir)]) == 0
+    assert list(out_dir.glob("test_svts_*.py"))

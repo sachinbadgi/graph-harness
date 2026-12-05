@@ -2,14 +2,15 @@
 
 from pathlib import Path
 from typing import Any, List
+import pytest
 import yaml
 
-from symphony_svts.codegen import compile_spec, expand_skeleton_cases, generate_tests
+from symphony_svts.codegen import TOPOLOGY_MARKERS, compile_spec, expand_skeleton_cases, generate_tests
 from symphony_svts.schema import DomainSpec
 from symphony_svts.solver import TopologySkeleton
 
 
-def ensure_storage_states(spec: DomainSpec, playwright: Any) -> List[Path]:
+def ensure_storage_states(spec: DomainSpec, playwright: Any, browser_type: Any = None) -> List[Path]:
     """Logs in once per Role/AuthSessionState missing its storage_state file."""
     created: List[Path] = []
     for n in spec.nodes:
@@ -18,7 +19,7 @@ def ensure_storage_states(spec: DomainSpec, playwright: Any) -> List[Path]:
         ss = n.get("storage_state")
         if ss and n.get("login_url") and n.get("login_button") and not Path(ss).exists():
             Path(ss).parent.mkdir(parents=True, exist_ok=True)
-            browser = playwright.chromium.launch()
+            browser = (browser_type or playwright.chromium).launch()
             try:
                 ctx = browser.new_context(base_url=spec.base_url)
                 page = ctx.new_page()
@@ -29,6 +30,13 @@ def ensure_storage_states(spec: DomainSpec, playwright: Any) -> List[Path]:
             finally:
                 browser.close()
     return created
+
+
+@pytest.fixture(scope="session", autouse=True)
+def _svts_storage_states(request: Any) -> None:
+    compiled = getattr(request.config, "_svts_compiled", None)
+    if compiled and any(n.get("type") in ("Role", "AuthSessionState") and n.get("storage_state") and not Path(n["storage_state"]).exists() for n in compiled[0].nodes):
+        ensure_storage_states(compiled[0], request.getfixturevalue("playwright"), browser_type=request.getfixturevalue("browser_type"))
 
 
 def filter_skeletons_by_story(skeletons: List[TopologySkeleton], story_path: str) -> List[TopologySkeleton]:
@@ -52,6 +60,8 @@ def pytest_addoption(parser: Any) -> None:
 
 def pytest_configure(config: Any) -> None:
     """Invoked when pytest starts: compiles spec in-memory or emits test files if requested."""
+    for m in TOPOLOGY_MARKERS.values():
+        config.addinivalue_line("markers", f"{m}: SVTS topology marker")
     spec_path = config.getoption("--spec")
     if not spec_path:
         return

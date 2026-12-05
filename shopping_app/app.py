@@ -84,6 +84,7 @@ class ShoppingAppModel:
             "shipping": shipping,
             "total": total,
             "role": role,
+            "meta": {"currency": "USD", "store": "ShopSphere"},
         }
 
     def place_order(self, sid: str, role: str, promo_code: str = "") -> Tuple[int, Dict[str, Any]]:
@@ -204,7 +205,13 @@ def create_shopping_server(port: int = 0) -> Tuple[ThreadingHTTPServer, int]:
                     </article>"""
                     for p in model.products
                 )
-                body = f"<h2>Featured Products</h2>{items_html}"
+                body = (
+                    '<h2>Featured Products</h2>'
+                    '<p id="catalog-status">Catalog Ready</p>'
+                    '<label for="currency-select">Currency</label>'
+                    '<select id="currency-select" name="currency"><option value="USD">USD</option><option value="EUR">EUR</option></select>'
+                    f'{items_html}'
+                )
                 self._send_html(200, _page_shell("ShopSphere Catalog", role, summary["item_count"], body), new_cookie)
                 return
 

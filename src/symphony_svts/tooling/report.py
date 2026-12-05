@@ -17,7 +17,11 @@ def compute_dual_coverage(spec: DomainSpec, skeletons: List[TopologySkeleton]) -
     unsat = [
         {"what_id": b.what_id, "channel": b.channel, "how_targets": b.how_targets}
         for b in spec.bindings
-        if not any(set(b.how_targets).issubset(set(s.path)) and (b.channel in (_skeleton_channel(s), "hybrid") or _skeleton_channel(s) == "hybrid") for s in skeletons)
+        if not (
+            all(any(t in s.path and (b.channel in (_skeleton_channel(s), "hybrid") or _skeleton_channel(s) == "hybrid") for s in skeletons) for t in b.how_targets)
+            if b.policy == "all_variants"
+            else any(set(b.how_targets).issubset(set(s.path)) and (b.channel in (_skeleton_channel(s), "hybrid") or _skeleton_channel(s) == "hybrid") for s in skeletons)
+        )
     ]
     cov_nodes = ({n for s in skeletons for n in s.path} & set(g_how.nodes())) if skeletons else set()
     cov_edges = ({e for s in skeletons for e in s.edges} & set(g_how.edges())) if skeletons else set()

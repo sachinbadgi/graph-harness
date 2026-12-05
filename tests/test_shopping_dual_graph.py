@@ -169,3 +169,94 @@ def test_live_shopping_website_executes_generated_tests(playwright: Playwright, 
                 browser.close()
     finally:
         server.shutdown()
+
+
+def test_live_shopping_exercises_new_framework_improvements(playwright: Playwright, tmp_path: Path):
+    """Live E2E verification of select, press, click_link, wait_for, capture_text.first, dot-path JSON, ExternalService, multi-branch how_targets, merge_specs base_url, api_only teardown, CLI generate, and plugin markers."""
+    import subprocess
+    import sys
+    from symphony_svts.tooling.cli import main as cli_main
+    from symphony_svts.tooling.report import compute_dual_coverage
+
+    server, port = create_shopping_server(port=0)
+    base = f"http://127.0.0.1:{port}"
+    try:
+        how_spec = DomainSpec(
+            domain="ShopNewHow",
+            base_url=base,
+            nodes=[
+                {
+                    "id": "How_Catalog", "type": "ScreenState", "route": "/",
+                    "select": {"Currency": "EUR"}, "press": "Tab", "wait_for": "#catalog-status",
+                    "capture_text": {"title": {"selector": "h1", "first": True}},
+                    "click_link": "Checkout", "expect_url": f"{base}/checkout",
+                },
+                {
+                    "id": "How_ApiCart", "type": "ApiEndpointState", "method": "get", "endpoint": "/api/cart",
+                    "assert_payload": {"meta.currency": "USD"}, "capture": {"store": "meta.store"},
+                },
+                {"id": "How_ApiProducts", "type": "ApiEndpointState", "method": "get", "endpoint": "/api/products"},
+                {"id": "How_ExtFx", "type": "ExternalService", "intercept_url": "**/api/fx", "status": 200},
+            ],
+            edges=[
+                {"source": "How_Catalog", "target": "How_ApiCart", "relation": "CALLS_ENDPOINT"},
+                {"source": "How_ApiCart", "target": "How_ApiProducts", "relation": "CALLS_ENDPOINT", "teardown_endpoint": "/reset"},
+                {"source": "How_Catalog", "target": "How_ExtFx", "relation": "CALLS_ENDPOINT"},
+            ],
+        )
+        what_spec = DomainSpec(
+            domain="ShopNewWhat",
+            nodes=[
+                {"id": "What_Multi", "type": "Requirement"},
+                {"id": "What_Fx", "type": "Requirement"},
+            ],
+            edges=[],
+            bindings=[
+                {"what_id": "What_Multi", "how_targets": ["How_Catalog", "How_ApiCart", "How_ApiProducts"], "channel": "hybrid", "policy": "all_variants"},
+                {"what_id": "What_Fx", "how_targets": ["How_ExtFx"], "channel": "api", "policy": "any_how"},
+            ],
+        )
+        merged = merge_specs(how_spec, what_spec, domain="ShopNewMerged", strict=True)
+        assert merged.base_url == base
+
+        spec_path = tmp_path / "shop_new.yaml"
+        spec_path.write_text(yaml.safe_dump(merged.model_dump(exclude_none=True)), encoding="utf-8")
+        spec, skeletons, _ = compile_spec(str(spec_path), strict=True)
+        cov = compute_dual_coverage(spec, skeletons)
+        assert cov["binding_satisfaction"] == 1.0
+
+        gen_dir = tmp_path / "gen_new"
+        assert cli_main(["generate", str(spec_path), "--out", str(gen_dir)]) == 0
+        gen_files = sorted(gen_dir.glob("test_svts_*.py"))
+        assert gen_files
+        assert any('api.post("/reset")' in gf.read_text(encoding="utf-8") for gf in gen_files)
+
+        # Verify generated tests run via pytest outside repo config without PytestUnknownMarkWarning
+        proc = subprocess.run(
+            [sys.executable, "-m", "pytest", str(gen_dir), "-q", f"--base-url={base}", "-W", "error::pytest.PytestUnknownMarkWarning"],
+            capture_output=True, text=True, check=False,
+        )
+        assert proc.returncode == 0, proc.stdout + proc.stderr
+
+        browser = playwright.chromium.launch()
+        try:
+            for gf in gen_files:
+                ns: dict = {}
+                exec(compile(gf.read_text(encoding="utf-8"), str(gf), "exec"), ns)
+                fn = next(v for k, v in ns.items() if k.startswith("test_svts_") and callable(v))
+                params = list(inspect.signature(fn).parameters.keys())
+                ctx = browser.new_context(base_url=base)
+                try:
+                    if "page" in params:
+                        page = ctx.new_page()
+                        fn(page)
+                        if "How_ExtFx" in gf.name:
+                            assert page.evaluate("fetch('/api/fx').then(r => r.json())") == {"status": "ok"}
+                    elif "playwright" in params:
+                        fn(playwright)
+                finally:
+                    ctx.close()
+        finally:
+            browser.close()
+    finally:
+        server.shutdown()
