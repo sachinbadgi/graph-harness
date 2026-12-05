@@ -17,11 +17,13 @@ nodes:
 
   - id: How_Cockpit
     type: ScreenState
+    actor: MAKER
     route: "/dashboard"
     expect_text: "Commercial Lending & Collateral Cockpit"
 
   - id: How_CockpitCured
     type: ScreenState
+    actor: MAKER
     route: "/dashboard?status=cured"
     expect_text: "Covenant Restored"
 
@@ -54,6 +56,7 @@ nodes:
 
   - id: How_ApiShock
     type: ApiEndpointState
+    actor: MAKER
     endpoint: "/shock"
     method: "post"
     expect_status: 200
@@ -100,6 +103,8 @@ nodes:
     type: ApiEndpointState
     endpoint: "/collateral/create"
     method: "post"
+    headers:
+      Content-Type: "application/x-www-form-urlencoded"
     data:
       asset_id: "UST-10Y-02"
       asset_class: "SOVEREIGN_BOND"

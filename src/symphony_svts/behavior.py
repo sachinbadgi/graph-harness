@@ -158,9 +158,11 @@ def default_endpoint_handler(node: Dict[str, Any], context: Dict[str, Any]) -> s
             data_val[node.get("boundary_field", "value")] = cv["boundary_value"]
         if isinstance(cv.get("mcdc"), dict):
             data_val.update({k: v for k, v in cv["mcdc"].items() if k != "_expected_pass"})
-    is_json = any(k.lower() == "content-type" and "json" in str(v).lower() for k, v in (node.get("headers") or {}).items())
+    hdr_str = " ".join(str(v).lower() for k, v in (node.get("headers") or {}).items() if k.lower() == "content-type")
+    is_json, is_form = "json" in hdr_str, "form-urlencoded" in hdr_str
     data_arg = repr(json.dumps(data_val)) if (is_json and isinstance(data_val, (dict, list))) else _fmt_expr(data_val)
-    kwargs = (f', data={data_arg}' if data_val is not None else "") + (f', headers={repr(node["headers"])}' if "headers" in node else "")
+    arg_name = "form" if (is_form and isinstance(data_val, dict)) else "data"
+    kwargs = (f', {arg_name}={data_arg}' if data_val is not None else "") + (f', headers={repr(node["headers"])}' if "headers" in node and not is_form else "")
     exp_status = node.get("expect_status")
     if node.get("_expect_not_ok"):
         status_line = "assert not response.ok"

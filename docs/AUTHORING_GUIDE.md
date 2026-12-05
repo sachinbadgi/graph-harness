@@ -36,10 +36,10 @@ python -m symphony_svts.tooling.cli generate examples/app --out tests/generated
 Only use `HOW_TYPES` in `how.yaml` (zero business rules or requirements):
 - **`Role`**: `role`, `login_url`, `login_button`, optional `storage_state`, `post_login_route`
 - **`ScreenState` / `ViewState` / `ModalState`**: `route`, optional `click` (button), `click_link` (link), `fill`, `select`, `form`, `press`, `wait_for`, `within` / `within_role`, `expect_text`, `expect_alert`, `expect_url`, `capture_text` (selector or `{selector, first: true}`), `aria_snapshot`
-- **`ApiEndpointState` / `Endpoint`**: `endpoint`, `method` (`get`|`post`|`put`|`patch`|`delete`), optional `data`, `headers`, `allowed_roles`, `expect_status`, `assert_payload` (supports dot-path keys like `"info.name"`), `capture` (supports dot-path keys), `deferred`
+- **`ApiEndpointState` / `Endpoint`**: `endpoint` (required unless `deferred: true`), `method` (`get`|`post`|`put`|`patch`|`delete`|`head`|`options`), optional `data`, `headers` (`Content-Type: application/x-www-form-urlencoded` emits Playwright `form=` payloads), `allowed_roles`, `expect_status`, `assert_payload` (supports dot-path keys like `"info.name"`), `capture` (supports dot-path keys), `deferred`
 - **`AuthSessionState` / `ExternalService` / `BatchJobState` / `AsyncQueueState`**:
-  - `ExternalService`: `intercept_url`, `status`, `response`, `mode` (`online`|`offline`), optional `local_stub: true` + `method` (routes via `svts_local_stub` for backend-to-backend HTTP instead of `page.route()`; compatible with `api` and `hybrid` channels)
-  - `AsyncQueueState`: `poll_endpoint` (supports `{captured}` interpolation), `expect_status_text`, optional `timeout_ms` (runs headless `api_only` when paired with API nodes)
+  - `ExternalService`: `intercept_url` or `url` (one required), `status`, `response`, `mode` (`online`|`offline`), optional `local_stub: true` + `method` (routes via `svts_local_stub` for backend-to-backend HTTP instead of `page.route()`; compatible with `api` and `hybrid` channels)
+  - `AsyncQueueState`: `poll_endpoint` (required; supports `{captured}` interpolation), `expect_status_text`, optional `timeout_ms` (runs headless `api_only` when paired with API nodes)
 - **Edges**:
   - `edge_type: UiActionEdge` (cost `10.0`) or `ApiCallEdge` (cost `1.0`)
   - Every UI edge MUST be observable (`observable_delta`, `invariant`, target `aria_snapshot` heading change, or target `ApiEndpointState`)

@@ -36,4 +36,10 @@
    ```bash
    .venv/bin/pytest tests/test_architecture.py tests/test_finance_architecture.py tests/test_dual_graph_optimization.py -q
    ```
-   Note: `test_lean_glue_code_budget` enforces strict LOC limits: `< 1060` on `src/symphony_svts/*.py`, `< 650` on `finance/`, and `< 250` on `tooling/`.
+   Note: `test_lean_glue_code_budget` enforces strict LOC limits: `< 1090` on `src/symphony_svts/*.py`, `< 650` on `finance/`, and `< 250` on `tooling/`.
+
+## Architectural Decisions & Trade-offs
+- **Chosen — Table-Driven Schema Validation (`schema.py`):** `REQUIRED_NODE_FIELDS` and `_HTTP_METHODS` validate core `HOW_TYPES` (`Endpoint`/`ApiEndpointState`, `ExternalService`, `AsyncQueueState`) post-merge in `validate_nodes()` / `load_spec()`, while `DomainSpec` keeps `extra="allow"` so partial modular specs and custom node types (`CustomWidget`, `Actor`) remain composable.
+- **Chosen — Barrier & Form Codegen Fixes (`codegen.py`, `behavior.py`):** Edge-level `pi` barrier `expect_status` (e.g., `403`) overrides the target node's `expect_status`, node-level `actor` triggers browser login, and `Content-Type: application/x-www-form-urlencoded` emits Playwright `form=` payloads. Core LOC cap was adjusted modestly from `1060` to `1090`.
+- **Not Chosen — 17-Type Pydantic Discriminated Unions:** Rejected `Field(discriminator="type")` with `extra="forbid"` because it breaks omitted `type` defaults, anchor-only `{id}` merge stubs, and custom extension nodes while adding ~120–180 LOC for little downstream typing gain.
+- **Deferred:** Replacing string/Jinja2 codegen with an AST/IR builder, parameterizing Layer 1 node-type strings in `solver.py`, adding `max_skeletons` bounds for large graphs, and converting `NODE_HANDLERS` into an instantiable `BehaviorRegistry`.

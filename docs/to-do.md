@@ -32,7 +32,7 @@ This document captures the architectural vision, implemented milestones (Phases 
 ```
 
 - **Strict Zero-LLM Invariant**: 100% deterministic graph theory, cost-weighted set-cover, and symbolic oracles. Zero LLM calls in `src/symphony_svts/`.
-- **Lean Code Budget**: Core (`src/symphony_svts/*.py`) `< 1060` LOC, `finance/` `< 650` LOC, and `tooling/` `< 250` LOC (verified by `tests/test_architecture.py::test_lean_glue_code_budget` and `pytest-archon`).
+- **Lean Code Budget**: Core (`src/symphony_svts/*.py`) `< 1090` LOC, `finance/` `< 650` LOC, and `tooling/` `< 250` LOC (verified by `tests/test_architecture.py::test_lean_glue_code_budget` and `pytest-archon`).
 - **Semantic UI/UX Decoupling**: Pure W3C Accessibility Trees (`to_match_aria_snapshot`, `get_by_role`, `get_by_label`), eliminating brittle CSS/XPath locators.
 - **Unified Full-Stack Verification**: UI screens, backend APIs, RBAC SoD matrices, entity state lifecycles, and mathematical invariants verified in one runner.
 
@@ -46,8 +46,8 @@ This document captures the architectural vision, implemented milestones (Phases 
   - [x] Synthesis of 6 canonical EoG reasoning topologies (`1p`, `2p`, `3p`, `2i`, `ip`, `pi`) and RBAC negative barriers (`synthesize_rbac_barriers`).
   - [x] Greedy edge set-cover minimization (`minimize_tests`) and coverage calculation (`compute_coverage`).
 - [x] **Layer 2: Domain Schema & Codegen (`src/symphony_svts/schema.py`, `codegen.py`)**
-  - [x] Pydantic v2 schemas (`NodeModel`, `EdgeModel`, `BindingModel`, `DomainSpec`) with `extra="allow"`.
-  - [x] Deterministic boundary value calculator (`generate_boundary_values`) and Jinja2 test compiler (`render_skeleton_test`, `generate_tests`).
+  - [x] Pydantic v2 schemas (`NodeModel`, `EdgeModel`, `BindingModel`, `DomainSpec`) with `extra="allow"`, plus table-driven `REQUIRED_NODE_FIELDS` / `_HTTP_METHODS` validation in `validate_nodes()` (chosen over 17-type discriminated unions to preserve modular `{id}` stubs, custom node types, and the `< 1090` LOC budget).
+  - [x] Deterministic boundary value calculator (`generate_boundary_values`) and Jinja2 test compiler (`render_skeleton_test`, `generate_tests`) with `pi` barrier `expect_status` override and node-level `actor` detection.
 - [x] **Layer 2: Behavior Binding Registry (`src/symphony_svts/behavior.py`)**
   - [x] Extensible decorators (`@register_node_handler`, `@register_relation_handler`) with W3C ARIA snapshots, `page.request`, dot-path `assert_payload`/`capture`, `click_link`, `select`, `wait_for`, and `press`.
 - [x] **Layer 3: Runtime & Pytest Plugin (`src/symphony_svts/plugin.py`, `runtime.py`)**
@@ -109,6 +109,8 @@ This document captures the architectural vision, implemented milestones (Phases 
   - [ ] Wrap clicks in `with page.expect_event("dialog")` for `window.alert()` / `confirm()` flows (see [DEMOBLAZE_ASSESSMENT.md](DEMOBLAZE_ASSESSMENT.md)).
 - [ ] **Ordered `steps` & CSS/Placeholder Fallbacks in `ViewState` / `ModalState`**
   - [ ] Support explicit `steps: [{click: ...}, {fill: ...}, {click: ...}]` ordering and `css:` / `placeholder:` fallbacks for legacy non-ARIA forms.
+- [ ] **Scaling & Layer 1 Hygiene (Deferred)**
+  - [ ] Parameterize hardcoded Layer 2 node-type strings in `solver.py`, add `max_skeletons` bounds to `sample_topologies` / `compute_prime_paths` for large graphs, and convert `NODE_HANDLERS` / `RELATION_HANDLERS` to an instantiable `BehaviorRegistry` when needed.
 
 ---
 

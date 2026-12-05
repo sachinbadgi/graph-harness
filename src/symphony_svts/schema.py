@@ -1,9 +1,18 @@
 """Layer 2: Pydantic v2 domain schemas for requirements specifications."""
 
 from pathlib import Path
-from typing import Any, Dict, List, Literal, Optional
+from typing import Any, Dict, List, Literal, Optional, Tuple
 from pydantic import BaseModel, Field, field_validator
 import yaml
+
+# At least one key from each tuple must be truthy on non-deferred nodes of that type.
+REQUIRED_NODE_FIELDS: Dict[str, Tuple[str, ...]] = {
+    "Endpoint": ("endpoint",),
+    "ApiEndpointState": ("endpoint",),
+    "ExternalService": ("intercept_url", "url"),
+    "AsyncQueueState": ("poll_endpoint",),
+}
+_HTTP_METHODS = {"get", "post", "put", "patch", "delete", "head", "options"}
 
 
 def _flatten_properties(node: Dict[str, Any]) -> Dict[str, Any]:
@@ -62,6 +71,8 @@ class DomainSpec(BaseModel):
         for n in flat:
             if n.get("mastery") == "external" and not (n.get("seed_endpoint") or n.get("external_service") or n.get("intercept_url")):
                 raise ValueError(f"Node {n.get('id')!r} with mastery='external' requires seed_endpoint, external_service, or intercept_url")
+            if "method" in n and str(n["method"]).lower() not in _HTTP_METHODS:
+                raise ValueError(f"Node {n.get('id')!r} has invalid HTTP method {n['method']!r}")
         return flat
 
     @field_validator("edges", mode="before")
@@ -113,12 +124,20 @@ def merge_specs(*specs: DomainSpec, domain: str = "Domain", strict: bool = False
     )
 
 
+def validate_nodes(nodes: List[Dict[str, Any]]) -> None:
+    """Checks that merged nodes satisfy REQUIRED_NODE_FIELDS for their type."""
+    for n in nodes:
+        req = REQUIRED_NODE_FIELDS.get(n.get("type", ""))
+        if req and not n.get("deferred") and not any(n.get(k) for k in req):
+            raise ValueError(f"Node {n.get('id')!r} ({n.get('type')}) requires one of {req}")
+
+
 def load_spec(spec_path: str, domain: str = "Domain", strict: bool = False) -> DomainSpec:
     """Loads a single YAML spec file or merges a directory of YAML specs."""
     p = Path(spec_path)
-    if p.is_dir():
-        return load_spec_directory(str(p), domain=domain, strict=strict)
-    return DomainSpec(**(yaml.safe_load(p.read_text(encoding="utf-8")) or {}))
+    spec = load_spec_directory(str(p), domain=domain, strict=strict) if p.is_dir() else DomainSpec(**(yaml.safe_load(p.read_text(encoding="utf-8")) or {}))
+    validate_nodes(spec.nodes)
+    return spec
 
 
 def load_spec_directory(directory: str, domain: str = "Domain", pattern: str = "**/*.yaml", strict: bool = False) -> DomainSpec:
