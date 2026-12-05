@@ -28,11 +28,14 @@ def compute_dual_coverage(spec: DomainSpec, skeletons: List[TopologySkeleton]) -
     rbac_cov = ({(n.get("role") or n["id"], ep["id"]) for s in skeletons for n in s.step_nodes if n.get("type") == "Role" for ep in s.step_nodes}
                 | {(e["actor"], e["target"]) for s in skeletons for e in s.step_edges if e.get("actor")}) & rbac_pairs
     n_b, n_n, n_e, n_r = len(spec.bindings), len(how_nodes), len(how_edges), len(rbac_pairs)
+    ui_edges = {(u, v) for u, v, d in g_how.edges(data=True) if d.get("edge_type") == "UiActionEdge"}
     return {
         "what_nodes": g_what.number_of_nodes(), "unbound_whats": find_unbound_whats(g_what, spec.bindings),
         "binding_satisfaction": (n_b - len(unsat)) / n_b if n_b else 1.0, "unsatisfied_bindings": unsat,
         "how_node_coverage": len(cov_nodes) / n_n if n_n else 1.0, "uncovered_how_nodes": sorted(how_nodes - cov_nodes),
         "how_edge_coverage": len(cov_edges) / n_e if n_e else 1.0, "uncovered_how_edges": sorted(how_edges - cov_edges),
+        "ui_edge_coverage": len(cov_edges & ui_edges) / len(ui_edges) if ui_edges else 1.0,
+        "all_variants_bindings": sum(1 for b in spec.bindings if b.policy == "all_variants"),
         "rbac_matrix_coverage": len(rbac_cov) / n_r if n_r else 1.0, "rbac_gaps": sorted(rbac_pairs - rbac_cov),
     }
 

@@ -41,6 +41,8 @@ nodes:
     type: Requirement
   - id: Req_ApiOrdersList
     type: Requirement
+  - id: Req_ApiOrderDetail
+    type: Requirement
   - id: Req_ApiCartRemove
     type: Requirement
   - id: Req_UiCartRemove
@@ -70,6 +72,10 @@ bindings:
     how_targets: ["How_ApiCartAdd", "How_ApiCartGet", "How_ApiCartClear"]
     channel: api
     policy: any_how
+    invariant:
+      expect_status: 200
+      assert_payload:
+        item_count: 0
 
   - what_id: Rule_ShippingFeeUnder100
     how_targets: ["How_ApiCartAdd", "How_ApiCheckout"]
@@ -152,6 +158,11 @@ bindings:
     how_targets: ["How_ApiCartAddSecond"]
     channel: api
     policy: any_how
+    invariant:
+      expect_status: 200
+      assert_payload:
+        item_count: 2
+        subtotal: 240.0
 
   - what_id: Req_EmptyCartUi
     how_targets: ["How_UiCartEmpty"]
@@ -225,6 +236,16 @@ bindings:
     policy: any_how
     invariant:
       expect_status: 200
+
+  - what_id: Req_ApiOrderDetail
+    how_targets: ["How_ApiCartAdd", "How_ApiCheckout", "How_ApiOrderDetail"]
+    channel: api
+    policy: any_how
+    invariant:
+      expect_status: 200
+      assert_payload:
+        order_id: "ORD-0001"
+        status: "CONFIRMED"
 
   - what_id: Req_ApiCartRemove
     how_targets: ["How_ApiCartAdd", "How_ApiCartRemove"]

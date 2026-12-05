@@ -152,7 +152,8 @@ def render_skeleton_test(skeleton: TopologySkeleton, reset_endpoint: Optional[st
         reps = count if is_last and count > 1 else 1
         for r in range(reps):
             node_r = {**n, "expect_status": None, "_expect_not_ok": True} if (is_last and not expect_ok and r == reps - 1) else n
-            eff_inv = (case_vars or {}).get("case_invariant") or (skeleton.answer_set.get("invariant") or {})
+            merged_inv = next((m for m in skeleton.answer_set.get("merged_invariants", []) if m.get("expect_status") is not None), {})
+            eff_inv = (case_vars or {}).get("case_invariant") or skeleton.answer_set.get("invariant") or merged_inv
             if is_last and eff_inv.get("expect_status") is not None:
                 node_r = {**node_r, "expect_status": eff_inv["expect_status"]}
                 if int(eff_inv["expect_status"]) >= 400:
@@ -199,6 +200,7 @@ def expand_skeleton_cases(skel: TopologySkeleton, coverage: str = "edge") -> Lis
 
 def _prime_skeletons(g: Any, existing: List[TopologySkeleton]) -> List[TopologySkeleton]:
     pi_and_rbac = [s for s in existing if s.topology == TopologyPattern.PI]
+    pos_g = g.edge_subgraph([(u, v) for u, v, d in g.edges(data=True) if not (d.get("negation") or str(d.get("relation", "")).startswith(("BLOCKED", "DENIED")))])
     primes = [
         TopologySkeleton(
             TopologyPattern.THREE_P, f"prime_{i}_{p[0]}_to_{p[-1]}", p,
@@ -207,7 +209,7 @@ def _prime_skeletons(g: Any, existing: List[TopologySkeleton]) -> List[TopologyS
             [{"id": n, **g.nodes[n]} for n in p],
             [{"source": u, "target": v, **g.get_edge_data(u, v, default={})} for u, v in zip(p, p[1:])],
         )
-        for i, p in enumerate(compute_prime_paths(g)) if len(p) >= 2
+        for i, p in enumerate(compute_prime_paths(pos_g)) if len(p) >= 2
     ]
     return pi_and_rbac + primes
 

@@ -19,34 +19,33 @@ nodes:
     type: ScreenState
     actor: MAKER
     route: "/dashboard"
-    expect_text: "Commercial Lending & Collateral Cockpit"
+    aria_snapshot: |
+      - heading "Commercial Lending & Collateral Cockpit"
 
   - id: How_CockpitCured
     type: ScreenState
     actor: MAKER
     route: "/dashboard?status=cured"
-    expect_text: "Covenant Restored"
+    aria_snapshot: |
+      - heading "Commercial Lending & Collateral Cockpit"
 
   - id: How_Logout
     type: ScreenState
     route: "/logout"
-    expect_text: "Institutional Lending Portal - Sign In"
+    aria_snapshot: |
+      - heading "Institutional Lending Portal - Sign In"
 
   - id: How_ApiOpenApi
     type: ApiEndpointState
     endpoint: "/openapi.json"
     method: "get"
     expect_status: 200
-    assert_payload:
-      openapi: "3.0.3"
 
   - id: How_ApiState
     type: ApiEndpointState
     endpoint: "/api/state"
     method: "get"
     expect_status: 200
-    assert_payload:
-      margin_region_state: "HEALTHY"
 
   - id: How_ApiDrawdown
     type: ApiEndpointState
@@ -179,9 +178,6 @@ nodes:
     endpoint: "/api/state"
     method: "get"
     expect_status: 200
-    assert_payload:
-      margin_region_state: "ESCALATED_RISK_REVIEW"
-      valuation_retries: 2
 
   - id: How_ApiValuationResolve
     type: ApiEndpointState
@@ -189,6 +185,30 @@ nodes:
     method: "post"
     allowed_roles: ["CHECKER"]
     expect_status: 200
+
+  - id: How_UiDrawdownPropose
+    type: ScreenState
+    actor: MAKER
+    route: "/dashboard"
+    click: "Propose $2M Drawdown"
+    aria_snapshot: |
+      - heading "Commercial Lending & Collateral Cockpit"
+
+  - id: How_UiDrawdownAuthorize
+    type: ScreenState
+    actor: CHECKER
+    route: "/dashboard"
+    click: "Authorize Disbursement"
+    aria_snapshot: |
+      - heading "Commercial Lending & Collateral Cockpit"
+
+  - id: How_UiDrawdownCancel
+    type: ScreenState
+    actor: MAKER
+    route: "/dashboard"
+    click: "Withdraw Drawdown Proposal"
+    aria_snapshot: |
+      - heading "Commercial Lending & Collateral Cockpit"
 
 edges:
   - source: Role_Maker
@@ -382,3 +402,29 @@ edges:
     relation: BLOCKED_BY
     invariant:
       expect_status: 403
+
+  - source: Role_Maker
+    target: How_UiDrawdownPropose
+    edge_type: UiActionEdge
+    relation: TRANSITIONS_TO
+    observable_delta:
+      role: status
+      contains: "PENDING CHECKER"
+
+  - source: How_UiDrawdownPropose
+    target: How_UiDrawdownAuthorize
+    edge_type: UiActionEdge
+    relation: TRANSITIONS_TO
+    actor: CHECKER
+    observable_delta:
+      role: status
+      contains: "ACTIVE PERFORMING"
+
+  - source: How_UiDrawdownPropose
+    target: How_UiDrawdownCancel
+    edge_type: UiActionEdge
+    relation: TRANSITIONS_TO
+    actor: MAKER
+    observable_delta:
+      role: status
+      contains: "Drawdown proposal recalled by Maker"

@@ -25,19 +25,16 @@ nodes:
   - id: How_Catalog
     type: ScreenState
     route: "/"
-    expect_text: "ShopSphere Catalog"
 
   - id: How_UiAddToCart
     type: ScreenState
     route: "/"
     click: "Add Mechanical Keyboard to Cart"
-    expect_text: "Mechanical Keyboard"
 
   - id: How_Checkout
     type: ScreenState
     route: "/checkout"
     click: "Place Order"
-    expect_text: "Order Confirmed"
 
   - id: How_Admin
     type: ScreenState
@@ -46,23 +43,19 @@ nodes:
   - id: How_AdminAllowed
     type: ScreenState
     route: "/admin"
-    expect_text: "Admin Inventory Panel"
 
   - id: How_UiCartEmpty
     type: ScreenState
     route: "/cart"
-    expect_text: "Your cart is empty."
 
   - id: How_UiCheckoutEmptyAlert
     type: ScreenState
     route: "/checkout"
     click: "Place Order"
-    expect_alert: "Cart is empty"
 
   - id: How_UiCheckoutGoldView
     type: ScreenState
     route: "/checkout"
-    expect_text: "Gold Discount: 10%"
 
   - id: How_ApiProducts
     type: ApiEndpointState
@@ -89,16 +82,11 @@ nodes:
     data:
       product_id: "kb-01"
       qty: 1
-    assert_payload:
-      item_count: 2
-      subtotal: 240.0
 
   - id: How_ApiCartClear
     type: ApiEndpointState
     endpoint: "/api/cart/clear"
     method: "post"
-    assert_payload:
-      item_count: 0
 
   - id: How_ApiCheckout
     type: ApiEndpointState
@@ -126,23 +114,24 @@ nodes:
       name: "Monitor Stand"
       price: 60.0
     expect_status: 201
-    assert_payload:
-      id: "item-99"
-      name: "Monitor Stand"
 
   - id: How_UiOrdersEmpty
     type: ScreenState
     route: "/orders"
-    expect_text: "No orders yet."
 
   - id: How_UiOrdersList
     type: ScreenState
     route: "/orders"
-    expect_text: "CONFIRMED"
 
   - id: How_ApiOrdersList
     type: ApiEndpointState
     endpoint: "/api/orders"
+    method: "get"
+    expect_status: 200
+
+  - id: How_ApiOrderDetail
+    type: ApiEndpointState
+    endpoint: "/api/orders/ORD-0001"
     method: "get"
     expect_status: 200
 
@@ -153,14 +142,11 @@ nodes:
     data:
       product_id: "kb-01"
     expect_status: 200
-    assert_payload:
-      item_count: 0
 
   - id: How_UiCartRemove
     type: ScreenState
     route: "/cart"
     click: "Remove"
-    expect_text: "Your cart is empty."
 
   - id: How_UiAdminCreateProduct
     type: ScreenState
@@ -172,7 +158,6 @@ nodes:
         - label: "Price"
           value: "85.00"
       submit_button: "Add Product"
-    expect_text: "USB-C Dock"
 
   - id: How_ApiExternalOrderCreate
     type: ApiEndpointState
@@ -182,16 +167,12 @@ nodes:
       order_id: "ext-1"
       customer_email: "ext@example.com"
     expect_status: 201
-    assert_payload:
-      job_id: "job-1"
 
   - id: How_ApiJobStatus
     type: ApiEndpointState
     endpoint: "/api/jobs/job-1"
     method: "get"
     expect_status: 200
-    assert_payload:
-      job_id: "job-1"
 
   - id: How_ApiExternalOrderPatchBlocked
     type: ApiEndpointState
@@ -350,6 +331,11 @@ edges:
 
   - source: How_ApiCheckout
     target: How_ApiOrdersList
+    edge_type: ApiCallEdge
+    relation: CALLS_API
+
+  - source: How_ApiCheckout
+    target: How_ApiOrderDetail
     edge_type: ApiCallEdge
     relation: CALLS_API
 

@@ -7,7 +7,7 @@ A lean, open-source-first framework for capturing software requirements as a **t
 2. **Typed Dual-Graph (`What` ↔ `How`):**
    - **`What` Graph:** `Requirement`, `Rule`, `ConvergenceGate`, `ServiceDomain`, `BusinessEntity`, `AlertBarrier`, `ContractState`.
    - **`How` Graph:** `Role`, `ScreenState`, `ViewState`, `ModalState`, `ApiEndpointState`, `Endpoint`, `AuthSessionState`, `ExternalService`, `BatchJobState`, `AsyncQueueState`.
-   - **Many-to-Many `BindingModel`:** Supports `policy: any_how` (cost-minimized: prefers low-cost API over UI), `policy: all_variants` (retains all channels), `inputs` (parameterizing reusable `How` nodes), and `invariant` assertions.
+   - **Many-to-Many `BindingModel`:** Supports `policy: any_how` (cost-minimized: prefers low-cost API over UI), `policy: all_variants` (retains all channels), `inputs` (parameterizing reusable `How` nodes), and `invariant` assertions (enforced as the single home for `assert_payload`, `expect_text`, and `expect_alert` via `lint`).
 3. **Decoupled 3-Layer Architecture:**
    - **Layer 1:** Graph Engine & SVTS Solver (`symphony_svts.graph`, `symphony_svts.solver`)
    - **Layer 2:** Dual-Graph, Domain Schema & Codegen (`symphony_svts.dual_graph`, `symphony_svts.schema`, `symphony_svts.behavior`, `symphony_svts.codegen`)
@@ -44,6 +44,16 @@ A lean, open-source-first framework for capturing software requirements as a **t
 # Generate standalone pytest-playwright tests from a merged spec directory
 .venv/bin/python -m symphony_svts.tooling.cli generate examples/commercial_lending --out tests/generated
 ```
+
+## Dual-Graph Coverage Gates
+All specs are gated deterministically in `symphony_svts.tooling.cli coverage`, `svts-report.json` / `svts-report.html`, and `.github/workflows/ci.yml` against four `1.0` (100%) metrics plus zero unbound `What` nodes:
+
+| Metric | Gate | What It Measures |
+| :--- | :--- | :--- |
+| `binding_satisfaction` | `1.0` | Fraction of `What` `BindingModel` obligations satisfied by selected `How` skeletons (`unbound_whats == []`) |
+| `how_node_coverage` | `1.0` | Fraction of `How` graph nodes visited by synthesized test paths |
+| `how_edge_coverage` | `1.0` | Fraction of `How` graph transitions covered by synthesized test paths |
+| `rbac_matrix_coverage` | `1.0` | Fraction of `Role × restricted Endpoint` pairs verified (`allowed_roles` + `PI` `403` barriers) |
 
 ## Sample Applications
 - **Online Shopping (`shopping_app/` + `examples/shopping/`):** Demonstrates a frozen [how.yaml](examples/shopping/how.yaml) composed with three independent `What` specs ([what_base.yaml](examples/shopping/what_base.yaml), [what_thorough.yaml](examples/shopping/what_thorough.yaml), [what_rules.yaml](examples/shopping/what_rules.yaml)) without modifying `How` (`1.0` coverage across all metrics).

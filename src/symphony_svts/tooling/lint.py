@@ -34,6 +34,8 @@ def lint_spec_directory(directory: str, pattern: str = "**/*.yaml") -> List[str]
                 errors.append(f"{path}: What node '{nid}' ({ntype}) in how spec")
             elif path.stem.startswith("what") and ntype in HOW_TYPES:
                 errors.append(f"{path}: How node '{nid}' ({ntype}) in what spec")
+            if path.stem.startswith("how") and any(k in n for k in ("assert_payload", "expect_text", "expect_alert")):
+                errors.append(f"{path}: How node '{nid}' embeds What assertion key")
     errors.extend(f"{p}: Dangling edge {e.get('source')} -> {e.get('target')}" for p, e in edges if e.get("source") not in seen or e.get("target") not in seen)
     errors.extend(f"{p}: Dangling binding {b.what_id} -> {b.how_targets}" for p, b in bindings if b.what_id not in seen or any(t not in seen for t in b.how_targets))
     return errors

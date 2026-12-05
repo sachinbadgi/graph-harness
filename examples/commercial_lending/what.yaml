@@ -21,9 +21,13 @@ nodes:
     type: Requirement
   - id: Req_DrawdownDualControl
     type: Requirement
+  - id: Req_UiDrawdownDualControl
+    type: Requirement
   - id: Rule_DrawdownRejected
     type: Rule
   - id: Req_DrawdownCancel
+    type: Requirement
+  - id: Req_UiDrawdownCancel
     type: Requirement
   - id: Req_CollateralCreateValid
     type: Requirement
@@ -90,6 +94,8 @@ bindings:
     how_targets: ["Role_Maker", "How_Cockpit", "How_Logout"]
     channel: ui
     policy: any_how
+    invariant:
+      expect_text: "Institutional Lending Portal - Sign In"
 
   - what_id: Req_OpenApiAndState
     how_targets: ["How_Cockpit", "How_ApiOpenApi"]
@@ -114,6 +120,13 @@ bindings:
     invariant:
       expect_status: 200
 
+  - what_id: Req_UiDrawdownDualControl
+    how_targets: ["Role_Maker", "How_UiDrawdownPropose", "How_UiDrawdownAuthorize"]
+    channel: ui
+    policy: any_how
+    invariant:
+      expect_text: "ACTIVE PERFORMING"
+
   - what_id: Rule_DrawdownRejected
     how_targets: ["Role_Maker", "How_ApiDrawdownPropose", "How_ApiDrawdownReject"]
     channel: api
@@ -127,6 +140,13 @@ bindings:
     policy: any_how
     invariant:
       expect_status: 200
+
+  - what_id: Req_UiDrawdownCancel
+    how_targets: ["Role_Maker", "How_UiDrawdownPropose", "How_UiDrawdownCancel"]
+    channel: ui
+    policy: any_how
+    invariant:
+      expect_text: "Drawdown proposal recalled by Maker"
 
   - what_id: Req_CollateralCreateValid
     how_targets: ["Role_Maker", "How_ApiCollateralCreate", "How_ApiStateAfterCollateral"]
