@@ -1641,6 +1641,37 @@ def test_report_includes_auth_and_state_matrix_coverage(tmp_path):
     assert cov["schema_boundary_gaps"]["has_gaps"] is False
 
 
+def test_lifecycle_propagates_and_detects_state_matrix_gaps(tmp_path):
+    """DomainSpec and merge_specs must preserve lifecycle so compute_dual_coverage catches missing 409 guards."""
+    from symphony_svts.codegen import compile_spec
+    from symphony_svts.tooling.report import compute_dual_coverage
+
+    (tmp_path / "how.yaml").write_text(
+        "domain: LcTest\n"
+        "lifecycle:\n"
+        "  states: [APPLIED, UNDERWRITTEN]\n"
+        "  transitions:\n"
+        "    How_Approve:\n"
+        "      from: UNDERWRITTEN\n"
+        "      to: APPROVED\n"
+        "nodes:\n"
+        "  - id: How_Start\n"
+        "    type: AuthSessionState\n"
+        "  - id: How_Approve\n"
+        "    type: ApiEndpointState\n"
+        "    endpoint: /approve\n"
+        "edges:\n"
+        "  - source: How_Start\n"
+        "    target: How_Approve\n",
+        encoding="utf-8",
+    )
+    spec, skels, _ = compile_spec(str(tmp_path))
+    assert spec.lifecycle is not None
+    cov = compute_dual_coverage(spec, skels)
+    assert cov["state_matrix_coverage"] == 0.0
+    assert cov["state_gaps"] == [("APPLIED", "How_Approve")]
+
+
 
 
 

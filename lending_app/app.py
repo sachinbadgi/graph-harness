@@ -1297,7 +1297,10 @@ class LendingAppHandler(BaseHTTPRequestHandler):
             params = urllib.parse.parse_qs(post_data)
             asset_id = params.get("asset_id", [""])[0].strip()
             approved = params.get("action", ["approve"])[0].strip().lower() != "reject"
-            self.model.authorize_release_collateral(asset_id=asset_id, approved=approved, role="CHECKER")
+            ok, reason = self.model.authorize_release_collateral(asset_id=asset_id, approved=approved, role="CHECKER")
+            if not ok:
+                self._send_json({"error": reason}, status=409)
+                return
             self.send_response(303)
             self.send_header("Location", "/dashboard?status=release_authorized")
             self.end_headers()

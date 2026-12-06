@@ -33,7 +33,7 @@ def compute_dual_coverage(spec: DomainSpec, skeletons: List[TopologySkeleton], o
     anon_roles = [n.get("role") or n["id"] for n in spec.nodes if n.get("type") == "Role" and str(n.get("role", "")).upper() == "ANONYMOUS"]
     auth_pairs = {(r, ep) for r in anon_roles for ep in restricted}
     auth_cov = rbac_cov & auth_pairs
-    lc = (spec.model_extra or {}).get("lifecycle") or {}
+    lc = spec.lifecycle or {}
     lc_pairs = {(st, act) for act, tr in (lc.get("transitions") or {}).items() for st in (lc.get("states") or []) if st != tr.get("from")}
     skel_409 = {
         (n.get("state_precondition") or (s.answer_set.get("invariant") or {}).get("state_precondition"), n.get("action_target") or n["id"])

@@ -158,11 +158,14 @@ nodes:
 
   - id: How_ApiReleasePropose
     type: ApiEndpointState
+    actor: "MAKER"
     endpoint: "/collateral/release/propose"
     method: "post"
     allowed_roles: ["MAKER"]
+    headers:
+      Content-Type: "application/x-www-form-urlencoded"
     data:
-      asset_id: "UST-5Y-001"
+      asset_id: "UST-10Y-02"
     expect_status: 200
 
   - id: How_ApiReleaseAuthorize
@@ -170,6 +173,10 @@ nodes:
     endpoint: "/collateral/release/authorize"
     method: "post"
     allowed_roles: ["CHECKER"]
+    headers:
+      Content-Type: "application/x-www-form-urlencoded"
+    data:
+      asset_id: "UST-10Y-02"
     expect_status: 200
 
   - id: How_ApiValuationRetry
@@ -223,6 +230,7 @@ nodes:
 
   - id: How_ApiReleaseAuthorize_PENDING_APPROVAL_Blocked
     type: ApiEndpointState
+    actor: "CHECKER"
     endpoint: "/collateral/release/authorize"
     method: "post"
     expect_status: 409
@@ -359,10 +367,11 @@ edges:
     invariant:
       expect_status: 403
 
-  - source: Role_Maker
+  - source: How_ApiCollateralCreate
     target: How_ApiReleasePropose
     edge_type: ApiCallEdge
     relation: CALLS_API
+    actor: MAKER
 
   - source: How_ApiDrawdown
     target: How_ApiReleasePropose
@@ -450,57 +459,57 @@ edges:
     target: How_ApiDrawdownPropose
     relation: BLOCKED_BY
     invariant:
-      expect_status: 401
+      expect_status: 403
 
   - source: Role_Anonymous
     target: How_ApiDrawdownAuthorize
     relation: BLOCKED_BY
     invariant:
-      expect_status: 401
+      expect_status: 403
 
   - source: Role_Anonymous
     target: How_ApiDrawdownCancel
     relation: BLOCKED_BY
     invariant:
-      expect_status: 401
+      expect_status: 403
 
   - source: Role_Anonymous
     target: How_ApiCollateralPropose
     relation: BLOCKED_BY
     invariant:
-      expect_status: 401
+      expect_status: 403
 
   - source: Role_Anonymous
     target: How_ApiCollateralAuthorize
     relation: BLOCKED_BY
     invariant:
-      expect_status: 401
+      expect_status: 403
 
   - source: Role_Anonymous
     target: How_ApiCollateralCancel
     relation: BLOCKED_BY
     invariant:
-      expect_status: 401
+      expect_status: 403
 
   - source: Role_Anonymous
     target: How_ApiReleasePropose
     relation: BLOCKED_BY
     invariant:
-      expect_status: 401
+      expect_status: 403
 
   - source: Role_Anonymous
     target: How_ApiReleaseAuthorize
     relation: BLOCKED_BY
     invariant:
-      expect_status: 401
+      expect_status: 403
 
   - source: Role_Anonymous
     target: How_ApiValuationResolve
     relation: BLOCKED_BY
     invariant:
-      expect_status: 401
+      expect_status: 403
 
-  - source: How_ApiReleasePropose
+  - source: Role_Checker
     target: How_ApiReleaseAuthorize_PENDING_APPROVAL_Blocked
     edge_type: ApiCallEdge
     relation: BLOCKED_BY

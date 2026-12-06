@@ -68,7 +68,7 @@ def sample_topologies(g: nx.DiGraph) -> List[TopologySkeleton]:
 
     # 3. 2i & ip: Convergent intersections
     for target in g.nodes():
-        preds = list(g.predecessors(target))
+        preds = [p for p in g.predecessors(target) if not (g[p][target].get("negation") or str(g[p][target].get("relation", "")).startswith(("BLOCKED", "DENIED")))]
         if len(preds) >= 2:
             for p1, p2 in combinations(preds, 2):
                 e2i = {(p1, target), (p2, target)}

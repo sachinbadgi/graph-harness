@@ -96,7 +96,7 @@ class ShoppingAppModel:
     def place_order(self, sid: str, role: str, promo_code: str = "") -> Tuple[int, Dict[str, Any]]:
         summary = self.cart_summary(sid, role)
         if summary["item_count"] == 0:
-            return 400, {"error": "Cart is empty"}
+            return 409, {"error": "Cart is empty"}
         if promo_code.upper() == "PROMO10" and summary["subtotal"] < 50.0:
             return 400, {"error": "Promo requires subtotal >= $50.00"}
         order = {

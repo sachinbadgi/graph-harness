@@ -14,7 +14,9 @@ jobs:
         with:
           python-version: "3.11"
       - name: Install dependencies
-        run: python -m pip install -e .
+        run: |
+          python -m pip install -e .
+          python -m playwright install chromium --with-deps
       - name: Lint and enforce 100% dual-graph coverage
         run: |
           python -m symphony_svts.tooling.cli lint examples/shopping
@@ -25,12 +27,32 @@ jobs:
               out = subprocess.check_output([sys.executable, '-m', 'symphony_svts.tooling.cli', 'coverage', spec], text=True)
               cov = json.loads(out)
               assert cov['unbound_whats'] == [], f'{spec}: unbound_whats={cov[\"unbound_whats\"]}'
-              for k in ('binding_satisfaction', 'how_node_coverage', 'how_edge_coverage', 'rbac_matrix_coverage'):
+              for k in ('binding_satisfaction', 'how_node_coverage', 'how_edge_coverage', 'rbac_matrix_coverage', 'auth_matrix_coverage', 'state_matrix_coverage'):
                   assert cov[k] == 1.0, f'{spec}: {k}={cov[k]}'
           "
       - name: Generate spec-driven tests
         run: |
           python -m symphony_svts.tooling.cli generate examples/shopping --out build/generated_shopping
           python -m symphony_svts.tooling.cli generate examples/commercial_lending --out build/generated_lending
+      - name: Run generated Playwright E2E suites against sample apps
+        run: |
+          python -c "
+          import subprocess, sys, time, urllib.request
+          def run_e2e(server_code, test_dir):
+              srv = subprocess.Popen([sys.executable, '-c', server_code])
+              try:
+                  for _ in range(50):
+                      try:
+                          urllib.request.urlopen('http://127.0.0.1:8000/', timeout=1)
+                          break
+                      except Exception:
+                          time.sleep(0.1)
+                  subprocess.check_call([sys.executable, '-m', 'pytest', test_dir, '--base-url', 'http://127.0.0.1:8000', '-q'])
+              finally:
+                  srv.terminate()
+                  srv.wait(timeout=5)
+          run_e2e('from shopping_app.app import create_shopping_server; import time; create_shopping_server(8000); time.sleep(3600)', 'build/generated_shopping')
+          run_e2e('from lending_app.app import create_lending_server; import time; create_lending_server(8000); time.sleep(3600)', 'build/generated_lending')
+          "
       - name: Run architecture, finance, and core framework tests
         run: pytest tests/test_architecture.py tests/test_finance_architecture.py tests/test_finance_bian.py tests/test_finance_actus.py tests/test_finance_cdm.py tests/test_finance_dispatcher.py tests/test_framework_refinements.py tests/test_dual_graph_optimization.py -q

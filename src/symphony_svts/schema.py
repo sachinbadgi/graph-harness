@@ -63,6 +63,7 @@ class DomainSpec(BaseModel):
     bindings: List[BindingModel] = Field(default_factory=list)
     edge_costs: Optional[Dict[str, float]] = None
     sod_config: Optional[Dict[str, Any]] = None
+    lifecycle: Optional[Dict[str, Any]] = None
 
     @field_validator("nodes", mode="before")
     @classmethod
@@ -93,12 +94,14 @@ def merge_specs(*specs: DomainSpec, domain: str = "Domain", strict: bool = False
     base_url = "http://localhost:3000"
     reset_endpoint: Optional[str] = None
     sod_config: Optional[Dict[str, Any]] = None
+    lifecycle: Optional[Dict[str, Any]] = None
     edge_costs: Dict[str, float] = {}
     for spec in specs:
         if "base_url" in spec.model_fields_set and spec.base_url:
             base_url = spec.base_url
         reset_endpoint = spec.reset_endpoint or reset_endpoint
         sod_config = spec.sod_config or sod_config
+        lifecycle = spec.lifecycle or lifecycle
         if spec.edge_costs:
             edge_costs.update(spec.edge_costs)
         bindings.extend(spec.bindings)
@@ -119,7 +122,7 @@ def merge_specs(*specs: DomainSpec, domain: str = "Domain", strict: bool = False
         raise ValueError("; ".join(conflicts))
     return DomainSpec(
         domain=domain, base_url=base_url, reset_endpoint=reset_endpoint,
-        sod_config=sod_config, edge_costs=edge_costs or None,
+        sod_config=sod_config, lifecycle=lifecycle, edge_costs=edge_costs or None,
         nodes=list(nodes_by_id.values()), edges=edges, bindings=bindings,
     )
 

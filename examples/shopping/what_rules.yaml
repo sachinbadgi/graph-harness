@@ -145,7 +145,7 @@ bindings:
       How_ApiCheckout:
         promo_code: ""
     invariant:
-      expect_status: 400
+      expect_status: 409
 
   - what_id: Rule_UnknownProduct404
     how_targets: ["How_Catalog", "How_ApiCartAdd"]

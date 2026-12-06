@@ -48,7 +48,9 @@ def _login_role(role_key: str, role_node: Dict[str, Any], context: Dict[str, Any
 
 def _ensure_actor(actor: Optional[str], context: Dict[str, Any]) -> List[str]:
     role_node = context.get("roles", {}).get(actor) if actor else None
-    if not role_node or actor == context.get("current_role") or not (role_node.get("storage_state") or (role_node.get("login_url") and role_node.get("login_button"))):
+    skel = context.get("skeleton")
+    pin_pi = skel is not None and getattr(getattr(skel, "topology", None), "value", None) == "pi" and context.get("current_role")
+    if not role_node or actor == context.get("current_role") or context.get("current_role") == "ANONYMOUS" or pin_pi or not (role_node.get("storage_state") or (role_node.get("login_url") and role_node.get("login_button"))):
         return []
     return _login_role(actor, role_node, context)
 
@@ -109,6 +111,7 @@ NODE_HANDLERS["ScreenState"] = NODE_HANDLERS["ModalState"] = default_viewstate_h
 @register_node_handler("Role")
 def default_role_handler(node: Dict[str, Any], context: Dict[str, Any]) -> str:
     if not (node.get("storage_state") or (node.get("login_url") and node.get("login_button"))):
+        context["current_role"] = str(node.get("role") or node["id"]).upper()
         return ""
     role_key = node.get("role") or node["id"]
     return "\n".join(_login_role(role_key, node, context))
