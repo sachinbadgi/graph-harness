@@ -31,20 +31,22 @@
    .venv/bin/python -m symphony_svts.tooling.cli coverage <spec_or_dir> --report-dir build/reports
    .venv/bin/python -m symphony_svts.tooling.cli generate <spec_or_dir> --out tests/generated
    ```
-   Iterate until all four coverage gates pass (`1.0` / 100%, enforced by `.github/workflows/ci.yml` and reported in `build/reports/svts-report.json`):
+   Iterate until all coverage gates pass (`1.0` / 100%, enforced by `.github/workflows/ci.yml` and reported in `build/reports/svts-report.json`):
    - `unbound_whats == []` & `binding_satisfaction == 1.0` (`What` obligations satisfied)
    - `how_node_coverage == 1.0` (`uncovered_how_nodes == []`)
    - `how_edge_coverage == 1.0` (`uncovered_how_edges == []`)
    - `rbac_matrix_coverage == 1.0` (`rbac_gaps == []` across all `Role × allowed_roles` pairs)
+   - `auth_matrix_coverage == 1.0` (`auth_gaps == []`) & `state_matrix_coverage == 1.0` (`state_gaps == []`)
 4. **Verify tests & architectural budgets:**
    ```bash
    .venv/bin/pytest tests/test_architecture.py tests/test_finance_architecture.py tests/test_dual_graph_optimization.py -q
    ```
-   Note: `test_lean_glue_code_budget` enforces strict LOC limits: `< 1090` on `src/symphony_svts/*.py`, `< 650` on `finance/`, and `< 250` on `tooling/`.
+   Note: `test_lean_glue_code_budget` enforces strict LOC limits: `< 1090` on `src/symphony_svts/*.py`, `< 650` on `finance/`, and `< 375` on `tooling/`.
 
 ## Architectural Decisions & Trade-offs
-- **Chosen — Table-Driven Schema Validation (`schema.py`):** `REQUIRED_NODE_FIELDS` and `_HTTP_METHODS` validate core `HOW_TYPES` (`Endpoint`/`ApiEndpointState`, `ExternalService`, `AsyncQueueState`) post-merge in `validate_nodes()` / `load_spec()`, while `DomainSpec` keeps `extra="allow"` so partial modular specs and custom node types (`CustomWidget`, `Actor`) remain composable.
-- **Chosen — Barrier & Form Codegen Fixes (`codegen.py`, `behavior.py`):** Edge-level `pi` barrier `expect_status` (e.g., `403`) overrides the target node's `expect_status`, `merged_invariants` `expect_status` propagates to the target step when `case_invariant` is absent, node-level `actor` triggers browser login, and `Content-Type: application/x-www-form-urlencoded` emits Playwright `form=` payloads. Core LOC cap was adjusted modestly from `1060` to `1090`.
+- **Chosen — Table-Driven Schema Validation & Explicit `lifecycle` (`schema.py`, `tooling/report.py`):** `REQUIRED_NODE_FIELDS` and `_HTTP_METHODS` validate core `HOW_TYPES` (`Endpoint`/`ApiEndpointState`, `ExternalService`, `AsyncQueueState`) post-merge in `validate_nodes()` / `load_spec()`, `NodeModel`/`EdgeModel` keep `extra="allow"` so partial modular specs and custom node types remain composable, and `DomainSpec` declares `lifecycle: Optional[Dict[str, Any]] = None` (propagated by `merge_specs`) so `compute_dual_coverage` evaluates `state_matrix_coverage` rather than returning `1.0` vacuously.
+- **Chosen — Barrier Role Pinning & Positive `2i` Predecessors (`behavior.py`, `solver.py`, `codegen.py`):** Edge-level `pi` barrier `expect_status` (e.g., `403`) overrides the target node's `expect_status`, `merged_invariants` `expect_status` propagates to the target step when `case_invariant` is absent, node-level `actor` triggers browser login (while `_ensure_actor` pins `ANONYMOUS` and active `pi` barrier roles so `node.actor` never bypasses security barriers), `sample_topologies` excludes `BLOCKED`/`DENIED`/`negation` predecessors from `2i` convergent intersections, and `Content-Type: application/x-www-form-urlencoded` emits Playwright `form=` payloads.
+- **Chosen — Live E2E CI Gate (`.github/workflows/ci.yml`):** CI gates `auth_matrix_coverage` and `state_matrix_coverage` at `1.0` and executes generated Playwright suites against live `shopping_app` (`27/27`) and `lending_app` (`38/38`) servers.
 - **Chosen — Linter Assertion Separation (`tooling/lint.py`):** `lint_spec_directory()` rejects `assert_payload`, `expect_text`, and `expect_alert` on `how*.yaml` nodes so business oracles stay unified in `What` `bindings[].invariant` rather than splitting across `How` and `What`.
 - **Not Chosen — 17-Type Pydantic Discriminated Unions:** Rejected `Field(discriminator="type")` with `extra="forbid"` because it breaks omitted `type` defaults, anchor-only `{id}` merge stubs, and custom extension nodes while adding ~120–180 LOC for little downstream typing gain.
 - **Deferred:** Replacing string/Jinja2 codegen with an AST/IR builder, parameterizing Layer 1 node-type strings in `solver.py`, adding `max_skeletons` bounds for large graphs, and converting `NODE_HANDLERS` into an instantiable `BehaviorRegistry`.

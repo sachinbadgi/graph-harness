@@ -18,11 +18,14 @@
             "Req_DrawdownShockRepay",
             "Req_OpenApiAndState",
             "Req_ReleaseDualControl",
+            "Req_UiDrawdownCancel",
+            "Req_UiDrawdownDualControl",
             "Req_ValuationResolve",
             "Req_ValuationRetryAndEscalateResolve",
             "Rule_BlockedReleaseOnLtvBreach",
             "Rule_CollateralRejectIneligible",
             "Rule_DrawdownRejected",
+            "Rule_ReleasePendingBlocked",
             "Rule_UiDrawdownAndCure"
           ]
         },
@@ -42,6 +45,7 @@
               "How_ApiDrawdownReject",
               "How_ApiOpenApi",
               "How_ApiReleaseAuthorize",
+              "How_ApiReleaseAuthorize_PENDING_APPROVAL_Blocked",
               "How_ApiReleasePropose",
               "How_ApiRepay",
               "How_ApiShock",
@@ -54,6 +58,10 @@
               "How_Cockpit",
               "How_CockpitCured",
               "How_Logout",
+              "How_UiDrawdownAuthorize",
+              "How_UiDrawdownCancel",
+              "How_UiDrawdownPropose",
+              "Role_Anonymous",
               "Role_Checker",
               "Role_Maker"
             ]
@@ -198,6 +206,7 @@
               "How_ApiDrawdownReject",
               "How_ApiOpenApi",
               "How_ApiReleaseAuthorize",
+              "How_ApiReleaseAuthorize_PENDING_APPROVAL_Blocked",
               "How_ApiReleasePropose",
               "How_ApiRepay",
               "How_ApiShock",
@@ -210,6 +219,9 @@
               "How_Cockpit",
               "How_CockpitCured",
               "How_Logout",
+              "How_UiDrawdownAuthorize",
+              "How_UiDrawdownCancel",
+              "How_UiDrawdownPropose",
               "LoanDisbursementGate",
               "Req_CockpitAndLogout",
               "Req_CollateralCancel",
@@ -220,13 +232,17 @@
               "Req_DrawdownShockRepay",
               "Req_OpenApiAndState",
               "Req_ReleaseDualControl",
+              "Req_UiDrawdownCancel",
+              "Req_UiDrawdownDualControl",
               "Req_ValuationResolve",
               "Req_ValuationRetryAndEscalateResolve",
+              "Role_Anonymous",
               "Role_Checker",
               "Role_Maker",
               "Rule_BlockedReleaseOnLtvBreach",
               "Rule_CollateralRejectIneligible",
               "Rule_DrawdownRejected",
+              "Rule_ReleasePendingBlocked",
               "Rule_UiDrawdownAndCure"
             ]
           },
@@ -246,6 +262,7 @@
               "How_ApiDrawdownReject",
               "How_ApiOpenApi",
               "How_ApiReleaseAuthorize",
+              "How_ApiReleaseAuthorize_PENDING_APPROVAL_Blocked",
               "How_ApiReleasePropose",
               "How_ApiRepay",
               "How_ApiShock",
@@ -258,6 +275,9 @@
               "How_Cockpit",
               "How_CockpitCured",
               "How_Logout",
+              "How_UiDrawdownAuthorize",
+              "How_UiDrawdownCancel",
+              "How_UiDrawdownPropose",
               "LoanDisbursementGate",
               "Req_CockpitAndLogout",
               "Req_CollateralCancel",
@@ -268,13 +288,17 @@
               "Req_DrawdownShockRepay",
               "Req_OpenApiAndState",
               "Req_ReleaseDualControl",
+              "Req_UiDrawdownCancel",
+              "Req_UiDrawdownDualControl",
               "Req_ValuationResolve",
               "Req_ValuationRetryAndEscalateResolve",
+              "Role_Anonymous",
               "Role_Checker",
               "Role_Maker",
               "Rule_BlockedReleaseOnLtvBreach",
               "Rule_CollateralRejectIneligible",
               "Rule_DrawdownRejected",
+              "Rule_ReleasePendingBlocked",
               "Rule_UiDrawdownAndCure"
             ]
           },
@@ -327,6 +351,19 @@
       ],
       "default": null,
       "title": "Sod Config"
+    },
+    "lifecycle": {
+      "anyOf": [
+        {
+          "additionalProperties": true,
+          "type": "object"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Lifecycle"
     }
   },
   "required": [

@@ -46,7 +46,7 @@ A lean, open-source-first framework for capturing software requirements as a **t
 ```
 
 ## Dual-Graph Coverage Gates
-All specs are gated deterministically in `symphony_svts.tooling.cli coverage`, `svts-report.json` / `svts-report.html`, and `.github/workflows/ci.yml` against four `1.0` (100%) metrics plus zero unbound `What` nodes:
+All specs are gated deterministically in `symphony_svts.tooling.cli coverage`, `svts-report.json` / `svts-report.html`, and `.github/workflows/ci.yml` against six `1.0` (100%) metrics plus zero unbound `What` nodes (with CI also running the generated Playwright suites live against `shopping_app` and `lending_app`):
 
 | Metric | Gate | What It Measures |
 | :--- | :--- | :--- |
@@ -54,6 +54,8 @@ All specs are gated deterministically in `symphony_svts.tooling.cli coverage`, `
 | `how_node_coverage` | `1.0` | Fraction of `How` graph nodes visited by synthesized test paths |
 | `how_edge_coverage` | `1.0` | Fraction of `How` graph transitions covered by synthesized test paths |
 | `rbac_matrix_coverage` | `1.0` | Fraction of `Role × restricted Endpoint` pairs verified (`allowed_roles` + `PI` `403` barriers) |
+| `auth_matrix_coverage` | `1.0` | Fraction of `ANONYMOUS × restricted Endpoint` pairs verified (`BLOCKED_BY` barriers) |
+| `state_matrix_coverage` | `1.0` | Fraction of invalid `(lifecycle state, transition)` pairs guarded by `409` barriers |
 
 ## Sample Applications
 - **Online Shopping (`shopping_app/` + `examples/shopping/`):** Demonstrates a frozen [how.yaml](examples/shopping/how.yaml) composed with three independent `What` specs ([what_base.yaml](examples/shopping/what_base.yaml), [what_thorough.yaml](examples/shopping/what_thorough.yaml), [what_rules.yaml](examples/shopping/what_rules.yaml)) without modifying `How` (`1.0` coverage across all metrics).

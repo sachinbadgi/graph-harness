@@ -32,7 +32,7 @@ This document captures the architectural vision, implemented milestones (Phases 
 ```
 
 - **Strict Zero-LLM Invariant**: 100% deterministic graph theory, cost-weighted set-cover, and symbolic oracles. Zero LLM calls in `src/symphony_svts/`.
-- **Lean Code Budget**: Core (`src/symphony_svts/*.py`) `< 1090` LOC, `finance/` `< 650` LOC, and `tooling/` `< 250` LOC (verified by `tests/test_architecture.py::test_lean_glue_code_budget` and `pytest-archon`).
+- **Lean Code Budget**: Core (`src/symphony_svts/*.py`) `< 1090` LOC, `finance/` `< 650` LOC, and `tooling/` `< 375` LOC (verified by `tests/test_architecture.py::test_lean_glue_code_budget` and `pytest-archon`).
 - **Semantic UI/UX Decoupling**: Pure W3C Accessibility Trees (`to_match_aria_snapshot`, `get_by_role`, `get_by_label`), eliminating brittle CSS/XPath locators.
 - **Unified Full-Stack Verification**: UI screens, backend APIs, RBAC SoD matrices, entity state lifecycles, and mathematical invariants verified in one runner.
 
@@ -98,8 +98,9 @@ This document captures the architectural vision, implemented milestones (Phases 
 
 - [x] **Story-Level TDD (`--story`), Deferred API Mocks & OpenAPI Drift (`tooling/drift.py`)**
   - [x] `--story` skeleton delta filtering in `plugin.py`, `deferred: true` endpoint mocking in `behavior.py`, and `detect_openapi_drift` in `tooling/drift.py`.
-- [x] **Dual-Graph Coverage Reports (`tooling/report.py`)**
-  - [x] `compute_dual_coverage` and `write_svts_report` outputting `unbound_whats`, `binding_satisfaction`, `how_node_coverage`, `how_edge_coverage`, and `rbac_matrix_coverage`.
+- [x] **Dual-Graph Coverage Reports (`tooling/report.py`) & Live E2E CI (`.github/workflows/ci.yml`)**
+  - [x] `compute_dual_coverage` and `write_svts_report` outputting `unbound_whats`, `binding_satisfaction`, `how_node_coverage`, `how_edge_coverage`, `rbac_matrix_coverage`, `auth_matrix_coverage`, and `state_matrix_coverage` (backed by explicit `DomainSpec.lifecycle` propagation in `schema.py` / `merge_specs`).
+  - [x] Security barrier role pinning in `_ensure_actor` (`behavior.py`), `BLOCKED`/`DENIED` filtering on `2i` intersections (`solver.py`), and live Playwright E2E execution against `shopping_app` and `lending_app` in CI.
 
 ---
 
