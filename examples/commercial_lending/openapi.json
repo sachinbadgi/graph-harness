@@ -8,35 +8,70 @@
     "/shock": {"post": {"responses": {"200": {"description": "OK"}}}},
     "/loan/repay": {"post": {"responses": {"200": {"description": "OK"}}}},
     "/loan/drawdown/propose": {
-      "post": {"responses": {"200": {"description": "OK"}, "401": {"description": "Unauthorized"}, "403": {"description": "Forbidden"}}}
+      "post": {"responses": {"200": {"description": "OK"}, "403": {"description": "Forbidden"}}}
     },
     "/loan/drawdown/authorize": {
-      "post": {"responses": {"200": {"description": "OK"}, "401": {"description": "Unauthorized"}, "403": {"description": "Forbidden"}}}
+      "post": {"responses": {"200": {"description": "OK"}, "403": {"description": "Forbidden"}}}
     },
     "/loan/drawdown/cancel": {
-      "post": {"responses": {"200": {"description": "OK"}, "401": {"description": "Unauthorized"}, "403": {"description": "Forbidden"}}}
+      "post": {"responses": {"200": {"description": "OK"}, "403": {"description": "Forbidden"}}}
     },
     "/collateral/create": {
       "post": {"responses": {"200": {"description": "OK"}}}
     },
     "/collateral/propose": {
-      "post": {"responses": {"200": {"description": "OK"}, "401": {"description": "Unauthorized"}, "403": {"description": "Forbidden"}}}
+      "post": {"responses": {"200": {"description": "OK"}, "403": {"description": "Forbidden"}}}
     },
     "/collateral/authorize": {
-      "post": {"responses": {"200": {"description": "OK"}, "401": {"description": "Unauthorized"}, "403": {"description": "Forbidden"}}}
+      "post": {"responses": {"200": {"description": "OK"}, "403": {"description": "Forbidden"}}}
     },
     "/collateral/cancel": {
-      "post": {"responses": {"200": {"description": "OK"}, "401": {"description": "Unauthorized"}, "403": {"description": "Forbidden"}}}
+      "post": {"responses": {"200": {"description": "OK"}, "403": {"description": "Forbidden"}}}
     },
     "/collateral/release/propose": {
-      "post": {"responses": {"200": {"description": "OK"}, "401": {"description": "Unauthorized"}, "403": {"description": "Forbidden"}}}
+      "post": {"responses": {"200": {"description": "OK"}, "403": {"description": "Forbidden"}}}
     },
     "/collateral/release/authorize": {
-      "post": {"responses": {"200": {"description": "OK"}, "401": {"description": "Unauthorized"}, "403": {"description": "Forbidden"}, "409": {"description": "Conflict"}}}
+      "post": {"responses": {"200": {"description": "OK"}, "403": {"description": "Forbidden"}, "409": {"description": "Conflict"}}}
     },
     "/collateral/valuation/retry": {"post": {"responses": {"200": {"description": "OK"}}}},
     "/collateral/valuation/escalate/resolve": {
-      "post": {"responses": {"200": {"description": "OK"}, "401": {"description": "Unauthorized"}, "403": {"description": "Forbidden"}}}
+      "post": {"responses": {"200": {"description": "OK"}, "403": {"description": "Forbidden"}}}
+    },
+    "/CommercialLoan/CollateralAdministration/CR-001/Collateral/Create": {
+      "post": {"responses": {"200": {"description": "OK"}}}
+    },
+    "/CommercialLoan/CollateralAdministration/CR-001/Collateral/Propose": {
+      "post": {"responses": {"200": {"description": "OK"}, "403": {"description": "Forbidden"}}}
+    },
+    "/CommercialLoan/CollateralAdministration/CR-001/Collateral/Authorize": {
+      "post": {"responses": {"200": {"description": "OK"}, "403": {"description": "Forbidden"}}}
+    },
+    "/CommercialLoan/CollateralAdministration/CR-001/Drawdown/Execute": {
+      "post": {"responses": {"200": {"description": "OK"}}}
+    },
+    "/CommercialLoan/CollateralAdministration/CR-001/Facility/Onboard": {
+      "post": {
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": {"type": "string"},
+                    "contract_id": {"type": "string"},
+                    "notional": {"type": "string"},
+                    "ltv_satisfied": {"type": "boolean"}
+                  }
+                }
+              }
+            }
+          },
+          "422": {"description": "CDM Ineligible Collateral"}
+        }
+      }
     }
   }
 }

@@ -3,16 +3,52 @@
 import html
 import json
 from pathlib import Path
+import re
 from typing import Any, Dict, List, Optional
+import yaml
 
 from symphony_svts.dual_graph import _ob_keys, build_dual_kg, find_unbound_whats, match_binding
 from symphony_svts.graph import build_kg, diagnose_failure
 from symphony_svts.schema import DomainSpec
-from symphony_svts.solver import TopologySkeleton
-from symphony_svts.tooling.drift import detect_schema_boundary_gaps
+from symphony_svts.solver import TopologySkeleton, verify_state_observability
+from symphony_svts.tooling.drift import detect_openapi_drift, detect_schema_boundary_gaps
 
 
-def compute_dual_coverage(spec: DomainSpec, skeletons: List[TopologySkeleton], openapi: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+def _ui_depth_stats(spec: DomainSpec) -> tuple[int, int, List[str]]:
+    """Computes (covered, total, todos) across ARIA controls (buttons, links, inputs) and UI binding assertions."""
+    used = {c for n in spec.nodes for k in ("click", "click_link") for c in ([n[k]] if isinstance(n.get(k), str) else (n.get(k) or []))}
+    used |= {(n.get("form") or {}).get("submit_button") for n in spec.nodes if (n.get("form") or {}).get("submit_button")}
+    used |= {f["label"] for n in spec.nodes for f in (n.get("form") or {}).get("fields", []) if f.get("label")}
+    used |= {k for n in spec.nodes for d in (n.get("fill") or {}, n.get("select") or {}) for k in d}
+    ctrls = [(n["id"], lbl) for n in spec.nodes for lbl in re.findall(r'-\s+(?:button|link|textbox|spinbutton|combobox)\s+"([^"]+)"', n.get("aria_snapshot") or "")]
+    ui_bs = [b for b in spec.bindings if b.channel in ("ui", "hybrid")]
+    nmap = {n["id"]: n for n in spec.nodes}
+    ui_ok = sum(1 for b in ui_bs if any((b.invariant or {}).get(k) for k in ("expect_text", "expect_alert", "assert_payload")) or any(nmap.get(t, {}).get("aria_snapshot") for t in b.how_targets))
+    todos = [f"[UI Coverage] Control {lbl!r} on {nid} is in aria_snapshot but unexercised" for nid, lbl in ctrls if lbl not in used]
+    return (len(ctrls) - len(todos) + ui_ok), (len(ctrls) + len(ui_bs)), todos
+
+
+def collect_po_todos(spec: DomainSpec, spec_dir: Optional[str] = None) -> List[str]:
+    """Collects non-blocking Product Owner review TODOs from silent transitions, ARIA controls, and co-located standards."""
+    todos: List[str] = []
+    for u, v in verify_state_observability(spec.nodes, spec.edges)["silent_transitions"]:
+        todos.append(f"[Observability] Silent transition {u} -> {v} has no observable_delta or invariant")
+    todos.extend(_ui_depth_stats(spec)[2])
+    if spec_dir and Path(spec_dir).is_dir():
+        d = Path(spec_dir)
+        for p in sorted([*d.glob("openapi.json"), *d.glob("bian_*.yml"), *d.glob("bian_*.yaml")]):
+            doc = json.loads(p.read_text(encoding="utf-8")) if p.suffix == ".json" else (yaml.safe_load(p.read_text(encoding="utf-8")) or {})
+            todos.extend(f"[Standard:{p.name}] Standard path {up!r} not in spec" for up in detect_openapi_drift(spec, doc)["undocumented_paths"])
+            gaps = detect_schema_boundary_gaps(spec, doc)
+            todos.extend(f"[Standard:{p.name}] {mg['method'].upper()} {mg['endpoint']} missing {mg['status']} guard" for mg in gaps["missing_error_codes"])
+            todos.extend(f"[Standard:{p.name}] {rf['method'].upper()} {rf['endpoint']} response field {rf['field']!r} unasserted" for rf in gaps["missing_response_fields"])
+        for p in sorted(d.glob("cdm_*.json")):
+            if (json.loads(p.read_text(encoding="utf-8")).get("eligibleCollateralSpecification") or {}).get("criteria") and not any(n.get("type") == "Rule" for n in spec.nodes):
+                todos.append(f"[Standard:{p.name}] CDM criteria defined without What Rule nodes")
+    return todos
+
+
+def compute_dual_coverage(spec: DomainSpec, skeletons: List[TopologySkeleton], openapi: Optional[Dict[str, Any]] = None, spec_dir: Optional[str] = None) -> Dict[str, Any]:
     """Computes high-signal dual-graph coverage: What bindings, How nodes/edges, and RBAC matrix."""
     g_what, g_how = build_dual_kg(spec)
     unsat = [
@@ -46,19 +82,25 @@ def compute_dual_coverage(spec: DomainSpec, skeletons: List[TopologySkeleton], o
     }
     skel_nodes = {n["id"] for s in skeletons for n in s.step_nodes}
     lc_cov = {(st, act) for st, act in lc_pairs if (st, act) in skel_409 or f"{act}_{st}_Blocked" in skel_nodes or (len(lc.get("states") or []) <= 2 and ((None, act) in skel_409 or f"{act}Premature" in skel_nodes))}
+    ui_cov, ui_tot, _ = _ui_depth_stats(spec)
     res: Dict[str, Any] = {
         "what_nodes": g_what.number_of_nodes(), "unbound_whats": find_unbound_whats(g_what, spec.bindings),
         "binding_satisfaction": (n_b - len(unsat)) / n_b if n_b else 1.0, "unsatisfied_bindings": unsat,
         "how_node_coverage": len(cov_nodes) / n_n if n_n else 1.0, "uncovered_how_nodes": sorted(how_nodes - cov_nodes),
         "how_edge_coverage": len(cov_edges) / n_e if n_e else 1.0, "uncovered_how_edges": sorted(how_edges - cov_edges),
         "ui_edge_coverage": len(cov_edges & ui_edges) / len(ui_edges) if ui_edges else 1.0,
+        "ui_depth_coverage": ui_cov / ui_tot if ui_tot else 1.0,
         "all_variants_bindings": sum(1 for b in spec.bindings if b.policy == "all_variants"),
         "rbac_matrix_coverage": len(rbac_cov) / n_r if n_r else 1.0, "rbac_gaps": sorted(rbac_pairs - rbac_cov),
         "auth_matrix_coverage": len(auth_cov) / len(auth_pairs) if auth_pairs else 1.0, "auth_gaps": sorted(auth_pairs - auth_cov),
         "state_matrix_coverage": len(lc_cov) / len(lc_pairs) if lc_pairs else 1.0, "state_gaps": sorted(lc_pairs - lc_cov),
+        "todo_items": collect_po_todos(spec, spec_dir=spec_dir),
     }
     if openapi is not None:
-        res["schema_boundary_gaps"] = detect_schema_boundary_gaps(spec, openapi)
+        sg = detect_schema_boundary_gaps(spec, openapi)
+        res["schema_boundary_gaps"] = sg
+        tot = sg["total_contract_checks"]
+        res["api_contract_depth_coverage"] = sg["covered_contract_checks"] / tot if tot else 1.0
     return res
 
 
@@ -91,6 +133,7 @@ def write_svts_report(
         f"How Edge Coverage: {cov['how_edge_coverage']:.1%} | "
         f"RBAC Matrix: {cov['rbac_matrix_coverage']:.1%}</p>"
     )
+    todo_html = "<h2>Product Owner Review TODOs</h2><ul>" + "".join(f"<li>{html.escape(t)}</li>" for t in cov.get("todo_items", [])) + "</ul>" if cov.get("todo_items") else ""
     tr = "".join(f"<tr><td>{html.escape(r['test'])}</td><td>{r['topology']}</td><td>{' -> '.join(map(html.escape, r['path']))}</td></tr>" for r in rows)
-    html_path.write_text(f"<html><body><h1>{html.escape(spec.domain)}</h1>{summary}<table>{tr}</table></body></html>", encoding="utf-8")
+    html_path.write_text(f"<html><body><h1>{html.escape(spec.domain)}</h1>{summary}{todo_html}<table>{tr}</table></body></html>", encoding="utf-8")
     return {"json": json_path, "html": html_path}

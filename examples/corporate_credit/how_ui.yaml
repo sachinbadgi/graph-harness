@@ -44,6 +44,8 @@ nodes:
           value: "Acme Corp"
         - label: "Requested Amount"
           value: "5000000"
+        - label: "Max LTV Covenant"
+          value: "0.75"
         - label: "Asset ID"
           value: "UST-10Y-01"
         - label: "Asset Class"
@@ -84,6 +86,8 @@ nodes:
           value: "Risky Co"
         - label: "Requested Amount"
           value: "5000000"
+        - label: "Max LTV Covenant"
+          value: "0.75"
         - label: "Asset ID"
           value: "CRYPTO-01"
         - label: "Asset Class"
@@ -94,11 +98,61 @@ nodes:
           value: "B"
       submit_button: "Submit Application"
 
+  - id: How_UiSwitchChecker
+    type: ScreenState
+    route: "/"
+    click: "Switch to Checker"
+
+  - id: How_UiSwitchMaker
+    type: ScreenState
+    route: "/"
+    click: "Switch to Maker"
+
+  - id: How_UiPledgeCollateral
+    type: ScreenState
+    route: "/"
+    click: "Pledge Collateral"
+
+  - id: How_UiDrawdown
+    type: ScreenState
+    route: "/"
+    fill:
+      Drawn Rate: "0.065"
+      Commitment Fee Rate: "0.005"
+    click: "Drawdown $1M"
+
+  - id: How_UiRepay
+    type: ScreenState
+    route: "/"
+    click: "Accrue & Repay $500K"
+
+  - id: How_UiPamIP
+    type: ScreenState
+    route: "/"
+    fill:
+      Days Elapsed: "90"
+    click: "PAM Interest (IP)"
+
+  - id: How_UiPamRR
+    type: ScreenState
+    route: "/"
+    fill:
+      New Rate: "0.075"
+    click: "PAM Rate Reset (RR)"
+
+  - id: How_UiPamMD
+    type: ScreenState
+    route: "/"
+    click: "PAM Maturity (MD)"
+
 edges:
   - source: Role_Maker
     target: How_CreditHome
     edge_type: UiActionEdge
     relation: TRANSITIONS_TO
+    observable_delta:
+      role: "heading"
+      contains: "Corporate Credit Origination"
 
   - source: How_CreditHome
     target: How_UiApply
@@ -124,5 +178,45 @@ edges:
 
   - source: How_CreditHome
     target: How_UiApplyInvalid
+    edge_type: UiActionEdge
+    relation: TRANSITIONS_TO
+
+  - source: How_CreditHome
+    target: How_UiSwitchChecker
+    edge_type: UiActionEdge
+    relation: TRANSITIONS_TO
+
+  - source: How_UiSwitchChecker
+    target: How_UiSwitchMaker
+    edge_type: UiActionEdge
+    relation: TRANSITIONS_TO
+
+  - source: How_UiApply
+    target: How_UiPledgeCollateral
+    edge_type: UiActionEdge
+    relation: TRANSITIONS_TO
+
+  - source: How_UiActivate
+    target: How_UiDrawdown
+    edge_type: UiActionEdge
+    relation: TRANSITIONS_TO
+
+  - source: How_UiDrawdown
+    target: How_UiRepay
+    edge_type: UiActionEdge
+    relation: TRANSITIONS_TO
+
+  - source: How_UiActivate
+    target: How_UiPamIP
+    edge_type: UiActionEdge
+    relation: TRANSITIONS_TO
+
+  - source: How_UiPamIP
+    target: How_UiPamRR
+    edge_type: UiActionEdge
+    relation: TRANSITIONS_TO
+
+  - source: How_UiPamRR
+    target: How_UiPamMD
     edge_type: UiActionEdge
     relation: TRANSITIONS_TO

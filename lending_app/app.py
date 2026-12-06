@@ -1060,6 +1060,7 @@ class LendingAppHandler(BaseHTTPRequestHandler):
             self.end_headers()
         elif parsed.path == "/api/state":
             state = self.model.get_state()
+            state["standard_refs"] = {"bian_domain": "CollateralAssetAdministration", "cdm_schedule": self.model.schedule.schedule_id, "actus_contract_type": "PAM"}
             self._send_json(state, status=200)
         elif parsed.path == "/openapi.json":
             self._send_json({
@@ -1076,7 +1077,15 @@ class LendingAppHandler(BaseHTTPRequestHandler):
             self._send_html("<h1>404 Not Found</h1>", status=404)
 
     def do_POST(self) -> None:
+        _bian_map = {
+            "/CommercialLoan/CollateralAdministration/CR-001/Collateral/Create": "/collateral/create",
+            "/CommercialLoan/CollateralAdministration/CR-001/Collateral/Propose": "/collateral/propose",
+            "/CommercialLoan/CollateralAdministration/CR-001/Collateral/Authorize": "/collateral/authorize",
+            "/CommercialLoan/CollateralAdministration/CR-001/Drawdown/Execute": "/drawdown",
+            "/CommercialLoan/CollateralAdministration/CR-001/Facility/Onboard": "/facility/onboard",
+        }
         parsed = urlparse(self.path)
+        parsed = parsed._replace(path=_bian_map.get(parsed.path, parsed.path))
         role = self._get_session_role()
 
         if parsed.path == "/login":
@@ -1366,6 +1375,36 @@ class LendingAppHandler(BaseHTTPRequestHandler):
                 return
             ok, msg = self.model.resolve_escalated_margin(role=role)
             self._send_json({"ok": ok, "message": msg, "margin_region_state": self.model.margin_region_state}, status=200 if ok else 409)
+            return
+
+        elif parsed.path == "/facility/onboard":
+            content_length = int(self.headers.get("Content-Length", 0))
+            raw = self.rfile.read(content_length).decode("utf-8") if content_length > 0 else "{}"
+            data = json.loads(raw)
+            app_id = str(data.get("application_id", "CORP-LOAN")).strip()
+            notional = Decimal(str(data.get("requested_amount", "2000000.00")))
+            asset = None
+            if data.get("asset_id"):
+                asset = CollateralAsset(
+                    asset_id=str(data["asset_id"]),
+                    asset_class=AssetClass(str(data.get("asset_class", "SOVEREIGN_BOND"))),
+                    currency=str(data.get("currency", "USD")),
+                    market_value=Decimal(str(data.get("market_value", "1000000.00"))),
+                    credit_rating=str(data.get("credit_rating", "AA")),
+                    maturity_years=Decimal(str(data.get("maturity_years", "10"))),
+                )
+                if not self.model.schedule.is_eligible(asset):
+                    self._send_json({"error": f"CDM ineligible collateral: {asset.asset_id}"}, status=422)
+                    return
+            self.model.loan = ActusPAM(contract_id=app_id, notional=notional, nominal_rate=Decimal("0.055"))
+            self.model.loan_state = self.model.loan.initial_state()
+            self.model.max_ltv_covenant = Decimal(str(data.get("max_ltv_covenant", "0.75")))
+            if asset is not None:
+                self.model.collateral_assets.append(asset)
+            self.model.loan_status = "APPROVED_ONBOARDED"
+            self.model._record_audit("BIAN_HANDOFF", "ONBOARD_FACILITY", f"Onboarded {app_id} (${notional:,.2f}) + CDM collateral")
+            gate = self.model.evaluate_gate()
+            self._send_json({"status": "onboarded", "contract_id": app_id, "notional": str(notional), "ltv_satisfied": gate.is_satisfied}, status=200)
             return
 
         elif parsed.path == "/reset":

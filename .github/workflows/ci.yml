@@ -21,13 +21,15 @@ jobs:
         run: |
           python -m symphony_svts.tooling.cli lint examples/shopping
           python -m symphony_svts.tooling.cli lint examples/commercial_lending
+          python -m symphony_svts.tooling.cli lint examples/corporate_credit
           python -c "
           import json, subprocess, sys
-          for spec in ('examples/shopping', 'examples/commercial_lending'):
-              out = subprocess.check_output([sys.executable, '-m', 'symphony_svts.tooling.cli', 'coverage', spec], text=True)
+          for spec in ('examples/shopping', 'examples/commercial_lending', 'examples/corporate_credit'):
+              out = subprocess.check_output([sys.executable, '-m', 'symphony_svts.tooling.cli', 'coverage', spec, '--openapi', f'{spec}/openapi.json'], text=True)
               cov = json.loads(out)
               assert cov['unbound_whats'] == [], f'{spec}: unbound_whats={cov[\"unbound_whats\"]}'
-              for k in ('binding_satisfaction', 'how_node_coverage', 'how_edge_coverage', 'rbac_matrix_coverage', 'auth_matrix_coverage', 'state_matrix_coverage'):
+              assert cov['todo_items'] == [], f'{spec}: todo_items={cov[\"todo_items\"]}'
+              for k in ('binding_satisfaction', 'how_node_coverage', 'how_edge_coverage', 'rbac_matrix_coverage', 'auth_matrix_coverage', 'state_matrix_coverage', 'ui_depth_coverage', 'api_contract_depth_coverage'):
                   assert cov[k] == 1.0, f'{spec}: {k}={cov[k]}'
           "
       - name: Generate spec-driven tests

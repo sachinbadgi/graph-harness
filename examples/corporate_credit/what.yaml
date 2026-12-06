@@ -13,6 +13,27 @@ nodes:
     type: ContractState
     standard: ACTUS
 
+  - id: Req_AsyncValuationCompleted
+    type: Requirement
+
+  - id: Req_AsyncValuationResultPayload
+    type: Requirement
+
+  - id: Rule_AsyncValuationNotFound
+    type: Rule
+
+  - id: Rule_AsyncValuationDegraded
+    type: Rule
+
+  - id: Req_BianLifecycle
+    type: Requirement
+  - id: Req_PostApprovalLendingHandoff
+    type: Requirement
+    standard: BIAN
+
+  - id: Req_BianActivate
+    type: Requirement
+
   - id: Req_ClmDrawdownAndRepay
     type: Requirement
 
@@ -70,6 +91,20 @@ edges:
 bindings:
   - what_id: Req_OpenApiAndState
     how_targets: ["How_ApiOpenApi", "How_ApiState"]
+    channel: api
+    policy: any_how
+    invariant:
+      expect_status: 200
+
+  - what_id: Req_BianLifecycle
+    how_targets: ["Role_Maker", "How_ApiBianInitiate", "How_ApiBianUpdate", "How_ApiBianControl"]
+    channel: api
+    policy: any_how
+    invariant:
+      expect_status: 200
+
+  - what_id: Req_BianActivate
+    how_targets: ["How_ApiBianInitiate", "How_ApiBianUpdate", "How_ApiBianControl", "How_ApiBianActivate"]
     channel: api
     policy: any_how
     invariant:
@@ -194,6 +229,37 @@ bindings:
     invariant:
       expect_status: 422
 
+  - what_id: Req_AsyncValuationCompleted
+    how_targets: ["Role_Maker", "How_ApiValuationRequest"]
+    channel: api
+    policy: any_how
+    invariant:
+      assert_payload:
+        job_id: "$exists"
+        status: "PENDING"
+
+  - what_id: Req_AsyncValuationResultPayload
+    how_targets: ["How_ApiValuationRequest", "How_QueueValuationPoll", "How_ApiValuationJobResult"]
+    channel: api
+    policy: any_how
+    invariant:
+      assert_payload:
+        job_id: "$exists"
+        status: "COMPLETED"
+        net_collateral_value: "$number"
+        current_ltv: "$number"
+        is_satisfied: false
+
+  - what_id: Rule_AsyncValuationNotFound
+    how_targets: ["How_ApiValuationUnknownApp", "How_ApiValuationJobUnknown"]
+    channel: api
+    policy: all_variants
+
+  - what_id: Rule_AsyncValuationDegraded
+    how_targets: ["Role_Maker", "How_ApiValuationOutageRequest", "How_QueueValuationFailedPoll"]
+    channel: api
+    policy: any_how
+
   - what_id: Rule_CdmJsonHaircutApplied
     how_targets: ["Role_Maker", "How_ApiCreditApply"]
     channel: api
@@ -202,3 +268,13 @@ bindings:
       expect_status: 200
       assert_payload:
         net_collateral_value: 6730500.0
+
+  - what_id: Req_PostApprovalLendingHandoff
+    how_targets: ["Role_Maker", "How_ApiCreditUnderwrite", "How_ApiCreditApproveHandoff"]
+    channel: api
+    policy: any_how
+    invariant:
+      expect_status: 200
+      assert_payload:
+        application_status: "APPROVED"
+        lending_sync: "$exists"

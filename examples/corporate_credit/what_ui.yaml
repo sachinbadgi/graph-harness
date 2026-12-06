@@ -13,6 +13,18 @@ nodes:
   - id: Rule_UiRejectIneligibleCollateral
     type: Rule
 
+  - id: Req_UiRoleSwitch
+    type: Requirement
+
+  - id: Req_UiPledgeCollateral
+    type: Requirement
+
+  - id: Req_UiClmServicing
+    type: Requirement
+
+  - id: Req_UiPamServicing
+    type: Requirement
+
 edges: []
 
 bindings:
@@ -43,3 +55,31 @@ bindings:
     policy: any_how
     invariant:
       expect_text: "Ineligible asset class: CRYPTO"
+
+  - what_id: Req_UiRoleSwitch
+    how_targets: ["How_CreditHome", "How_UiSwitchChecker", "How_UiSwitchMaker"]
+    channel: ui
+    policy: any_how
+    invariant:
+      expect_text: "Active Role: MAKER"
+
+  - what_id: Req_UiPledgeCollateral
+    how_targets: ["How_UiApply", "How_UiPledgeCollateral"]
+    channel: ui
+    policy: any_how
+    invariant:
+      expect_text: "Corporate Credit Origination"
+
+  - what_id: Req_UiClmServicing
+    how_targets: ["How_UiActivate", "How_UiDrawdown", "How_UiRepay"]
+    channel: ui
+    policy: all_variants
+    invariant:
+      expect_text: "ACTIVE"
+
+  - what_id: Req_UiPamServicing
+    how_targets: ["How_UiActivate", "How_UiPamIP", "How_UiPamRR", "How_UiPamMD"]
+    channel: ui
+    policy: any_how
+    invariant:
+      expect_text: "$0 / $0"

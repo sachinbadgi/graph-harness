@@ -3,13 +3,14 @@
 import argparse
 import json
 from pathlib import Path
+import sys
 from typing import List, Optional
 
 from symphony_svts.codegen import compile_spec, generate_tests
 from symphony_svts.schema import load_spec
 from symphony_svts.tooling.drift import detect_openapi_drift, detect_schema_boundary_gaps
 from symphony_svts.tooling.lint import generate_json_schema, lint_spec_directory
-from symphony_svts.tooling.report import compute_dual_coverage, write_svts_report
+from symphony_svts.tooling.report import collect_po_todos, compute_dual_coverage, write_svts_report
 from symphony_svts.tooling.scaffold import scaffold_from_openapi, scaffold_what_from_how
 
 
@@ -39,16 +40,21 @@ def main(argv: Optional[List[str]] = None) -> int:
     if args.cmd == "coverage":
         spec, skels, _ = compile_spec(args.spec, coverage=args.coverage)
         oapi = json.loads(Path(args.openapi).read_text(encoding="utf-8")) if args.openapi else None
-        cov = compute_dual_coverage(spec, skels, openapi=oapi)
+        cov = compute_dual_coverage(spec, skels, openapi=oapi, spec_dir=args.spec)
         if args.report_dir:
             write_svts_report(spec, skels, out_dir=args.report_dir)
         print(json.dumps(cov, indent=2))
+        if cov["todo_items"]:
+            print("\n=== Product Owner TODOs ===\n" + "\n".join(f"- [ ] {t}" for t in cov["todo_items"]), file=sys.stderr)
         return 0
     if args.cmd == "scaffold-what":
         scaffold_what_from_how(load_spec(args.how_spec), out_path=args.out)
         return 0
     if args.cmd == "generate":
         generate_tests(args.spec, output_dir=args.out, strict=args.strict, coverage=args.coverage)
+        todos = collect_po_todos(load_spec(args.spec), spec_dir=args.spec)
+        if todos:
+            print("\n=== Product Owner TODOs ===\n" + "\n".join(f"- [ ] {t}" for t in todos))
         return 0
     scaffold_from_openapi(json.loads(Path(args.openapi).read_text(encoding="utf-8")), out_path=args.out)
     return 0

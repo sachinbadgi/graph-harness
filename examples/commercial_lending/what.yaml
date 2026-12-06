@@ -15,6 +15,18 @@ nodes:
 
   - id: Req_CockpitAndLogout
     type: Requirement
+  - id: Req_BianCollateralLifecycle
+    type: Requirement
+    standard: BIAN
+  - id: Req_BianDrawdownExecute
+    type: Requirement
+    standard: BIAN
+  - id: Req_BianFacilityOnboard
+    type: Requirement
+    standard: BIAN
+  - id: Rule_BianFacilityOnboardIneligible
+    type: Rule
+    standard: FINOS_CDM
   - id: Req_OpenApiAndState
     type: Requirement
   - id: Req_DrawdownShockRepay
@@ -244,3 +256,36 @@ bindings:
     policy: any_how
     invariant:
       expect_status: 409
+
+  - what_id: Req_BianCollateralLifecycle
+    how_targets: ["Role_Maker", "How_ApiBianCollateralCreate", "How_ApiBianCollateralPropose", "How_ApiBianCollateralAuthorize"]
+    channel: api
+    policy: any_how
+    invariant:
+      expect_status: 200
+
+  - what_id: Req_BianDrawdownExecute
+    how_targets: ["How_ApiBianCollateralPropose", "How_ApiBianCollateralAuthorize", "How_ApiBianDrawdownExecute"]
+    channel: api
+    policy: any_how
+    invariant:
+      expect_status: 200
+
+  - what_id: Req_BianFacilityOnboard
+    how_targets: ["Role_Maker", "How_ApiBianFacilityOnboard"]
+    channel: api
+    policy: any_how
+    invariant:
+      expect_status: 200
+      assert_payload:
+        status: "onboarded"
+        contract_id: "APP-ONBOARD-01"
+        notional: "$exists"
+        ltv_satisfied: true
+
+  - what_id: Rule_BianFacilityOnboardIneligible
+    how_targets: ["Role_Maker", "How_ApiBianFacilityOnboardIneligible"]
+    channel: api
+    policy: any_how
+    invariant:
+      expect_status: 422

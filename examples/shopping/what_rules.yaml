@@ -206,6 +206,8 @@ bindings:
     how_targets: ["How_Admin"]
     channel: ui
     policy: any_how
+    invariant:
+      expect_text: "Forbidden"
 
   - what_id: Gate_AdminRbac
     how_targets: ["How_ApiAdminProducts"]

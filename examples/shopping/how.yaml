@@ -366,6 +366,9 @@ edges:
     target: How_UiAdminCreateProduct
     edge_type: UiActionEdge
     relation: TRANSITIONS_TO
+    observable_delta:
+      role: "heading"
+      contains: "Admin"
 
   - source: How_Catalog
     target: How_ApiExternalOrderCreate

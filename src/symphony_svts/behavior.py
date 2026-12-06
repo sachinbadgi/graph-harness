@@ -141,6 +141,17 @@ def _json_get(path: str) -> str:
     return f'__import__("functools").reduce(lambda d, k: d.get(k) if isinstance(d, dict) else None, {json.dumps(path.split("."))}, payload)'
 
 
+def _assert_payload_line(k: str, v: Any) -> str:
+    expr = _json_get(k)
+    if v == "$exists":
+        return f"assert {expr} is not None"
+    if v == "$number":
+        return f"assert isinstance({expr}, (int, float))"
+    if v == "$string":
+        return f"assert isinstance({expr}, str)"
+    return f"assert {expr} == {json.dumps(v) if isinstance(v, str) else repr(v)}"
+
+
 @register_node_handler("Endpoint")
 def default_endpoint_handler(node: Dict[str, Any], context: Dict[str, Any]) -> str:
     if node.get("deferred"):
@@ -149,7 +160,7 @@ def default_endpoint_handler(node: Dict[str, Any], context: Dict[str, Any]) -> s
         )
     lines = _ensure_actor(node.get("actor") or context.pop("edge_actor", None), context)
     p = context.get("actor", "page")
-    req = context.get("request_client") or f"{p}.request"
+    req = f"{p}.request" if p != "page" else (context.get("request_client") or "page.request")
     method = node.get("method", "get").lower()
     cv = context.get("case_vars") or {}
     data_val = dict(node["data"]) if isinstance(node.get("data"), dict) else ({} if (cv.get("inputs") and method in ("post", "put", "patch")) else node.get("data"))
@@ -178,7 +189,7 @@ def default_endpoint_handler(node: Dict[str, Any], context: Dict[str, Any]) -> s
     if "assert_payload" in node or "capture" in node:
         lines.append('payload = response.json()')
     if "assert_payload" in node:
-        lines.extend(f'assert {_json_get(k)} == {json.dumps(v) if isinstance(v, str) else repr(v)}' for k, v in node["assert_payload"].items())
+        lines.extend(_assert_payload_line(k, v) for k, v in node["assert_payload"].items())
     for var, key in node.get("capture", {}).items():
         lines.append(f'captured[{json.dumps(var)}] = {_json_get(key)}')
     return "\n".join(lines)
@@ -195,7 +206,8 @@ def default_batch_handler(node: Dict[str, Any], context: Dict[str, Any]) -> str:
 
 @register_node_handler("AsyncQueueState")
 def default_async_queue_handler(node: Dict[str, Any], context: Dict[str, Any]) -> str:
-    req = context.get("request_client") or f'{context.get("actor", "page")}.request'
+    p = context.get("actor", "page")
+    req = f"{p}.request" if p != "page" else (context.get("request_client") or "page.request")
     url = _fmt_captured(node.get("poll_endpoint", "/api/state"))
     exp = json.dumps(node.get("expect_status_text", "completed"))
     iters = max(1, int(node.get("timeout_ms", 5000)) // 100)
@@ -233,7 +245,7 @@ def default_invariant_handler(edge: Dict[str, Any], context: Dict[str, Any]) -> 
         lines.append(f'assert response.status == {int(inv["expect_status"])}')
     if inv.get("assert_payload"):
         lines.append("payload = response.json()")
-        lines.extend(f'assert {_json_get(k)} == {json.dumps(v) if isinstance(v, str) else repr(v)}' for k, v in inv["assert_payload"].items())
+        lines.extend(_assert_payload_line(k, v) for k, v in inv["assert_payload"].items())
     return "\n".join(lines)
 
 

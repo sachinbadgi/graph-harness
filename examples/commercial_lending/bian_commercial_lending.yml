@@ -1,0 +1,70 @@
+openapi: "3.0.3"
+info:
+  title: CollateralAssetAdministration
+  description: BIAN Collateral Asset Administration & Commercial Loan Servicing
+  version: "14.0.0"
+paths:
+  /CommercialLoan/CollateralAdministration/{cr-reference-id}/Collateral/Create:
+    post:
+      operationId: CreateCollateral
+      summary: Pledge eligible FINOS CDM collateral asset
+      tags:
+        - "CR - CollateralAdministration"
+      responses:
+        "200":
+          description: Pledged
+  /CommercialLoan/CollateralAdministration/{cr-reference-id}/Collateral/Propose:
+    post:
+      operationId: ProposeCollateral
+      summary: Propose collateral pledge under Maker-Checker SoD
+      tags:
+        - "CR - CollateralAdministration"
+      responses:
+        "200":
+          description: Proposed
+        "403":
+          description: Forbidden
+  /CommercialLoan/CollateralAdministration/{cr-reference-id}/Collateral/Authorize:
+    post:
+      operationId: AuthorizeCollateral
+      summary: Authorize collateral pledge (Checker)
+      tags:
+        - "CR - CollateralAdministration"
+      responses:
+        "200":
+          description: Authorized
+        "403":
+          description: Forbidden
+  /CommercialLoan/CollateralAdministration/{cr-reference-id}/Drawdown/Execute:
+    post:
+      operationId: ExecuteDrawdown
+      summary: Execute ACTUS PAM loan drawdown gated by 2i LTV covenant
+      tags:
+        - "CR - CollateralAdministration"
+      responses:
+        "200":
+          description: Drawn
+  /CommercialLoan/CollateralAdministration/{cr-reference-id}/Facility/Onboard:
+    post:
+      operationId: OnboardApprovedFacility
+      summary: Onboard an approved credit application into facility and collateral lifecycle management
+      tags:
+        - "CR - CollateralAdministration"
+      responses:
+        "200":
+          description: Onboarded
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                  contract_id:
+                    type: string
+                  notional:
+                    type: string
+                  ltv_satisfied:
+                    type: boolean
+        "422":
+          description: Collateral ineligible per CDM schedule

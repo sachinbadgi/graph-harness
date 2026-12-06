@@ -1,6 +1,7 @@
 """Layer 2: Pydantic v2 domain schemas for requirements specifications."""
 
 from pathlib import Path
+import re
 from typing import Any, Dict, List, Literal, Optional, Tuple
 from pydantic import BaseModel, Field, field_validator
 import yaml
@@ -156,4 +157,6 @@ def detect_openapi_drift(spec: DomainSpec, openapi: Dict[str, Any]) -> Dict[str,
     pairs = list(dict.fromkeys((it["endpoint"], str(it.get("method", "get" if "type" in it else "post")).lower()) for it in items if not it.get("deferred") and it.get("endpoint")))
     missing = list(dict.fromkeys(ep for ep, _ in pairs if ep not in paths))
     mismatches = [{"endpoint": ep, "expected": m, "available": sorted(k.lower() for k in paths[ep])} for ep, m in pairs if ep in paths and m not in {k.lower() for k in paths[ep]}]
-    return {"has_drift": bool(missing or mismatches), "missing_paths": missing, "method_mismatches": mismatches, "undocumented_paths": sorted(p for p in paths if p not in {ep for ep, _ in pairs})}
+    eps = {ep for ep, _ in pairs}
+    undoc = sorted(p for p in paths if not any(re.fullmatch(re.sub(r"\{[^}]+\}", "[^/]+", p), ep) for ep in eps))
+    return {"has_drift": bool(missing or mismatches), "missing_paths": missing, "method_mismatches": mismatches, "undocumented_paths": undoc}

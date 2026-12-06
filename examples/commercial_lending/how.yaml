@@ -235,11 +235,156 @@ nodes:
     method: "post"
     expect_status: 409
 
+  - id: How_ApiBianCollateralCreate
+    type: ApiEndpointState
+    endpoint: "/CommercialLoan/CollateralAdministration/CR-001/Collateral/Create"
+    method: "post"
+    headers:
+      Content-Type: "application/x-www-form-urlencoded"
+    data:
+      asset_id: "UST-10Y-03"
+      asset_class: "SOVEREIGN_BOND"
+      currency: "USD"
+      market_value: "1000000.00"
+      credit_rating: "AAA"
+    expect_status: 200
+
+  - id: How_ApiBianCollateralPropose
+    type: ApiEndpointState
+    actor: "MAKER"
+    endpoint: "/CommercialLoan/CollateralAdministration/CR-001/Collateral/Propose"
+    method: "post"
+    allowed_roles: ["MAKER"]
+    headers:
+      Content-Type: "application/x-www-form-urlencoded"
+    data:
+      asset_id: "UST-5Y-03"
+      asset_class: "SOVEREIGN_BOND"
+      currency: "USD"
+      market_value: "500000.00"
+      credit_rating: "AAA"
+    expect_status: 200
+
+  - id: How_ApiBianCollateralAuthorize
+    type: ApiEndpointState
+    actor: "CHECKER"
+    endpoint: "/CommercialLoan/CollateralAdministration/CR-001/Collateral/Authorize"
+    method: "post"
+    allowed_roles: ["CHECKER"]
+    headers:
+      Content-Type: "application/x-www-form-urlencoded"
+    data:
+      asset_id: "UST-5Y-03"
+      action: "approve"
+    expect_status: 200
+
+  - id: How_ApiBianDrawdownExecute
+    type: ApiEndpointState
+    endpoint: "/CommercialLoan/CollateralAdministration/CR-001/Drawdown/Execute"
+    method: "post"
+    expect_status: 200
+
+  - id: How_ApiBianFacilityOnboard
+    type: ApiEndpointState
+    endpoint: "/CommercialLoan/CollateralAdministration/CR-001/Facility/Onboard"
+    method: "post"
+    headers:
+      Content-Type: "application/json"
+    data:
+      application_id: "APP-ONBOARD-01"
+      requested_amount: 500000.0
+      max_ltv_covenant: 0.80
+      asset_id: "UST-10Y-04"
+      asset_class: "SOVEREIGN_BOND"
+      currency: "USD"
+      market_value: 1000000.0
+      credit_rating: "AAA"
+      maturity_years: 10.0
+    expect_status: 200
+
+  - id: How_ApiBianFacilityOnboardIneligible
+    type: ApiEndpointState
+    endpoint: "/CommercialLoan/CollateralAdministration/CR-001/Facility/Onboard"
+    method: "post"
+    headers:
+      Content-Type: "application/json"
+    data:
+      application_id: "APP-ONBOARD-BAD"
+      requested_amount: 500000.0
+      max_ltv_covenant: 0.80
+      asset_id: "EQ-BAD-01"
+      asset_class: "EQUITY"
+      currency: "USD"
+      market_value: 1000000.0
+      credit_rating: "D"
+      maturity_years: 5.0
+    expect_status: 422
+
 edges:
+  - source: Role_Maker
+    target: How_ApiBianFacilityOnboard
+    edge_type: ApiCallEdge
+    relation: CALLS_API
+
+  - source: Role_Maker
+    target: How_ApiBianFacilityOnboardIneligible
+    edge_type: ApiCallEdge
+    relation: CALLS_API
+  - source: Role_Maker
+    target: How_ApiBianCollateralCreate
+    edge_type: ApiCallEdge
+    relation: CALLS_API
+    actor: MAKER
+
+  - source: How_ApiBianCollateralCreate
+    target: How_ApiBianCollateralPropose
+    edge_type: ApiCallEdge
+    relation: CALLS_API
+    actor: MAKER
+
+  - source: How_ApiBianCollateralPropose
+    target: How_ApiBianCollateralAuthorize
+    edge_type: ApiCallEdge
+    relation: CALLS_API
+    actor: CHECKER
+
+  - source: How_ApiBianCollateralAuthorize
+    target: How_ApiBianDrawdownExecute
+    edge_type: ApiCallEdge
+    relation: CALLS_API
+    actor: MAKER
+
+  - source: Role_Anonymous
+    target: How_ApiBianCollateralPropose
+    relation: BLOCKED_BY
+    invariant:
+      expect_status: 403
+
+  - source: Role_Checker
+    target: How_ApiBianCollateralPropose
+    relation: BLOCKED_BY
+    invariant:
+      expect_status: 403
+
+  - source: Role_Anonymous
+    target: How_ApiBianCollateralAuthorize
+    relation: BLOCKED_BY
+    invariant:
+      expect_status: 403
+
+  - source: Role_Maker
+    target: How_ApiBianCollateralAuthorize
+    relation: BLOCKED_BY
+    invariant:
+      expect_status: 403
+
   - source: Role_Maker
     target: How_Cockpit
     edge_type: UiActionEdge
     relation: TRANSITIONS_TO
+    observable_delta:
+      role: "heading"
+      contains: "Commercial Lending"
 
   - source: How_Cockpit
     target: How_Logout

@@ -49,8 +49,10 @@ _SPEC_DIR = Path(__file__).resolve().parent.parent / "examples" / "corporate_cre
 class CreditApplicationService:
     """Corporate credit origination & servicing backed by BIAN, CDM JSON, ACTUS CLM/PAM, and 2i gates."""
 
-    def __init__(self) -> None:
+    def __init__(self, external_pricing_url: Optional[str] = None, lending_app_url: Optional[str] = None) -> None:
         self._lock = threading.Lock()
+        self.external_pricing_url = external_pricing_url
+        self.lending_app_url = lending_app_url
         self.bian_domain = parse_bian_openapi(_SPEC_DIR / "bian_corporate_loan.yml")
         self.cdm_rules = extract_cdm_rules(_SPEC_DIR / "cdm_eligible_collateral.json")
         self.schedule = EligibleCollateralSchedule.from_cdm_json(
@@ -75,6 +77,8 @@ class CreditApplicationService:
             self.active_contract_state: Optional[Dict[str, Any]] = None
             self.active_pam_state: Optional[Dict[str, Any]] = None
             self.last_gate: Optional[Dict[str, Any]] = None
+            self.last_lending_sync: Optional[Dict[str, Any]] = None
+            self.valuation_jobs: Dict[str, Dict[str, Any]] = {}
 
             base_asset = CollateralAsset(
                 asset_id="UST-10Y-01",
@@ -162,6 +166,43 @@ class CreditApplicationService:
             "breach_alert_required": gate.breach_alert_required,
             "collateral_shortfall": float(gate.collateral_shortfall),
         }
+
+    def request_valuation(self, payload: Dict[str, Any]) -> Tuple[int, Dict[str, Any]]:
+        """Enqueue an asynchronous third-party collateral valuation job (202 Accepted)."""
+        app_id = str(payload.get("application_id") or "APP-CLM-01").strip()
+        with self._lock:
+            if app_id not in self.applications:
+                return 404, {"error": f"Unknown application: {app_id}"}
+            job_id = f"val-{len(self.valuation_jobs) + 1}"
+            self.valuation_jobs[job_id] = {"job_id": job_id, "application_id": app_id, "status": "PENDING"}
+
+        def _worker() -> None:
+            import time as _time
+            import urllib.request as _urlreq
+            _time.sleep(0.05)
+            try:
+                if payload.get("simulate_outage"):
+                    raise RuntimeError("External pricing provider returned 503")
+                data = dict(payload)
+                if self.external_pricing_url:
+                    with _urlreq.urlopen(f"{self.external_pricing_url}/ext/valuation", timeout=2) as resp:
+                        data.update(json.loads(resp.read().decode("utf-8")))
+                with self._lock:
+                    app = self.applications[app_id]
+                    new_mv = Decimal(str(data.get("market_value", app["portfolio"][0].market_value)))
+                    new_rat = str(data.get("rating", app["portfolio"][0].credit_rating or "AA"))
+                    a0 = app["portfolio"][0]
+                    app["portfolio"][0] = CollateralAsset(a0.asset_id, a0.asset_class, a0.currency, new_mv, new_rat, a0.maturity_years)
+                    exp = Decimal(str(app.get("requested_amount", 5000000)))
+                    gate = self._evaluate_2i(app_id, exp, Decimal("0"))
+                    self.last_gate = gate
+                    self.valuation_jobs[job_id] = {"job_id": job_id, "application_id": app_id, "status": "COMPLETED", **gate}
+            except Exception as exc:
+                with self._lock:
+                    self.valuation_jobs[job_id] = {"job_id": job_id, "application_id": app_id, "status": "FAILED", "error": str(exc)}
+
+        threading.Thread(target=_worker, daemon=True).start()
+        return 202, {"job_id": job_id, "status": "PENDING"}
 
     def _parse_asset(self, payload: Dict[str, Any]) -> Tuple[Optional[CollateralAsset], Optional[str]]:
         raw_class = str(payload.get("asset_class", "")).strip().upper()
@@ -310,11 +351,34 @@ class CreditApplicationService:
                 app["application_status"] = "REJECTED"
                 return 200, {"application_id": app_id, "application_status": "REJECTED"}
             app["application_status"] = "APPROVED"
-            return 200, {
+            asset = app["portfolio"][0] if app.get("portfolio") else None
+            cdm_ok = app["cdm_eligible"]
+        sync_info: Dict[str, Any] = {"triggered": False}
+        if self.lending_app_url and asset is not None:
+            import urllib.request as _urlreq
+            body = json.dumps({
                 "application_id": app_id,
-                "application_status": "APPROVED",
-                "cdm_eligible": app["cdm_eligible"],
-            }
+                "borrower": app.get("borrower", ""),
+                "requested_amount": app.get("requested_amount", 5000000),
+                "max_ltv_covenant": app.get("max_ltv_covenant", 0.75),
+                "asset_id": f"{app_id}-{asset.asset_id}",
+                "asset_class": asset.asset_class.value,
+                "currency": asset.currency,
+                "market_value": str(asset.market_value),
+                "credit_rating": asset.credit_rating or "AA",
+                "maturity_years": str(asset.maturity_years or 10),
+            }).encode("utf-8")
+            req = _urlreq.Request(f"{self.lending_app_url.rstrip('/')}/CommercialLoan/CollateralAdministration/CR-001/Facility/Onboard", data=body, headers={"Content-Type": "application/json"}, method="POST")
+            with _urlreq.build_opener(_urlreq.ProxyHandler({})).open(req, timeout=3) as resp:
+                sync_info = {"triggered": True, "status": resp.status, "target": self.lending_app_url, "payload": json.loads(resp.read().decode("utf-8"))}
+            with self._lock:
+                self.last_lending_sync = sync_info
+        return 200, {
+            "application_id": app_id,
+            "application_status": "APPROVED",
+            "cdm_eligible": cdm_ok,
+            "lending_sync": sync_info,
+        }
 
     def activate(self, payload: Dict[str, Any]) -> Tuple[int, Dict[str, Any]]:
         """BIAN Activate: initialize ACTUS CLM revolving credit-line and PAM schedule mirror."""
@@ -547,6 +611,10 @@ def _make_handler(service: CreditApplicationService) -> type[BaseHTTPRequestHand
                 self._send_json(200, service.bian_domain.raw_spec)
             elif path == "/api/state":
                 self._send_json(200, service.snapshot())
+            elif path.startswith("/credit/valuation/jobs/"):
+                jid = path.rsplit("/", 1)[-1]
+                job = service.valuation_jobs.get(jid)
+                self._send_json(200 if job else 404, job or {"error": "Job not found"})
             else:
                 dist = Path(__file__).resolve().parent.parent / "credit_react" / "dist"
                 rel = "index.html" if path in ("/", "") else path.lstrip("/")
@@ -602,6 +670,8 @@ def _make_handler(service: CreditApplicationService) -> type[BaseHTTPRequestHand
                 self._dispatch("MAKER", service.repay, payload, role)
             elif path == "/credit/pam/event":
                 self._dispatch("MAKER", service.pam_event, payload, role)
+            elif path == "/credit/valuation/request":
+                self._dispatch("MAKER", service.request_valuation, payload, role)
             elif len(parts) >= 4 and parts[0] == "CorporateLoan" and parts[1] == "CreditFacility":
                 cr_id = parts[2]
                 merged = {"application_id": cr_id, **payload}
@@ -620,6 +690,8 @@ def _make_handler(service: CreditApplicationService) -> type[BaseHTTPRequestHand
                     self._dispatch("MAKER", service.repay, merged, role)
                 elif action == "PamEvent/Execute":
                     self._dispatch("MAKER", service.pam_event, merged, role)
+                elif action == "Valuation/Request":
+                    self._dispatch("MAKER", service.request_valuation, merged, role)
                 else:
                     self._send_json(404, {"error": "Not found"})
             else:
@@ -628,9 +700,9 @@ def _make_handler(service: CreditApplicationService) -> type[BaseHTTPRequestHand
     return CreditApiHandler
 
 
-def create_app_server(port: int = 8010) -> Tuple[ThreadingHTTPServer, int]:
+def create_app_server(port: int = 8010, external_pricing_url: Optional[str] = None, lending_app_url: Optional[str] = None) -> Tuple[ThreadingHTTPServer, int]:
     """Start the Corporate Credit API server on a background daemon thread."""
-    service = CreditApplicationService()
+    service = CreditApplicationService(external_pricing_url=external_pricing_url, lending_app_url=lending_app_url)
     server = ThreadingHTTPServer(("127.0.0.1", port), _make_handler(service))
     thread = threading.Thread(target=server.serve_forever, daemon=True)
     thread.start()

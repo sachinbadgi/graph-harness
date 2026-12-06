@@ -1,5 +1,6 @@
 """Developer tooling: OpenAPI contract drift and schema-boundary detector."""
 
+import re
 from typing import Any, Dict, List, Tuple
 
 from symphony_svts.schema import DomainSpec, detect_openapi_drift
@@ -19,59 +20,81 @@ def detect_schema_boundary_gaps(spec: DomainSpec, openapi: Dict[str, Any]) -> Di
     """Checks OpenAPI error codes and per-field request-schema boundaries against How/What specs."""
     ep_statuses: Dict[Tuple[str, str], set] = {}
     neg_payloads: Dict[Tuple[str, str], List[Dict[str, Any]]] = {}
+    asserted_fields: Dict[Tuple[str, str], set] = {}
     nodes_by_id = {n["id"]: n for n in spec.nodes}
     for n in spec.nodes:
         if n.get("type") in ("Endpoint", "ApiEndpointState") and n.get("endpoint"):
             key = (n["endpoint"], n.get("method", "get").lower())
+            if isinstance(n.get("assert_payload"), dict):
+                asserted_fields.setdefault(key, set()).update(k.split(".")[0] for k in n["assert_payload"])
             st = n.get("expect_status")
             if st is not None:
                 ep_statuses.setdefault(key, set()).add(int(st))
                 if int(st) in (400, 422):
                     neg_payloads.setdefault(key, []).append(n.get("data") or {})
     for src in [*spec.edges, *[b.model_dump() for b in spec.bindings]]:
-        st = (src.get("invariant") or {}).get("expect_status")
-        if st is None:
+        inv = src.get("invariant") or {}
+        st = inv.get("expect_status")
+        ap = inv.get("assert_payload") if isinstance(inv.get("assert_payload"), dict) else {}
+        if st is None and not ap:
             continue
         for tid in ([src.get("target")] if "target" in src else src.get("how_targets", [])):
             t = nodes_by_id.get(tid, {})
             if t.get("endpoint"):
                 key = (t["endpoint"], t.get("method", "get").lower())
-                ep_statuses.setdefault(key, set()).add(int(st))
-                if int(st) in (400, 422):
-                    neg_payloads.setdefault(key, []).append(t.get("data") or {})
+                if ap:
+                    asserted_fields.setdefault(key, set()).update(k.split(".")[0] for k in ap)
+                if st is not None:
+                    ep_statuses.setdefault(key, set()).add(int(st))
+                    if int(st) in (400, 422):
+                        neg_payloads.setdefault(key, []).append(t.get("data") or {})
     ui_nodes = [n for n in spec.nodes if n.get("type") in ("ScreenState", "ViewState", "ModalState")]
     ui_labels = {
         "".join(ch for ch in str(txt).lower() if ch.isalnum())
         for n in ui_nodes
         for txt in [*(n.get("aria_snapshot") or "").splitlines(), *(f.get("label", "") for f in (n.get("form") or {}).get("fields", []))]
     }
-    missing_codes, missing_bounds, missing_ui = [], [], []
+    missing_codes, missing_bounds, missing_ui, missing_resp = [], [], [], []
+    total_checks = 0
     for path, methods in (openapi.get("paths") or {}).items():
         for method, op in (methods or {}).items():
             key = (path, method.lower())
-            cov, negs = ep_statuses.get(key, set()), neg_payloads.get(key, [])
-            for code in (op.get("responses") or {}):
-                if str(code).isdigit() and int(code) >= 400 and int(code) not in cov:
-                    missing_codes.append({"endpoint": path, "method": key[1], "status": int(code)})
+            rx = re.compile(re.sub(r"\{[^}]+\}", "[^/]+", path)) if "{" in path else None
+            cov = set().union(*(v for (ep, m), v in ep_statuses.items() if m == key[1] and (ep == path or (rx and rx.fullmatch(ep))))) if ep_statuses else set()
+            negs = [d for (ep, m), ds in neg_payloads.items() if m == key[1] and (ep == path or (rx and rx.fullmatch(ep))) for d in ds]
+            af = set().union(*(v for (ep, m), v in asserted_fields.items() if m == key[1] and (ep == path or (rx and rx.fullmatch(ep))))) if asserted_fields else set()
+            for code, resp_obj in (op.get("responses") or {}).items():
+                if str(code).isdigit() and int(code) >= 400:
+                    total_checks += 1
+                    if int(code) not in cov:
+                        missing_codes.append({"endpoint": path, "method": key[1], "status": int(code)})
+                elif str(code).isdigit() and 200 <= int(code) < 300:
+                    rs = _resolve_schema(((resp_obj or {}).get("content") or {}).get("application/json", {}).get("schema") or {}, openapi)
+                    for rprop in (rs.get("properties") or {}):
+                        total_checks += 1
+                        if rprop not in af:
+                            missing_resp.append({"endpoint": path, "method": key[1], "field": rprop, "rule": "response_field"})
             raw_s = ((op.get("requestBody") or {}).get("content") or {}).get("application/json", {}).get("schema") or {}
             sch = _resolve_schema(raw_s, openapi)
             for req_f in sch.get("required") or []:
+                total_checks += 1
                 if not any(d.get(req_f) in (None, "") for d in negs):
                     missing_bounds.append({"endpoint": path, "method": key[1], "field": req_f, "rule": "required"})
             for prop, ps in (sch.get("properties") or {}).items():
                 ps = _resolve_schema(ps, openapi)
-                if ("minimum" in ps or "exclusiveMinimum" in ps) and not any(
-                    isinstance(d.get(prop), (int, float))
-                    and (("minimum" in ps and d[prop] < ps["minimum"]) or ("exclusiveMinimum" in ps and d[prop] <= ps["exclusiveMinimum"]))
-                    for d in negs
-                ):
-                    missing_bounds.append({"endpoint": path, "method": key[1], "field": prop, "rule": "minimum"})
-                if "enum" in ps and not any(prop in d and d[prop] not in ps["enum"] for d in negs):
-                    missing_bounds.append({"endpoint": path, "method": key[1], "field": prop, "rule": "enum"})
+                if "minimum" in ps or "exclusiveMinimum" in ps:
+                    total_checks += 1
+                    if not any(isinstance(d.get(prop), (int, float)) and (("minimum" in ps and d[prop] < ps["minimum"]) or ("exclusiveMinimum" in ps and d[prop] <= ps["exclusiveMinimum"])) for d in negs):
+                        missing_bounds.append({"endpoint": path, "method": key[1], "field": prop, "rule": "minimum"})
+                if "enum" in ps:
+                    total_checks += 1
+                    if not any(prop in d and d[prop] not in ps["enum"] for d in negs):
+                        missing_bounds.append({"endpoint": path, "method": key[1], "field": prop, "rule": "enum"})
                 norm_p = "".join(ch for ch in prop.lower() if ch.isalnum())
                 if ui_nodes and not any(norm_p in lbl for lbl in ui_labels):
                     missing_ui.append({"endpoint": path, "method": key[1], "field": prop, "rule": "ui_parity"})
-    return {"missing_error_codes": missing_codes, "missing_schema_boundaries": missing_bounds, "missing_ui_fields": missing_ui, "has_gaps": bool(missing_codes or missing_bounds or missing_ui)}
+    gap_cnt = len(missing_codes) + len(missing_bounds) + len(missing_resp)
+    return {"missing_error_codes": missing_codes, "missing_schema_boundaries": missing_bounds, "missing_ui_fields": missing_ui, "missing_response_fields": missing_resp, "total_contract_checks": total_checks, "covered_contract_checks": max(0, total_checks - gap_cnt), "has_gaps": bool(gap_cnt or missing_ui)}
 
 
 __all__ = ["detect_openapi_drift", "detect_schema_boundary_gaps"]

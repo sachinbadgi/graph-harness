@@ -71,6 +71,16 @@ nodes:
       decision: "APPROVE"
     expect_status: 200
 
+  - id: How_ApiCreditApproveHandoff
+    type: ApiEndpointState
+    endpoint: "/credit/approve"
+    method: "post"
+    actor: "CHECKER"
+    data:
+      application_id: "APP-001"
+      decision: "APPROVE"
+    expect_status: 200
+
   - id: How_ApiCreditActivate
     type: ApiEndpointState
     endpoint: "/credit/activate"
@@ -78,6 +88,43 @@ nodes:
     allowed_roles: ["MAKER"]
     data:
       application_id: "APP-001"
+    expect_status: 200
+
+  - id: How_ApiBianInitiate
+    type: ApiEndpointState
+    actor: "MAKER"
+    endpoint: "/CorporateLoan/CreditFacility/Initiate"
+    method: "post"
+    data:
+      application_id: "APP-BIAN-01"
+      borrower: "Bian Corp"
+      requested_amount: 5000000
+      asset_id: "UST-10Y-01"
+      asset_class: "SOVEREIGN_BOND"
+      market_value: 7000000
+      rating: "AA"
+    expect_status: 200
+
+  - id: How_ApiBianUpdate
+    type: ApiEndpointState
+    endpoint: "/CorporateLoan/CreditFacility/APP-BIAN-01/Update"
+    method: "post"
+    data: {}
+    expect_status: 200
+
+  - id: How_ApiBianControl
+    type: ApiEndpointState
+    endpoint: "/CorporateLoan/CreditFacility/APP-BIAN-01/Control"
+    method: "post"
+    data:
+      decision: "APPROVE"
+    expect_status: 200
+
+  - id: How_ApiBianActivate
+    type: ApiEndpointState
+    endpoint: "/CorporateLoan/CreditFacility/APP-BIAN-01/Activate"
+    method: "post"
+    data: {}
     expect_status: 200
 
   - id: How_ApiBianDrawdown
@@ -250,7 +297,143 @@ nodes:
       rating: "AA"
     expect_status: 422
 
+  - id: How_ApiValuationRequest
+    type: ApiEndpointState
+    actor: "MAKER"
+    allowed_roles: ["MAKER"]
+    endpoint: "/credit/valuation/request"
+    method: "post"
+    data:
+      application_id: "APP-CLM-01"
+      market_value: 4000000
+      rating: "BBB"
+    expect_status: 202
+    capture:
+      job_id: "job_id"
+
+  - id: How_QueueValuationPoll
+    type: AsyncQueueState
+    poll_endpoint: "/credit/valuation/jobs/{job_id}"
+    expect_status_text: "COMPLETED"
+    timeout_ms: 5000
+
+  - id: How_ApiValuationJobResult
+    type: ApiEndpointState
+    actor: "MAKER"
+    endpoint: "/credit/valuation/jobs/{job_id}"
+    method: "get"
+    expect_status: 200
+
+  - id: How_ApiValuationUnknownApp
+    type: ApiEndpointState
+    actor: "MAKER"
+    endpoint: "/credit/valuation/request"
+    method: "post"
+    data:
+      application_id: "APP-UNKNOWN"
+    expect_status: 404
+
+  - id: How_ApiValuationJobUnknown
+    type: ApiEndpointState
+    actor: "MAKER"
+    endpoint: "/credit/valuation/jobs/nonexistent"
+    method: "get"
+    expect_status: 404
+
+  - id: How_ApiValuationOutageRequest
+    type: ApiEndpointState
+    actor: "MAKER"
+    endpoint: "/credit/valuation/request"
+    method: "post"
+    data:
+      application_id: "APP-CLM-01"
+      simulate_outage: true
+    expect_status: 202
+    capture:
+      job_id: "job_id"
+
+  - id: How_QueueValuationFailedPoll
+    type: AsyncQueueState
+    poll_endpoint: "/credit/valuation/jobs/{job_id}"
+    expect_status_text: "FAILED"
+    timeout_ms: 5000
+
 edges:
+  - source: Role_Maker
+    target: How_ApiValuationRequest
+    edge_type: ApiCallEdge
+    relation: CALLS_API
+    actor: MAKER
+
+  - source: How_ApiValuationRequest
+    target: How_QueueValuationPoll
+    edge_type: ApiCallEdge
+    relation: TRANSITIONS_TO
+
+  - source: How_QueueValuationPoll
+    target: How_ApiValuationJobResult
+    edge_type: ApiCallEdge
+    relation: TRANSITIONS_TO
+
+  - source: Role_Maker
+    target: How_ApiValuationUnknownApp
+    edge_type: ApiCallEdge
+    relation: CALLS_API
+    actor: MAKER
+
+  - source: Role_Maker
+    target: How_ApiValuationJobUnknown
+    edge_type: ApiCallEdge
+    relation: CALLS_API
+    actor: MAKER
+
+  - source: Role_Anonymous
+    target: How_ApiValuationRequest
+    relation: BLOCKED_BY
+    invariant:
+      expect_status: 401
+
+  - source: Role_Checker
+    target: How_ApiValuationRequest
+    relation: BLOCKED_BY
+    invariant:
+      expect_status: 403
+
+  - source: Role_Maker
+    target: How_ApiValuationOutageRequest
+    edge_type: ApiCallEdge
+    relation: CALLS_API
+    actor: MAKER
+
+  - source: How_ApiValuationOutageRequest
+    target: How_QueueValuationFailedPoll
+    edge_type: ApiCallEdge
+    relation: TRANSITIONS_TO
+
+  - source: Role_Maker
+    target: How_ApiBianInitiate
+    edge_type: ApiCallEdge
+    relation: CALLS_API
+    actor: MAKER
+
+  - source: How_ApiBianInitiate
+    target: How_ApiBianUpdate
+    edge_type: ApiCallEdge
+    relation: CALLS_API
+    actor: MAKER
+
+  - source: How_ApiBianUpdate
+    target: How_ApiBianControl
+    edge_type: ApiCallEdge
+    relation: CALLS_API
+    actor: CHECKER
+
+  - source: How_ApiBianControl
+    target: How_ApiBianActivate
+    edge_type: ApiCallEdge
+    relation: CALLS_API
+    actor: MAKER
+
   - source: Role_Maker
     target: How_ApiCreditApply
     edge_type: ApiCallEdge
@@ -268,6 +451,11 @@ edges:
 
   - source: Role_Maker
     target: How_ApiCreditOverLimit
+    edge_type: ApiCallEdge
+    relation: CALLS_API
+
+  - source: How_ApiCreditUnderwrite
+    target: How_ApiCreditApproveHandoff
     edge_type: ApiCallEdge
     relation: CALLS_API
 
