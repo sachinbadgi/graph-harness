@@ -33,6 +33,15 @@ from symphony_svts.finance import (
     parse_bian_openapi,
 )
 from symphony_svts.finance.cdm import RATING_TIERS
+from credit_app.standards_adapter import (
+    CdmJsonHaircutMatrix,
+    build_actus_contract_payload,
+    check_concentration_limits,
+    check_standard_compliance,
+    extract_bian_field_rules,
+    extract_cdm_rules,
+    generate_actus_schedule_with_adapter,
+)
 
 _SPEC_DIR = Path(__file__).resolve().parent.parent / "examples" / "corporate_credit"
 
@@ -43,11 +52,14 @@ class CreditApplicationService:
     def __init__(self) -> None:
         self._lock = threading.Lock()
         self.bian_domain = parse_bian_openapi(_SPEC_DIR / "bian_corporate_loan.yml")
+        self.cdm_rules = extract_cdm_rules(_SPEC_DIR / "cdm_eligible_collateral.json")
         self.schedule = EligibleCollateralSchedule.from_cdm_json(
             str(_SPEC_DIR / "cdm_eligible_collateral.json"),
-            min_credit_rating="BBB",
+            min_credit_rating=self.cdm_rules.get("min_credit_rating", "BBB"),
         )
-        self.evaluator = CdmCollateralEvaluator()
+        self.evaluator = CdmCollateralEvaluator(
+            haircut_matrix=CdmJsonHaircutMatrix(_SPEC_DIR / "cdm_eligible_collateral.json")
+        )
         self.composer = FinancialInvariantComposer(self.evaluator)
         self.dispatcher = FinancialStandardDispatcher()
         self.reset()
@@ -97,6 +109,9 @@ class CreditApplicationService:
             }
 
     def _serialize_clm(self, clm: ActusCLM, state: Any) -> Dict[str, Any]:
+        actus_json = build_actus_contract_payload(
+            "CLM", clm.facility_id, float(state.facility_limit), float(state.drawn_rate)
+        )
         return {
             "facility_id": clm.facility_id,
             "facility_limit": float(state.facility_limit),
@@ -107,13 +122,20 @@ class CreditApplicationService:
             "accrued_drawn_interest": float(state.accrued_drawn_interest),
             "accrued_commitment_fee": float(state.accrued_commitment_fee),
             "performance": state.performance.value,
+            "actus_contract_payload": actus_json,
+            "actus_server_events": generate_actus_schedule_with_adapter(actus_json),
         }
 
     def _serialize_pam(self, pam: ActusPAM, state: ActusContractState) -> Dict[str, Any]:
+        actus_json = build_actus_contract_payload(
+            "PAM", pam.contract_id, float(state.nominal_value), float(state.nominal_rate)
+        )
         return {
             "contract_id": pam.contract_id,
             "nominal_value": float(state.nominal_value),
             "accrued_interest": float(state.accrued_interest),
+            "actus_contract_payload": actus_json,
+            "actus_server_events": generate_actus_schedule_with_adapter(actus_json),
             "nominal_rate": float(state.nominal_rate),
             "performance": state.performance.value,
         }
@@ -173,6 +195,11 @@ class CreditApplicationService:
         borrower = str(payload.get("borrower", "")).strip()
         if not app_id or not borrower:
             return 422, {"error": "application_id and borrower are required"}
+        import re
+        bian_rules = extract_bian_field_rules(_SPEC_DIR / "bian_corporate_loan.yml")
+        app_pat = bian_rules.get("application_id", {}).get("pattern")
+        if app_pat and not re.match(app_pat, app_id):
+            return 422, {"error": f"application_id must match BIAN pattern {app_pat}"}
         try:
             requested = Decimal(str(payload.get("requested_amount", "")))
             covenant = Decimal(str(payload.get("max_ltv_covenant", "0.75")))
@@ -432,6 +459,7 @@ class CreditApplicationService:
                     "margin_status": margin.status.value,
                     "excess_collateral": float(margin.excess_collateral),
                     "margin_deficit": float(margin.margin_deficit),
+                    "concentration_breaches": check_concentration_limits(v["portfolio"], self.cdm_rules),
                     "portfolio": [
                         {
                             "asset_id": a.asset_id,
@@ -463,6 +491,9 @@ class CreditApplicationService:
                 "cdm_allowed_currencies": sorted(self.schedule.allowed_currencies),
                 "cdm_min_credit_rating": self.schedule.min_credit_rating,
                 "cdm_rating_tiers": list(RATING_TIERS.keys()),
+                "bian_field_rules": extract_bian_field_rules(_SPEC_DIR / "bian_corporate_loan.yml"),
+                "cdm_rules": extract_cdm_rules(_SPEC_DIR / "cdm_eligible_collateral.json"),
+                "standards_compliance": check_standard_compliance(_SPEC_DIR),
                 "actus_events": [e.value for e in ActusEventType],
                 "actus_performances": [p.value for p in ContractPerformance],
                 "facility_status": self.facility_status,

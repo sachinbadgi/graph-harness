@@ -9,7 +9,14 @@ function readRoleCookie() {
 
 function validateFields({ applicationId, requestedAmount, assetClass, rating, currency, snapshot }) {
   const errs = {};
-  if (!applicationId.trim()) errs.applicationId = "Application ID is required";
+  if (!applicationId.trim()) {
+    errs.applicationId = "Application ID is required";
+  } else {
+    const idRule = snapshot?.bian_field_rules?.application_id;
+    if (idRule?.pattern && !new RegExp(idRule.pattern).test(applicationId.trim())) {
+      errs.applicationId = `Invalid format (expected ${idRule.pattern})`;
+    }
+  }
   if (!(Number(requestedAmount) > 0)) errs.requestedAmount = "Must be > 0";
   const classes = snapshot?.cdm_allowed_classes;
   if (classes?.length && !classes.includes(assetClass.trim().toUpperCase())) {

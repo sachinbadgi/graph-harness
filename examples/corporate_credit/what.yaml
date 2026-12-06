@@ -52,6 +52,12 @@ nodes:
   - id: Rule_RejectMissingApplicationId
     type: Rule
 
+  - id: Rule_RejectInvalidApplicationIdPattern
+    type: Rule
+
+  - id: Rule_CdmJsonHaircutApplied
+    type: Rule
+
 edges:
   - source: CorporateCreditOrigination
     target: CdmCollateralEligibilityGate
@@ -180,3 +186,19 @@ bindings:
     policy: any_how
     invariant:
       expect_status: 422
+
+  - what_id: Rule_RejectInvalidApplicationIdPattern
+    how_targets: ["How_ApiState", "How_ApiCreditInvalidIdPattern"]
+    channel: api
+    policy: any_how
+    invariant:
+      expect_status: 422
+
+  - what_id: Rule_CdmJsonHaircutApplied
+    how_targets: ["Role_Maker", "How_ApiCreditApply"]
+    channel: api
+    policy: any_how
+    invariant:
+      expect_status: 200
+      assert_payload:
+        net_collateral_value: 6730500.0

@@ -30,4 +30,7 @@ def test_svts_1p_Role_Maker_How_ApiCreditApply(new_context, page: Page):
     # Barrier Invariant Assertion
     payload = response.json()
     assert payload.get("cdm_eligible") == True
+    assert response.status == 200
+    payload = response.json()
+    assert payload.get("net_collateral_value") == 6730500.0
 

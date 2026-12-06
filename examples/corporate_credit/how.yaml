@@ -202,6 +202,22 @@ nodes:
       rating: "AA"
     expect_status: 422
 
+  - id: How_ApiCreditInvalidIdPattern
+    type: ApiEndpointState
+    endpoint: "/credit/apply"
+    method: "post"
+    headers:
+      X-Role: "MAKER"
+    data:
+      application_id: "app invalid!"
+      borrower: "Pattern Corp"
+      requested_amount: 1000000
+      asset_id: "UST-10Y-01"
+      asset_class: "SOVEREIGN_BOND"
+      market_value: 7000000
+      rating: "AA"
+    expect_status: 422
+
   - id: How_ApiCreditMissingId
     type: ApiEndpointState
     endpoint: "/credit/apply"
@@ -211,6 +227,22 @@ nodes:
     data:
       application_id: ""
       borrower: "No ID Corp"
+      requested_amount: 1000000
+      asset_id: "UST-10Y-01"
+      asset_class: "SOVEREIGN_BOND"
+      market_value: 7000000
+      rating: "AA"
+    expect_status: 422
+
+  - id: How_ApiCreditInvalidIdPattern
+    type: ApiEndpointState
+    endpoint: "/credit/apply"
+    method: "post"
+    headers:
+      X-Role: "MAKER"
+    data:
+      application_id: "app invalid!"
+      borrower: "Pattern Corp"
       requested_amount: 1000000
       asset_id: "UST-10Y-01"
       asset_class: "SOVEREIGN_BOND"
@@ -379,4 +411,8 @@ edges:
 
   - source: How_ApiState
     target: How_ApiCreditOverLimit
+    edge_type: ApiCallEdge
+
+  - source: How_ApiState
+    target: How_ApiCreditInvalidIdPattern
     edge_type: ApiCallEdge

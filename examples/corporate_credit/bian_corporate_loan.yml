@@ -2,7 +2,7 @@ openapi: "3.0.3"
 info:
   title: CorporateLoan
   description: BIAN Corporate Loan Service Domain for Credit Facility Origination & Servicing
-  version: "12.0.0"
+  version: "14.0.0"
 paths:
   /CorporateLoan/CreditFacility/Initiate:
     post:
@@ -80,3 +80,51 @@ paths:
       responses:
         "200":
           description: Executed
+components:
+  schemas:
+    Currencycode:
+      type: object
+      properties:
+        Currencycode:
+          type: string
+          pattern: "^[A-Z]{3}$"
+          description: ISO-4217 currency code
+    Amount:
+      type: object
+      properties:
+        AmountValue:
+          type: number
+          minimum: 0.01
+          exclusiveMinimum: true
+        AmountCurrency:
+          $ref: "#/components/schemas/Currencycode"
+    Rate:
+      type: object
+      properties:
+        RateValue:
+          type: number
+          minimum: 0.0
+          maximum: 1.0
+    CreditFacilityAgreement:
+      type: object
+      required:
+        - ApplicationIdentification
+        - BorrowerIdentification
+        - CreditLimitAmount
+      properties:
+        ApplicationIdentification:
+          type: string
+          pattern: "^[A-Z0-9-]+$"
+          minLength: 3
+        BorrowerIdentification:
+          type: string
+          minLength: 2
+        CreditLimitAmount:
+          $ref: "#/components/schemas/Amount"
+    LoanAgreement:
+      type: object
+      properties:
+        MaxLtvCovenant:
+          type: number
+          minimum: 0.01
+          maximum: 1.0

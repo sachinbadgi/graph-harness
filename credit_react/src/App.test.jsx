@@ -12,6 +12,13 @@ const MOCK_STATE = {
   cdm_allowed_currencies: ["EUR", "GBP", "USD"],
   cdm_min_credit_rating: "BBB",
   cdm_rating_tiers: ["AAA", "AA", "A", "BBB", "BB", "B", "CCC", "CC", "C", "D"],
+  bian_field_rules: {
+    application_id: { required: true, pattern: "^[A-Z0-9-]+$", minLength: 3 },
+    borrower: { required: true, minLength: 2 },
+    requested_amount: { required: true, minimum: 0.01, exclusiveMinimum: true },
+    max_ltv_covenant: { minimum: 0.01, maximum: 1.0 },
+    currency: { pattern: "^[A-Z]{3}$" },
+  },
   facility_status: "INACTIVE",
   actus_contract_type: null,
   applications: {
@@ -75,5 +82,12 @@ describe("Inline field validation driven by framework rules", () => {
     const input = screen.getByLabelText("Currency");
     fireEvent.change(input, { target: { value: "JPY" } });
     expect(screen.getByText(/Unsupported currency/i)).toBeInTheDocument();
+  });
+
+  it("enforces BIAN BOM pattern validation on Application ID", async () => {
+    render(<App />);
+    const input = await screen.findByLabelText("Application ID");
+    fireEvent.change(input, { target: { value: "app invalid!" } });
+    expect(screen.getByText(/Invalid format/i)).toBeInTheDocument();
   });
 });

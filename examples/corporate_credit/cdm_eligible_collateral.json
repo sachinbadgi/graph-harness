@@ -38,7 +38,28 @@
             }
           }
         ],
-        "eligibleCurrency": ["USD", "EUR", "GBP"]
+        "eligibleCurrency": ["USD", "EUR", "GBP"],
+        "creditNotation": {
+          "notation": "BBB"
+        },
+        "treatment": {
+          "valuationTreatment": {
+            "marginPercentage": 1.04
+          },
+          "concentrationLimit": [
+            {
+              "concentrationLimitCriteria": {
+                "concentrationLimitType": "Issuer"
+              },
+              "percentageLimit": {
+                "upperBound": {
+                  "number": 0.25,
+                  "inclusive": true
+                }
+              }
+            }
+          ]
+        }
       }
     ]
   }
