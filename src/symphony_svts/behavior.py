@@ -57,7 +57,13 @@ def _ensure_actor(actor: Optional[str], context: Dict[str, Any]) -> List[str]:
 
 def _case_inputs(node: Dict[str, Any], context: Dict[str, Any]) -> Dict[str, Any]:
     inp = (context.get("case_vars") or {}).get("inputs") or {}
-    return inp.get(node.get("id")) if isinstance(inp.get(node.get("id")), dict) else {k: v for k, v in inp.items() if not isinstance(v, dict)}
+    nid = node.get("id")
+    if isinstance(inp.get(nid), dict):
+        return inp[nid]
+    step_ids = {n.get("id") for n in getattr(context.get("skeleton"), "step_nodes", [])}
+    if any(k in step_ids and isinstance(v, dict) for k, v in inp.items()):
+        return {k: v for k, v in inp.items() if not isinstance(v, dict)}
+    return dict(inp)
 
 
 @register_node_handler("ViewState")
