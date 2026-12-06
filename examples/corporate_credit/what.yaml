@@ -16,6 +16,15 @@ nodes:
   - id: Req_ClmDrawdownAndRepay
     type: Requirement
 
+  - id: Req_CdmPortfolioPledge
+    type: Requirement
+
+  - id: Req_ActusPamLifecycle
+    type: Requirement
+
+  - id: Rule_2iLtvCovenantBreach
+    type: Rule
+
   - id: Req_OpenApiAndState
     type: Requirement
 
@@ -99,13 +108,36 @@ bindings:
         actus_contract_type: "CLM"
 
   - what_id: Req_ClmDrawdownAndRepay
-    how_targets: ["How_ApiBianDrawdown", "How_ApiBianRepay"]
+    how_targets: ["How_ApiState", "How_ApiBianDrawdown", "How_ApiBianRepay"]
+    channel: api
+    policy: any_how
+    invariant:
+      expect_status: 200
+
+  - what_id: Req_CdmPortfolioPledge
+    how_targets: ["How_ApiState", "How_ApiCollateralPledge"]
     channel: api
     policy: any_how
     invariant:
       expect_status: 200
       assert_payload:
-        actus_contract_type: "CLM"
+        portfolio_count: 2
+
+  - what_id: Req_ActusPamLifecycle
+    how_targets: ["How_ApiBianDrawdown", "How_ApiBianRepay", "How_ApiPamEvent"]
+    channel: api
+    policy: any_how
+    invariant:
+      expect_status: 200
+      assert_payload:
+        event_type: "IP"
+
+  - what_id: Rule_2iLtvCovenantBreach
+    how_targets: ["How_ApiState", "How_ApiDrawdownLtvBreach"]
+    channel: api
+    policy: any_how
+    invariant:
+      expect_status: 422
 
   - what_id: Rule_RejectIneligibleCollateral
     how_targets: ["Role_Maker", "How_ApiState", "How_ApiCreditRejectIneligible"]

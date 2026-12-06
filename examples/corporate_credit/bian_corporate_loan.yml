@@ -51,12 +51,32 @@ paths:
         "200":
           description: Disbursed
   /CorporateLoan/CreditFacility/{cr-reference-id}/Repayment/Execute:
-      post:
-        operationId: ExecuteRepayment
-        summary: Accrue Interest/Fees and Execute ACTUS CLM Repayment
-        tags:
-          - "CR - CreditFacility"
-          - "BQ - Repayment"
-        responses:
-          "200":
-            description: Repaid
+    post:
+      operationId: ExecuteRepayment
+      summary: Accrue Interest/Fees and Execute ACTUS CLM Repayment
+      tags:
+        - "CR - CreditFacility"
+        - "BQ - Repayment"
+      responses:
+        "200":
+          description: Repaid
+  /CorporateLoan/CreditFacility/{cr-reference-id}/Collateral/Pledge:
+    post:
+      operationId: PledgeCollateral
+      summary: Pledge Asset into FINOS CDM Collateral Portfolio
+      tags:
+        - "CR - CreditFacility"
+        - "BQ - Collateral"
+      responses:
+        "200":
+          description: Pledged
+  /CorporateLoan/CreditFacility/{cr-reference-id}/PamEvent/Execute:
+    post:
+      operationId: ExecutePamEvent
+      summary: Execute ACTUS PAM Lifecycle Event (IP, RR, MD)
+      tags:
+        - "CR - CreditFacility"
+        - "BQ - PamLifecycle"
+      responses:
+        "200":
+          description: Executed

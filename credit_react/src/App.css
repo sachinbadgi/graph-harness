@@ -10,8 +10,14 @@ body {
 }
 
 .credit-shell {
-  max-width: 960px;
+  max-width: 1200px;
   margin: 0 auto;
+}
+
+.subtitle {
+  margin: 0.25rem 0 0;
+  color: #475569;
+  font-size: 0.9rem;
 }
 
 .credit-header {
@@ -109,4 +115,18 @@ button.primary {
 .state-list dd {
   margin: 0;
   font-weight: 600;
+}
+
+.mini-table {
+  width: 100%;
+  border-collapse: collapse;
+  margin-top: 0.75rem;
+  font-size: 0.8rem;
+}
+
+.mini-table th,
+.mini-table td {
+  text-align: left;
+  padding: 0.35rem 0.4rem;
+  border-bottom: 1px solid #e2e8f0;
 }

@@ -36,15 +36,21 @@ def test_svts_1p_Role_Maker_How_CreditHome(new_context, page: Page):
     - textbox "Credit Rating"
     - textbox "Currency"
     - spinbutton "Maturity Years"
+    - spinbutton "Max LTV Covenant"
     - button "Submit Application"
+    - button "Pledge Collateral"
     - spinbutton "Drawn Rate"
     - spinbutton "Commitment Fee Rate"
     - spinbutton "Days Elapsed"
+    - spinbutton "New Rate"
     - button "Underwrite"
     - button "Approve"
     - button "Activate Facility"
     - button "Drawdown $1M"
     - button "Accrue & Repay $500K"
+    - button "PAM Interest (IP)"
+    - button "PAM Rate Reset (RR)"
+    - button "PAM Maturity (MD)"
     """)
 
 

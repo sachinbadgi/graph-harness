@@ -101,11 +101,12 @@ class EligibleCollateralSchedule:
         """Build an EligibleCollateralSchedule from a FINOS CDM EligibleCollateralSpecification JSON."""
         import json
         from pathlib import Path
-        raw = Path(json_path).read_text(encoding="utf-8")
-        classes: Set[AssetClass] = {AssetClass.CASH, AssetClass.SOVEREIGN_BOND, AssetClass.CORPORATE_BOND}
-        if '"Equity"' in raw:
-            classes.add(AssetClass.EQUITY)
-        return cls(schedule_id=Path(json_path).stem, allowed_asset_classes=classes, allowed_currencies=allowed_currencies or {"USD", "EUR", "GBP"}, min_credit_rating=min_credit_rating)
+        spec = (json.loads(Path(json_path).read_text(encoding="utf-8"))).get("eligibleCollateralSpecification", {})
+        name_map = {"CASH": AssetClass.CASH, "SOVEREIGNBOND": AssetClass.SOVEREIGN_BOND, "CORPORATEBOND": AssetClass.CORPORATE_BOND, "EQUITY": AssetClass.EQUITY}
+        crits = spec.get("criteria") or []
+        currencies = {str(c).upper() for cr in crits for c in (cr.get("eligibleCurrency") or [])}
+        classes = {name_map[k] for cr in crits for a in (cr.get("asset") or []) for k in ["".join(ch for ch in str(((a.get("collateralTaxonomy") or {}).get("taxonomyValue") or {}).get("name", {}).get("value", "")).upper() if ch.isalnum())] if k in name_map}
+        return cls(schedule_id=Path(json_path).stem, allowed_asset_classes=classes or {AssetClass.CASH, AssetClass.SOVEREIGN_BOND, AssetClass.CORPORATE_BOND}, allowed_currencies=allowed_currencies or currencies or {"USD", "EUR", "GBP"}, min_credit_rating=min_credit_rating)
 
 
 class HaircutMatrix:

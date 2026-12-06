@@ -60,10 +60,21 @@
       }
     },
     "/CorporateLoan/CreditFacility/APP-CLM-01/Disbursement/Execute": {
-      "post": {"responses": {"200": {"description": "Disbursed"}}}
+      "post": {
+        "responses": {
+          "200": {"description": "Disbursed"},
+          "422": {"description": "2i LTV covenant breach"}
+        }
+      }
     },
     "/CorporateLoan/CreditFacility/APP-CLM-01/Repayment/Execute": {
       "post": {"responses": {"200": {"description": "Repaid"}}}
+    },
+    "/CorporateLoan/CreditFacility/APP-001/Collateral/Pledge": {
+      "post": {"responses": {"200": {"description": "Pledged"}}}
+    },
+    "/CorporateLoan/CreditFacility/APP-CLM-01/PamEvent/Execute": {
+      "post": {"responses": {"200": {"description": "Executed"}}}
     }
   }
 }
