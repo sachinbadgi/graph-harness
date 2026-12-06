@@ -25,12 +25,14 @@ from symphony_svts.finance import (
     AssetClass,
     CdmCollateralEvaluator,
     CollateralAsset,
+    ContractPerformance,
     EligibleCollateralSchedule,
     FinancialInvariantComposer,
     FinancialStandardDispatcher,
     MarginStatus,
     parse_bian_openapi,
 )
+from symphony_svts.finance.cdm import RATING_TIERS
 
 _SPEC_DIR = Path(__file__).resolve().parent.parent / "examples" / "corporate_credit"
 
@@ -459,6 +461,10 @@ class CreditApplicationService:
                 "cdm_schedule_id": self.schedule.schedule_id,
                 "cdm_allowed_classes": sorted(c.value for c in self.schedule.allowed_asset_classes),
                 "cdm_allowed_currencies": sorted(self.schedule.allowed_currencies),
+                "cdm_min_credit_rating": self.schedule.min_credit_rating,
+                "cdm_rating_tiers": list(RATING_TIERS.keys()),
+                "actus_events": [e.value for e in ActusEventType],
+                "actus_performances": [p.value for p in ContractPerformance],
                 "facility_status": self.facility_status,
                 "actus_contract_type": self.actus_contract_type,
                 "active_contract": self.active_contract_state,
