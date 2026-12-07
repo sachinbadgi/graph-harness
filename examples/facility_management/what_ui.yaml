@@ -1,0 +1,210 @@
+domain: "FacilityManagementUiWhat"
+
+nodes:
+  - id: Req_UiFacilityHome
+    type: Requirement
+    standard: OMG_IFML
+    standard_ref: "ListAndDetails#WorklistContainer"
+
+  - id: Req_UiIntakeNavigation
+    type: Requirement
+    standard: OMG_IFML
+    standard_ref: "ListAndDetails#IntakeContainer"
+
+  - id: Req_UiReturnToWorklist
+    type: Requirement
+    standard: OMG_IFML
+    standard_ref: "ListAndDetails#WorklistContainer"
+
+  - id: Req_UiDetailPendingFacility
+    type: Requirement
+    standard: OMG_IFML
+    standard_ref: "ListAndDetails#DetailContainer"
+
+  - id: Req_UiDetailActiveFacility
+    type: Requirement
+    standard: OMG_IFML
+    standard_ref: "ListAndDetails#DetailContainer"
+
+  - id: Req_UiDetailCollateralTab
+    type: Requirement
+    standard: OMG_IFML
+    standard_ref: "ListAndDetails#DetailContainer"
+
+  - id: Req_UiRoleSwitch
+    type: Requirement
+
+  - id: Req_UiHandoffFacility
+    type: Requirement
+
+  - id: Req_UiCreateFacility
+    type: Requirement
+
+  - id: Req_UiLimitAmendment
+    type: Requirement
+
+  - id: Req_UiFreezeAndUnfreeze
+    type: Requirement
+
+  - id: Req_UiCloseFacility
+    type: Requirement
+
+  - id: Req_UiSubLimitAndDrawdownRepay
+    type: Requirement
+
+  - id: Req_UiCollateralLifecycle
+    type: Requirement
+
+  - id: Req_UiCollateralRelease
+    type: Requirement
+
+  - id: Rule_UiRejectIneligibleCollateral
+    type: Rule
+
+  - id: Rule_UiInlineBianFacilityIdValidation
+    type: Rule
+    standard: BIAN
+
+  - id: Rule_UiInlineCdmAssetValidation
+    type: Rule
+    standard: FINOS_CDM
+
+edges: []
+
+bindings:
+  - what_id: Req_UiFacilityHome
+    how_targets: ["How_FacilityHome"]
+    channel: ui
+    policy: any_how
+    invariant:
+      expect_text: "Corporate Facility Management"
+
+  - what_id: Req_UiIntakeNavigation
+    how_targets: ["How_FacilityHome", "How_UiNavIntake", "How_ScreenIntake"]
+    channel: ui
+    policy: any_how
+    invariant:
+      expect_text: "New Facility Intake"
+
+  - what_id: Req_UiReturnToWorklist
+    how_targets: ["How_ScreenIntake", "How_UiNavHome"]
+    channel: ui
+    policy: any_how
+    invariant:
+      expect_text: "Global Customer Limit"
+      expect_roles:
+        - role: "progressbar"
+          name: "Facility Utilization"
+        - role: "table"
+          name: "Facilities"
+
+  - what_id: Req_UiDetailPendingFacility
+    how_targets: ["How_FacilityHome", "How_UiOpenPendingFacility", "How_UiActivateFacility"]
+    channel: ui
+    policy: any_how
+    invariant:
+      expect_text: "ACTIVE"
+
+  - what_id: Req_UiDetailActiveFacility
+    how_targets: ["How_FacilityHome", "How_UiOpenActiveFacility", "How_UiTabLimits"]
+    channel: ui
+    policy: any_how
+    invariant:
+      expect_text: "Sub-Limits"
+      expect_roles:
+        - role: "table"
+          name: "Sub-Limits"
+
+  - what_id: Req_UiDetailCollateralTab
+    how_targets: ["How_FacilityHome", "How_UiOpenActiveFacility", "How_UiTabCollateral"]
+    channel: ui
+    policy: any_how
+    invariant:
+      expect_text: "Collateral Portfolio"
+      expect_roles:
+        - role: "table"
+          name: "Collateral Portfolio"
+
+  - what_id: Req_UiRoleSwitch
+    how_targets: ["How_FacilityHome", "How_UiSwitchChecker", "How_UiSwitchMaker"]
+    channel: ui
+    policy: any_how
+    invariant:
+      expect_text: "Active Role: MAKER"
+
+  - what_id: Req_UiHandoffFacility
+    how_targets: ["How_ScreenIntake", "How_UiHandoffFacility"]
+    channel: ui
+    policy: any_how
+    invariant:
+      expect_text: "PENDING_ACTIVATION"
+
+  - what_id: Req_UiCreateFacility
+    how_targets: ["How_ScreenIntake", "How_UiCreateFacility"]
+    channel: ui
+    policy: any_how
+    invariant:
+      expect_text: "PENDING_ACTIVATION"
+
+  - what_id: Req_UiLimitAmendment
+    how_targets: ["How_UiTabLimits", "How_UiRequestLimitAmend", "How_UiSwitchChecker", "How_UiApproveLimitAmend"]
+    channel: ui
+    policy: any_how
+    invariant:
+      expect_text: "ACTIVE"
+
+  - what_id: Req_UiFreezeAndUnfreeze
+    how_targets: ["How_UiOpenActiveFacility", "How_UiFreezeFacility", "How_UiUnfreezeFacility"]
+    channel: ui
+    policy: any_how
+    invariant:
+      expect_text: "ACTIVE"
+
+  - what_id: Req_UiCloseFacility
+    how_targets: ["How_UiFreezeFacility", "How_UiUnfreezeFacility", "How_UiCloseFacility"]
+    channel: ui
+    policy: any_how
+    invariant:
+      expect_text: "CLOSED"
+
+  - what_id: Req_UiSubLimitAndDrawdownRepay
+    how_targets: ["How_UiTabLimits", "How_UiAllocateSubLimit", "How_UiDrawdown", "How_UiRepay"]
+    channel: ui
+    policy: any_how
+    invariant:
+      expect_text: "ACTIVE"
+
+  - what_id: Req_UiCollateralLifecycle
+    how_targets: ["How_UiTabCollateral", "How_UiRegisterCollateral", "How_UiPledgeCollateral", "How_UiRevalueCollateral"]
+    channel: ui
+    policy: any_how
+    invariant:
+      expect_text: "PLEDGED"
+
+  - what_id: Req_UiCollateralRelease
+    how_targets: ["How_UiPledgeCollateral", "How_UiRequestRelease", "How_UiSwitchChecker", "How_UiApproveRelease"]
+    channel: ui
+    policy: any_how
+    invariant:
+      expect_text: "RELEASED"
+
+  - what_id: Rule_UiRejectIneligibleCollateral
+    how_targets: ["How_UiTabCollateral", "How_UiRejectIneligibleCollateral"]
+    channel: ui
+    policy: any_how
+    invariant:
+      expect_text: "Ineligible asset class: CRYPTO"
+
+  - what_id: Rule_UiInlineBianFacilityIdValidation
+    how_targets: ["How_ScreenIntake", "How_UiInlineInvalidFacilityId"]
+    channel: ui
+    policy: any_how
+    invariant:
+      expect_text: "Must match BIAN pattern"
+
+  - what_id: Rule_UiInlineCdmAssetValidation
+    how_targets: ["How_UiTabCollateral", "How_UiInlineIneligibleAsset"]
+    channel: ui
+    policy: any_how
+    invariant:
+      expect_text: "Ineligible under FINOS CDM: CRYPTO"

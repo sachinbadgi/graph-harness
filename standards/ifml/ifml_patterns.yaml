@@ -1,0 +1,55 @@
+standard: "OMG_IFML"
+version: "1.0"
+reference: "https://www.omg.org/spec/IFML/"
+description: "Canonical OMG Interaction Flow Modeling Language (IFML) patterns for design-time PO selection."
+
+patterns:
+  ListAndDetails:
+    summary: "Filterable entity list (/) drilling into a single Entity Detail Workspace (/facility/:id) with scoped sub-tabs."
+    best_for: "Entity-centric post-approval operations and multi-action servicing."
+    view_containers:
+      - id: WorklistContainer
+        route: "/"
+        view_components: ["KPIStrip", "EntityListTable"]
+        events: ["SelectionEvent -> DetailContainer(id)", "CreateEvent -> IntakeContainer"]
+      - id: IntakeContainer
+        route: "/intake"
+        view_components: ["CreationForm"]
+        events: ["SubmitEvent -> DetailContainer(id)"]
+      - id: DetailContainer
+        route: "/facility/:id"
+        parameter_binding: "facility_id"
+        view_components: ["ReadOnlySummary", "LifecycleActions", "ScopedTabList"]
+        sub_tabs: ["Limits & Servicing", "Collateral & LTV"]
+
+  WorklistQueue:
+    summary: "Actionable task/approval inbox for four-eyes Maker-Checker control."
+    best_for: "Checker approval queues and exception remediation."
+    view_containers:
+      - id: QueueContainer
+        route: "/"
+        view_components: ["PendingQueueTable", "ContextPreview", "ApproveRejectActions"]
+
+  WizardFlow:
+    summary: "Sequential multi-step funnel with per-step validation before final submission."
+    best_for: "Greenfield origination and onboarding."
+    view_containers:
+      - id: StepperContainer
+        route: "/wizard/:step"
+        view_components: ["StepProgress", "StepForm", "NextBackControls"]
+
+  MasterDetailTabs:
+    summary: "Persistent master selector with top-level domain tabs."
+    best_for: "Small fixed-entity portfolios."
+    view_containers:
+      - id: TabShell
+        route: "/:tab"
+        view_components: ["MasterSelector", "TabPanel"]
+
+  OverviewDashboard:
+    summary: "Executive KPI and exception cards with drill-down links."
+    best_for: "Read-heavy risk and portfolio monitoring."
+    view_containers:
+      - id: DashboardContainer
+        route: "/"
+        view_components: ["KPIGrid", "ExceptionAlertCards"]

@@ -1,0 +1,42 @@
+standard: "W3C_MBUI_WAI_ARIA"
+references:
+  - "https://www.w3.org/TR/mbui-intro/"
+  - "https://www.w3.org/WAI/ARIA/apg/"
+  - "ISO 9241-210"
+description: "Deterministic Abstract-UI (AUI) to Concrete-UI (CUI) control and ARIA mapping rules."
+
+control_mappings:
+  - condition: "schema.enum OR cdm.eligibleCurrency OR cdm.asset_taxonomy OR entity_reference"
+    cui_element: "select"
+    aria_role: "combobox"
+    playwright_action: "select_option"
+
+  - condition: "schema.type == 'number' OR schema.minimum != null"
+    cui_element: "input[type=number]"
+    aria_role: "spinbutton"
+    playwright_action: "fill"
+
+  - condition: "schema.type == 'string'"
+    cui_element: "input[type=text]"
+    aria_role: "textbox"
+    playwright_action: "fill"
+
+  - condition: "field in schema.required"
+    html_attribute: "required"
+    visual_indicator: "* Required"
+
+  - condition: "field not in schema.required"
+    html_attribute: null
+    visual_indicator: "Optional"
+
+  - condition: "field in response_200.properties AND field not in requestBody.properties"
+    html_attribute: "readonly"
+    visual_indicator: "READ-ONLY"
+
+  - condition: "entity_collection"
+    cui_element: "table"
+    aria_role: "table"
+
+  - condition: "capacity_ratio (drawn / limit)"
+    cui_element: "progressbar"
+    aria_role: "progressbar"

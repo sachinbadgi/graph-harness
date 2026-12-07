@@ -84,7 +84,8 @@ def default_viewstate_handler(node: Dict[str, Any], context: Dict[str, Any]) -> 
     if "form" in node:
         form = node["form"]
         for field in form.get("fields", []):
-            lines.append(f'{p}.get_by_label({json.dumps(field["label"])}).fill({_fmt_captured(str(node_inp.get(field["label"], field["value"])))})')
+            act = "select_option" if field.get("type") == "select" else "fill"
+            lines.append(f'{p}.get_by_label({json.dumps(field["label"])}).{act}({_fmt_captured(str(node_inp.get(field["label"], field["value"])))})')
         if form.get("submit_button"):
             lines.append(f'{p}.get_by_role("button", name={json.dumps(form["submit_button"])}).click()')
     within_role = node.get("within_role", "listitem")
@@ -243,6 +244,7 @@ def default_invariant_handler(edge: Dict[str, Any], context: Dict[str, Any]) -> 
             lines.append(f'expect({p}.locator("body")).to_contain_text({json.dumps(inv["expect_text"])})')
         if inv.get("expect_alert"):
             lines.append(f'expect({p}.get_by_role("alert")).to_contain_text({json.dumps(inv["expect_alert"])})')
+        lines.extend(f'expect({p}.get_by_role({json.dumps(s["role"])}, name={json.dumps(s["name"])})).to_be_visible()' if isinstance(s, dict) and s.get("name") else f'expect({p}.get_by_role({json.dumps(s["role"] if isinstance(s, dict) else str(s))}).first).to_be_visible()' for s in inv.get("expect_roles", []))
         if edge.get("observable_delta"):
             d = edge["observable_delta"]
             role, text = d.get("role", "status"), d.get("contains", "")

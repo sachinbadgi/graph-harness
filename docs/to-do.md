@@ -138,3 +138,9 @@ graph-harness/
 ├── docs/                               # AUTHORING_GUIDE.md, assessments, plans, to-do.md
 └── tests/                              # Architecture, unit, contract, and live Playwright suites
 ```
+
+---
+
+## Core Framework / Finance Layer Backlog
+
+- [ ] **Pluggable Finance Standards Registry (`src/symphony_svts/finance/dispatcher.py`):** Replace hardcoded `StandardType` enum & `route_node()` branches with a `STANDARD_REGISTRY` + `register_standard(name, handler)` hook (mirroring `behavior.py`'s `@register_node_handler`) so additional standards (`MISMO`, `ISO_20022`, `BASEL_III`, `OMG_IFML`) plug in without modifying `src/symphony_svts/finance/` (currently 713 non-comment LOC vs. `< 650` budget). See [2026-12-08-pluggable-finance-standards-registry.md](learnings/2026-12-08-pluggable-finance-standards-registry.md).

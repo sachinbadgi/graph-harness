@@ -129,3 +129,11 @@ src/symphony_svts/
 3. **Boundary Value Coverage ($\pm \epsilon$)**: Tests automatically synthesized for LTV threshold boundaries ($LTV = LTV_{\text{covenant}} \pm 0.01\%$).
 4. **Execution Performance**: 50+ synthesized financial tests must execute in `<3.0s` using `pytest`.
 5. **Zero LLM Invariant**: 100% deterministic symbolic reasoning. Zero non-deterministic prompt dependencies in the verification loop.
+
+---
+
+## 7. Architectural Learning & TO-DO (2026-12-08)
+
+- **Learning:** `dispatcher.py` hardcodes `StandardType` (`BIAN`, `ACTUS`, `FINOS_CDM`, `FIBO`) and `route_node()` branches, and `src/symphony_svts/finance/*.py` is at **713 non-comment LOC** (864 total lines vs. the `< 650` LOC budget in `AGENTS.md`).
+- **TO-DO:**
+  - [ ] Replace the closed `StandardType` routing in `src/symphony_svts/finance/dispatcher.py` with a `STANDARD_REGISTRY` + `register_standard(name, handler)` hook (mirroring `behavior.py`'s `@register_node_handler`) so new standards (`MISMO`, `ISO_20022`, `BASEL_III`, `OMG_IFML`) plug in from `standards/` or app-level `standards_adapter.py` without modifying `src/symphony_svts/finance/`.

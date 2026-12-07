@@ -1,0 +1,163 @@
+standard: "BASEL_III_CRE22"
+version: "2023"
+description: "16 Basel III Standardised Approach Eligible Collateral Categories mapped to FIBO classes and subtype-specific UI/API fields."
+
+categories:
+  - id: CASH_ON_DEPOSIT
+    label: "1. Cash on Deposit"
+    fibo_class: "NonPhysicalCollateral"
+    base_haircut: 0.00
+    requires_rating: false
+    fields:
+      - { name: "account_number", label: "Account Number", type: "string", required: true }
+      - { name: "deposit_bank", label: "Deposit Bank", type: "string", required: true }
+
+  - id: GOLD
+    label: "2. Gold Bullion"
+    fibo_class: "PhysicalCollateral"
+    base_haircut: 0.20
+    requires_rating: false
+    fields:
+      - { name: "vault_location", label: "Vault Location", type: "string", required: true }
+      - { name: "weight_oz", label: "Weight (oz)", type: "number", required: true }
+
+  - id: SOVEREIGN_DEBT_HIGH
+    label: "3. Sovereign Debt (CQS 1-2 / AA-)"
+    fibo_class: "NonPhysicalCollateral"
+    base_haircut: 0.04
+    requires_rating: true
+    min_rating: "AA-"
+    fields:
+      - { name: "isin", label: "ISIN", type: "string", required: true }
+      - { name: "maturity_years", label: "Maturity Years", type: "number", required: true }
+
+  - id: SOVEREIGN_DEBT_MED
+    label: "4. Sovereign Debt (CQS 3-4 / BBB-)"
+    fibo_class: "NonPhysicalCollateral"
+    base_haircut: 0.06
+    requires_rating: true
+    min_rating: "BBB-"
+    fields:
+      - { name: "isin", label: "ISIN", type: "string", required: true }
+      - { name: "maturity_years", label: "Maturity Years", type: "number", required: true }
+
+  - id: PSE_DEBT
+    label: "5. Public Sector Entity (PSE) Debt"
+    fibo_class: "NonPhysicalCollateral"
+    base_haircut: 0.06
+    requires_rating: true
+    min_rating: "BBB"
+    fields:
+      - { name: "isin", label: "ISIN", type: "string", required: true }
+      - { name: "pse_issuer", label: "PSE Issuer", type: "string", required: true }
+      - { name: "maturity_years", label: "Maturity Years", type: "number", required: true }
+
+  - id: MDB_DEBT
+    label: "6. Multilateral Development Bank Debt"
+    fibo_class: "NonPhysicalCollateral"
+    base_haircut: 0.04
+    requires_rating: true
+    min_rating: "AA-"
+    fields:
+      - { name: "isin", label: "ISIN", type: "string", required: true }
+      - { name: "mdb_name", label: "MDB Institution", type: "string", required: true }
+      - { name: "maturity_years", label: "Maturity Years", type: "number", required: true }
+
+  - id: BANK_DEBT_RATED
+    label: "7. Rated Bank Debt Securities"
+    fibo_class: "NonPhysicalCollateral"
+    base_haircut: 0.08
+    requires_rating: true
+    min_rating: "BBB"
+    fields:
+      - { name: "isin", label: "ISIN", type: "string", required: true }
+      - { name: "bank_bic", label: "Bank BIC", type: "string", required: true }
+      - { name: "maturity_years", label: "Maturity Years", type: "number", required: true }
+
+  - id: CORPORATE_BOND_IG
+    label: "8. Corporate Bonds (Investment Grade)"
+    fibo_class: "NonPhysicalCollateral"
+    base_haircut: 0.08
+    requires_rating: true
+    min_rating: "BBB"
+    fields:
+      - { name: "isin", label: "ISIN", type: "string", required: true }
+      - { name: "issuer_lei", label: "Issuer LEI", type: "string", required: false }
+      - { name: "maturity_years", label: "Maturity Years", type: "number", required: true }
+
+  - id: SECURITISATION_SENIOR
+    label: "9. Senior Securitisation Tranches"
+    fibo_class: "NonPhysicalCollateral"
+    base_haircut: 0.16
+    requires_rating: true
+    min_rating: "AA-"
+    fields:
+      - { name: "isin", label: "ISIN", type: "string", required: true }
+      - { name: "tranche_seniority", label: "Tranche Seniority", type: "string", required: true }
+      - { name: "maturity_years", label: "Maturity Years", type: "number", required: true }
+
+  - id: UNRATED_BANK_DEBT
+    label: "10. Unrated Listed Bank Debt"
+    fibo_class: "NonPhysicalCollateral"
+    base_haircut: 0.12
+    requires_rating: false
+    fields:
+      - { name: "exchange_code", label: "Exchange Code", type: "string", required: true }
+      - { name: "bank_bic", label: "Bank BIC", type: "string", required: true }
+      - { name: "maturity_years", label: "Maturity Years", type: "number", required: true }
+
+  - id: EQUITY_MAIN_INDEX
+    label: "11. Equities (Main Index)"
+    fibo_class: "NonPhysicalCollateral"
+    base_haircut: 0.20
+    requires_rating: false
+    fields:
+      - { name: "ticker", label: "Ticker Symbol", type: "string", required: true }
+      - { name: "exchange_code", label: "Exchange Code", type: "string", required: true }
+      - { name: "index_name", label: "Main Index Name", type: "string", required: true }
+
+  - id: EQUITY_OTHER_LISTED
+    label: "12. Equities (Other Listed)"
+    fibo_class: "NonPhysicalCollateral"
+    base_haircut: 0.30
+    requires_rating: false
+    fields:
+      - { name: "ticker", label: "Ticker Symbol", type: "string", required: true }
+      - { name: "exchange_code", label: "Exchange Code", type: "string", required: true }
+
+  - id: UCITS_MUTUAL_FUND
+    label: "13. UCITS / Mutual Funds"
+    fibo_class: "NonPhysicalCollateral"
+    base_haircut: 0.20
+    requires_rating: false
+    fields:
+      - { name: "fund_isin", label: "Fund ISIN", type: "string", required: true }
+      - { name: "fund_manager", label: "Fund Manager", type: "string", required: true }
+
+  - id: COMMERCIAL_REAL_ESTATE
+    label: "14. Commercial Real Estate (CRE)"
+    fibo_class: "PhysicalCollateral"
+    base_haircut: 0.25
+    requires_rating: false
+    fields:
+      - { name: "property_address", label: "Property Address", type: "string", required: true }
+      - { name: "appraisal_date", label: "Appraisal Date", type: "string", required: true }
+      - { name: "lien_rank", label: "Lien Rank", type: "string", required: false }
+
+  - id: RESIDENTIAL_REAL_ESTATE
+    label: "15. Residential Real Estate (RRE)"
+    fibo_class: "PhysicalCollateral"
+    base_haircut: 0.20
+    requires_rating: false
+    fields:
+      - { name: "property_address", label: "Property Address", type: "string", required: true }
+      - { name: "appraisal_date", label: "Appraisal Date", type: "string", required: true }
+
+  - id: FINANCIAL_RECEIVABLES
+    label: "16. Financial Receivables"
+    fibo_class: "NonPhysicalCollateral"
+    base_haircut: 0.25
+    requires_rating: false
+    fields:
+      - { name: "debtor_count", label: "Debtor Count", type: "number", required: true }
+      - { name: "aging_days_max", label: "Max Aging (Days)", type: "number", required: true }
