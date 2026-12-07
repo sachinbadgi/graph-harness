@@ -13,6 +13,7 @@
                 "required": ["application_id"],
                 "properties": {
                   "application_id": {"type": "string", "pattern": "^[A-Z0-9-]+$"},
+                  "guarantor": {"type": "string"},
                   "requested_amount": {"type": "number", "minimum": 1},
                   "asset_class": {"type": "string", "enum": ["CASH", "SOVEREIGN_BOND", "CORPORATE_BOND"]},
                   "currency": {"type": "string"},

@@ -25,6 +25,12 @@ from symphony_svts.finance.bian import (
     parse_bian_openapi,
     build_bian_scenario_graph,
 )
+from symphony_svts.finance.fibo import (
+    FiboOntologyIndex,
+    parse_fibo_rdf,
+    load_fibo_directory,
+    validate_fibo_ref,
+)
 
 from symphony_svts.finance.dispatcher import (
     FinancialStandardDispatcher,
@@ -49,6 +55,10 @@ __all__ = [
     "BianOperation",
     "parse_bian_openapi",
     "build_bian_scenario_graph",
+    "FiboOntologyIndex",
+    "parse_fibo_rdf",
+    "load_fibo_directory",
+    "validate_fibo_ref",
     "FinancialStandardDispatcher",
     "FinancialInvariantComposer",
     "StandardType",

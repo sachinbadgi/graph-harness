@@ -69,6 +69,13 @@ nodes:
 
   - id: Rule_RejectInvalidAmount
     type: Rule
+    standard: FIBO
+    standard_ref: "LoanApplications.rdf#hasRequestedAmount"
+
+  - id: Rule_FiboDistinctGuarantor
+    type: Rule
+    standard: FIBO
+    standard_ref: "Guaranty.rdf#hasGuarantor"
 
   - id: Rule_RejectMissingApplicationId
     type: Rule
@@ -278,3 +285,16 @@ bindings:
       assert_payload:
         application_status: "APPROVED"
         lending_sync: "$exists"
+
+  - what_id: Rule_FiboDistinctGuarantor
+    how_targets: ["Role_Maker", "How_ApiCreditApply"]
+    channel: api
+    policy: any_how
+    inputs:
+      How_ApiCreditApply:
+        borrower: "Acme Corp"
+        guarantor: "Acme Corp"
+    invariant:
+      expect_status: 422
+      assert_payload:
+        error: "Borrower and guarantor must be distinct legal entities"

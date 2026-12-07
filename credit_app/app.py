@@ -234,8 +234,11 @@ class CreditApplicationService:
         """BIAN Initiate: validate inputs & FINOS CDM JSON schedule/margin and record application."""
         app_id = str(payload.get("application_id", "")).strip()
         borrower = str(payload.get("borrower", "")).strip()
+        guarantor = str(payload.get("guarantor", "")).strip()
         if not app_id or not borrower:
             return 422, {"error": "application_id and borrower are required"}
+        if guarantor and guarantor.lower() == borrower.lower():
+            return 422, {"error": "Borrower and guarantor must be distinct legal entities"}
         import re
         bian_rules = extract_bian_field_rules(_SPEC_DIR / "bian_corporate_loan.yml")
         app_pat = bian_rules.get("application_id", {}).get("pattern")

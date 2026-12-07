@@ -33,11 +33,19 @@ def test_financial_adapters_layer_isolation():
         .check("symphony_svts")
     )
 
-    # CDM must not import BIAN or ACTUS
+    # CDM must not import BIAN, ACTUS, or FIBO
     (
         archrule("cdm_isolation")
         .match("symphony_svts.finance.cdm")
-        .should_not_import("symphony_svts.finance.bian*", "symphony_svts.finance.actus*")
+        .should_not_import("symphony_svts.finance.bian*", "symphony_svts.finance.actus*", "symphony_svts.finance.fibo*")
+        .check("symphony_svts")
+    )
+
+    # FIBO must not import BIAN, ACTUS, or CDM
+    (
+        archrule("fibo_isolation")
+        .match("symphony_svts.finance.fibo")
+        .should_not_import("symphony_svts.finance.bian*", "symphony_svts.finance.actus*", "symphony_svts.finance.cdm*")
         .check("symphony_svts")
     )
 

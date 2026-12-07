@@ -23,6 +23,7 @@ class StandardType(str, Enum):
     BIAN = "BIAN"
     ACTUS = "ACTUS"
     FINOS_CDM = "FINOS_CDM"
+    FIBO = "FIBO"
 
 
 @dataclass(frozen=True)
@@ -43,6 +44,8 @@ class FinancialStandardDispatcher:
 
     def route_node(self, node: Dict[str, Any]) -> StandardType:
         """Route a specification node to its governing standard."""
+        if str(node.get("standard", "")).upper() == "FIBO":
+            return StandardType.FIBO
         node_type = str(node.get("type", "")).lower()
 
         # ACTUS: Debt contract, amortization, cash flows
