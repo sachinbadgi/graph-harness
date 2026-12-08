@@ -30,7 +30,7 @@ class TopologySkeleton:
         self.step_edges = step_edges or []
 
 
-def sample_topologies(g: nx.DiGraph) -> List[TopologySkeleton]:
+def sample_topologies(g: nx.DiGraph, role_type: str = "Role", max_skeletons: Optional[int] = None) -> List[TopologySkeleton]:
     """Samples all 6 canonical topology patterns from the requirements graph."""
     skeletons: List[TopologySkeleton] = []
 
@@ -100,18 +100,18 @@ def sample_topologies(g: nx.DiGraph) -> List[TopologySkeleton]:
             ))
 
     # 5. Extended Role-to-terminal journeys (> 3p)
-    for r, t in product([n for n in g if g.nodes[n].get("type") == "Role"], [n for n in g if g.nodes[n].get("is_terminal")]):
+    for r, t in product([n for n in g if g.nodes[n].get("type") == role_type], [n for n in g if g.nodes[n].get("is_terminal")]):
         for path in nx.all_simple_paths(g, r, t, cutoff=6) if r != t else []:
             if len(path) > 4:
                 skeletons.append(TopologySkeleton(TopologyPattern.THREE_P, f"{r}_to_{t}", path, {(path[i], path[i+1]) for i in range(len(path)-1)}, {"target": t, **g.nodes[t]}, steps(path), step_edges(path)))
 
-    skeletons.extend(synthesize_rbac_barriers(g))
-    return skeletons
+    skeletons.extend(synthesize_rbac_barriers(g, role_type=role_type))
+    return skeletons[:max_skeletons] if max_skeletons is not None else skeletons
 
 
-def synthesize_rbac_barriers(g: nx.DiGraph) -> List[TopologySkeleton]:
+def synthesize_rbac_barriers(g: nx.DiGraph, role_type: str = "Role") -> List[TopologySkeleton]:
     """Auto-synthesizes PI 403 barriers for unauthorized Roles on nodes declaring allowed_roles."""
-    role_nodes = [(n, g.nodes[n]) for n in g if g.nodes[n].get("type") == "Role"]
+    role_nodes = [(n, g.nodes[n]) for n in g if g.nodes[n].get("type") == role_type]
     barriers: List[TopologySkeleton] = []
     for target, tdata in g.nodes(data=True):
         allowed = tdata.get("allowed_roles")
@@ -170,7 +170,7 @@ def compute_coverage(g: nx.DiGraph, skeletons: List[TopologySkeleton]) -> Dict[s
     }
 
 
-def compute_prime_paths(g: nx.DiGraph, cutoff: int = 8) -> List[List[str]]:
+def compute_prime_paths(g: nx.DiGraph, cutoff: int = 8, max_paths: Optional[int] = None) -> List[List[str]]:
     """SVTS Spec v2.4 (Ammann-Offutt): Computes maximal simple paths (Prime Paths)."""
     prime = [p for s in g.nodes() for t in g.nodes() if s != t for p in nx.all_simple_paths(g, s, t, cutoff=cutoff)]
     for c in nx.simple_cycles(g):
@@ -183,7 +183,7 @@ def compute_prime_paths(g: nx.DiGraph, cutoff: int = 8) -> List[List[str]]:
         p_t = tuple(p)
         if not any(len(p_t) < len(m) and any(m[i : i + len(p_t)] == p for i in range(len(m) - len(p_t) + 1)) for m in maximal) and p not in maximal:
             maximal.append(p)
-    return maximal
+    return maximal[:max_paths] if max_paths is not None else maximal
 
 
 def analyze_cartesian_completeness(
@@ -215,11 +215,13 @@ def extract_primary_heading(aria_snapshot: str) -> Optional[str]:
 
 
 def verify_state_observability(
-    nodes: List[Dict[str, Any]], edges: List[Dict[str, Any]]
+    nodes: List[Dict[str, Any]], edges: List[Dict[str, Any]],
+    ui_types: Tuple[str, ...] = ("ViewState", "Screen", "Role", "Actor"),
+    api_types: Tuple[str, ...] = ("Endpoint", "ApiEndpointState"),
 ) -> Dict[str, Any]:
     """SVTS Spec v2.4 Chow's FSM Output Law: Enforces non-empty lambda(q, a)."""
     nmap = {n["id"]: {**n.get("properties", {}), **n} for n in nodes}
-    ui_edges = [e for e in edges if nmap.get(e.get("source"), {}).get("type") in ("ViewState", "Screen", "Role", "Actor")]
+    ui_edges = [e for e in edges if nmap.get(e.get("source"), {}).get("type") in ui_types]
     silent = []
     for e in ui_edges:
         s_node, t_node = nmap.get(e.get("source"), {}), nmap.get(e.get("target"), {})
@@ -228,7 +230,7 @@ def verify_state_observability(
         is_obs = bool(
             e.get("observable_delta")
             or e.get("invariant")
-            or (t_node.get("type") in ("Endpoint", "ApiEndpointState") and bool(t_node.get("endpoint")))
+            or (t_node.get("type") in api_types and bool(t_node.get("endpoint")))
             or (s_h and t_h and s_h != t_h)
             or (s_snap and t_snap and s_snap.strip() != t_snap.strip() and "?" not in str(t_node.get("route", "")))
         )

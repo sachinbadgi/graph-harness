@@ -79,3 +79,23 @@ def test_standards_boundary_matrix_invariants():
 
     # Ensure completely disjoint ownership across standards
     assert len(all_owned) == len(set(all_owned)), "Standards capabilities must be mutually exclusive and completely partitioned!"
+
+
+def test_build_dual_kg_preserves_financial_what_node_types():
+    """build_dual_kg must preserve ControlRecord, ContractEvent, ReferenceData, and EligibilityRule in G_what."""
+    from symphony_svts.dual_graph import build_dual_kg
+    from symphony_svts.schema import DomainSpec
+
+    spec = DomainSpec(
+        domain="finance_what_types",
+        nodes=[
+            {"id": "CR1", "type": "ControlRecord"},
+            {"id": "CE1", "type": "ContractEvent"},
+            {"id": "RD1", "type": "ReferenceData"},
+            {"id": "ER1", "type": "EligibilityRule"},
+        ],
+        edges=[],
+    )
+    g_what, g_how = build_dual_kg(spec)
+    assert set(g_what.nodes) == {"CR1", "CE1", "RD1", "ER1"}
+    assert set(g_how.nodes) == set()

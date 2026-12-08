@@ -93,5 +93,45 @@ def test_fibo_corporate_lending_terms_and_dispatcher():
     idx = load_fibo_directory(ROOT / "standards/fibo")
     for ref in ("LoanApplications.rdf#hasRequestedAmount", "Loans.rdf#CollateralizedLoan", "Guaranty.rdf#hasGuarantor"):
         assert validate_fibo_ref(ref, idx), f"Missing FIBO term: {ref}"
+    assert validate_fibo_ref("hasGuarantor", idx)
+    assert not validate_fibo_ref("Loans.rdf#hasGuarantor", idx)
     assert not validate_fibo_ref("Guaranty.rdf#NonExistentTerm", idx)
+    assert idx.is_subclass_of("CollateralizedLoan", "SecuredLoan")
+    assert idx.is_subclass_of("CollateralizedLoan", "Loan")
+    assert not idx.is_subclass_of("Loan", "CollateralizedLoan")
     assert FinancialStandardDispatcher().route_node({"id": "R1", "standard": "FIBO"}) == StandardType.FIBO
+
+
+def test_lint_spec_directory_validates_fibo_standard_ref(tmp_path: Path):
+    """lint_spec_directory must flag invalid standard_ref values against standards/fibo/."""
+    from symphony_svts.tooling.lint import lint_spec_directory
+
+    what_file = tmp_path / "what_fibo.yaml"
+    what_file.write_text(
+        yaml.safe_dump(
+            {
+                "domain": "fibo_lint_test",
+                "nodes": [
+                    {
+                        "id": "ValidRef",
+                        "type": "Requirement",
+                        "standard": "FIBO",
+                        "standard_ref": "Loans.rdf#CollateralizedLoan",
+                    },
+                    {
+                        "id": "BadRef",
+                        "type": "Requirement",
+                        "standard": "FIBO",
+                        "standard_ref": "Guaranty.rdf#NonExistentTerm",
+                    },
+                ],
+                "edges": [],
+                "bindings": [],
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    errors = lint_spec_directory(str(tmp_path))
+    assert any("Guaranty.rdf#NonExistentTerm" in err for err in errors)
+    assert not any("Loans.rdf#CollateralizedLoan" in err for err in errors)

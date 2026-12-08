@@ -6,6 +6,7 @@ from typing import Any, Dict, List
 import yaml
 
 from symphony_svts.dual_graph import HOW_TYPES, WHAT_TYPES
+from symphony_svts.finance.fibo import load_fibo_directory, validate_fibo_ref
 from symphony_svts.schema import DomainSpec, _CONFLICT_KEYS
 
 
@@ -42,6 +43,8 @@ def lint_spec_directory(directory: str, pattern: str = "**/*.yaml", strict_compl
     seen: Dict[str, Dict[str, Any]] = {}
     sources: Dict[str, Path] = {}
     edges, bindings, lifecycles, errors = [], [], [], []
+    fibo_dir = Path(__file__).resolve().parents[3] / "standards" / "fibo"
+    fibo_idx = None
     for path in sorted(Path(directory).glob(pattern)):
         raw = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
         spec = DomainSpec(domain=raw.get("domain", path.stem), **{k: v for k, v in raw.items() if k != "domain"})
@@ -66,6 +69,11 @@ def lint_spec_directory(directory: str, pattern: str = "**/*.yaml", strict_compl
                 errors.append(f"{path}: How node '{nid}' ({ntype}) in what spec")
             if path.stem.startswith("how") and any(k in n for k in ("assert_payload", "expect_text", "expect_alert")):
                 errors.append(f"{path}: How node '{nid}' embeds What assertion key")
+            if n.get("standard_ref") and str(n.get("standard", "FIBO")).upper() == "FIBO" and fibo_dir.is_dir():
+                if fibo_idx is None:
+                    fibo_idx = load_fibo_directory(fibo_dir)
+                if not validate_fibo_ref(str(n["standard_ref"]), fibo_idx):
+                    errors.append(f"{path}: Node '{nid}' has invalid FIBO standard_ref '{n['standard_ref']}'")
     errors.extend(f"{p}: Dangling edge {e.get('source')} -> {e.get('target')}" for p, e in edges if e.get("source") not in seen or e.get("target") not in seen)
     errors.extend(f"{p}: Dangling binding {b.what_id} -> {b.how_targets}" for p, b in bindings if b.what_id not in seen or any(t not in seen for t in b.how_targets))
     errors.extend(_check_matrices(seen, edges, bindings, lifecycles, strict_completeness=strict_completeness))

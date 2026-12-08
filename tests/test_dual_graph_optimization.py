@@ -1,10 +1,11 @@
 """Generic TDD tests for Typed Dual-Graph (What/How), Many-to-Many Bindings, and Cost-Weighted Set-Cover."""
 
+import networkx as nx
 from pathlib import Path
 from symphony_svts.codegen import compile_spec, render_skeleton_test
 from symphony_svts.dual_graph import build_dual_kg, minimize_dual_tests
 from symphony_svts.schema import BindingModel, DomainSpec, merge_specs
-from symphony_svts.solver import sample_topologies
+from symphony_svts.solver import compute_prime_paths, sample_topologies
 
 
 def _make_generic_dual_spec(policy: str = "any_how") -> DomainSpec:
@@ -88,3 +89,42 @@ def test_cross_app_how_reuse_with_merge_specs(tmp_path: Path):
     spec_file.write_text(yaml.safe_dump(merged.model_dump()), encoding="utf-8")
     _, compiled_skels, _ = compile_spec(str(spec_file))
     assert any("AppA OK" in render_skeleton_test(s) for s in compiled_skels)
+
+
+def test_build_dual_kg_supports_custom_what_types():
+    spec = DomainSpec(
+        domain="CustomDomain",
+        nodes=[
+            {"id": "Req_1", "type": "Requirement"},
+            {"id": "Pol_1", "type": "CustomPolicy"},
+            {"id": "How_1", "type": "ScreenState", "route": "/home"},
+        ],
+        edges=[],
+    )
+    g_what_default, _ = build_dual_kg(spec)
+    assert "Req_1" in g_what_default and "Pol_1" not in g_what_default
+
+    g_what_ext, g_how_ext = build_dual_kg(spec, extra_what_types={"CustomPolicy"})
+    assert {"Req_1", "Pol_1"}.issubset(set(g_what_ext.nodes()))
+    assert "How_1" in g_how_ext and "Pol_1" not in g_how_ext
+
+
+def test_untyped_node_not_silently_in_how_and_skeletons_bounded():
+    spec = DomainSpec(
+        domain="UntypedCheck",
+        nodes=[
+            {"id": "UNTYPED"},
+            {"id": "How_1", "type": "ScreenState", "route": "/home"},
+        ],
+        edges=[],
+    )
+    g_what, g_how = build_dual_kg(spec)
+    assert "UNTYPED" not in g_how
+    assert "UNTYPED" not in g_what
+    assert "How_1" in g_how
+
+    dense = nx.complete_graph(6, create_using=nx.DiGraph)
+    skels = sample_topologies(dense, max_skeletons=10)
+    assert len(skels) <= 10
+    paths = compute_prime_paths(dense, cutoff=4, max_paths=5)
+    assert len(paths) <= 5

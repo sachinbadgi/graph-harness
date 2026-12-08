@@ -7,10 +7,10 @@ and FINOS CDM, and composing 2i convergent intersection gates between debt and c
 from dataclasses import dataclass
 from decimal import Decimal, ROUND_HALF_UP
 from enum import Enum
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Union
 
 from symphony_svts.finance._constants import CENT, PERCENT_4DEC
-from symphony_svts.finance.actus import ActusContractState
+from symphony_svts.finance.actus import ActusContractState, ClmState
 from symphony_svts.finance.cdm import (
     CdmCollateralEvaluator,
     CollateralAsset,
@@ -42,21 +42,43 @@ class ConvergenceGateResult:
 class FinancialStandardDispatcher:
     """Deterministically identifies the standard governing a node or operation."""
 
-    def route_node(self, node: Dict[str, Any]) -> StandardType:
+    _EXPLICIT_STANDARDS: Dict[str, StandardType] = {
+        "FIBO": StandardType.FIBO,
+        "ACTUS": StandardType.ACTUS,
+        "FINOS_CDM": StandardType.FINOS_CDM,
+        "CDM": StandardType.FINOS_CDM,
+        "BIAN": StandardType.BIAN,
+    }
+    _NODE_TYPE_STANDARDS: Dict[str, StandardType] = {
+        "debtcontract": StandardType.ACTUS,
+        "loancontract": StandardType.ACTUS,
+        "contractevent": StandardType.ACTUS,
+        "contractstate": StandardType.ACTUS,
+        "collateralportfolio": StandardType.FINOS_CDM,
+        "collateralasset": StandardType.FINOS_CDM,
+        "eligibilityrule": StandardType.FINOS_CDM,
+        "referencedata": StandardType.FINOS_CDM,
+        "servicedomain": StandardType.BIAN,
+        "controlrecord": StandardType.BIAN,
+    }
+
+    def route_node(self, node: Dict[str, Any], strict: bool = False) -> StandardType:
         """Route a specification node to its governing standard."""
-        if str(node.get("standard", "")).upper() == "FIBO":
+        explicit = str(node.get("standard", "")).upper()
+        if explicit in self._EXPLICIT_STANDARDS:
+            return self._EXPLICIT_STANDARDS[explicit]
+        if node.get("standard_ref"):
             return StandardType.FIBO
+
         node_type = str(node.get("type", "")).lower()
-
-        # ACTUS: Debt contract, amortization, cash flows
-        if node_type in ("debtcontract", "loancontract") or "contract_type" in node:
+        if node_type in self._NODE_TYPE_STANDARDS:
+            return self._NODE_TYPE_STANDARDS[node_type]
+        if "contract_type" in node:
             return StandardType.ACTUS
-
-        # FINOS CDM: Pledged collateral, haircut matrix, margin calls
-        if node_type in ("collateralportfolio", "collateralasset") or "assets" in node or "haircut" in node:
+        if "assets" in node or "haircut" in node:
             return StandardType.FINOS_CDM
-
-        # BIAN: Service domains, control records, REST endpoints
+        if strict:
+            raise ValueError(f"Unknown node standard for type={node_type!r}")
         return StandardType.BIAN
 
 
@@ -68,18 +90,24 @@ class FinancialInvariantComposer:
 
     def evaluate_2i_collateral_gate(
         self,
-        loan_state: ActusContractState,
+        loan_state: Union[ActusContractState, ClmState],
         collateral_portfolio: List[CollateralAsset],
         max_ltv_covenant: Decimal,
         base_currency: str = "USD",
         schedule: Optional[EligibleCollateralSchedule] = None,
+        fx_rates: Optional[Dict[str, Decimal]] = None,
     ) -> ConvergenceGateResult:
         """Evaluate a 2i convergence gate: verifies that net collateral covers loan exposure under LTV limit."""
-        loan_exposure = (loan_state.nominal_value + loan_state.accrued_interest).quantize(CENT)
+        if isinstance(loan_state, ClmState):
+            raw_exposure = loan_state.drawn_balance + loan_state.accrued_drawn_interest + loan_state.accrued_commitment_fee
+        else:
+            raw_exposure = loan_state.nominal_value + loan_state.accrued_interest
+        loan_exposure = raw_exposure.quantize(CENT, rounding=ROUND_HALF_UP)
         summary = self.cdm_evaluator.evaluate_portfolio(
             collateral_portfolio,
             base_currency=base_currency,
             schedule=schedule,
+            fx_rates=fx_rates,
         )
         net_collateral = summary.net_collateral_value
         covenant = Decimal(str(max_ltv_covenant))
@@ -95,7 +123,7 @@ class FinancialInvariantComposer:
         else:
             required_collateral = loan_exposure
 
-        is_satisfied = current_ltv <= covenant
+        is_satisfied = (net_collateral > Decimal("0.00") and current_ltv <= covenant) if loan_exposure > Decimal("0.00") else True
         shortfall = max(Decimal("0.00"), required_collateral - net_collateral)
 
         return ConvergenceGateResult(

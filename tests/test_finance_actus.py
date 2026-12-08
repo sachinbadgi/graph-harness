@@ -14,6 +14,7 @@ from symphony_svts.finance.actus import (
     ActusEventType,
     ActusPAM,
     ActusCLM,
+    ContractEngine,
     ContractPerformance,
 )
 
@@ -153,3 +154,163 @@ def test_actus_pam_interest_accrual_boundaries(days_elapsed: int, expected_accru
     state, _ = pam.apply_event(pam.initial_state(), ActusEventType.IED)
     accrued_state = pam.accrue_interest(state, days_elapsed=days_elapsed)
     assert accrued_state.accrued_interest == expected_accrued
+
+
+@pytest.mark.parametrize(
+    "convention,days_elapsed,expected_accrued",
+    [
+        ("30E360", 73, Decimal("10138.89")),
+        ("ACT/360", 73, Decimal("10138.89")),
+        ("ACT/365", 73, Decimal("10000.00")),
+    ],
+)
+def test_pam_day_count_conventions(convention: str, days_elapsed: int, expected_accrued: Decimal):
+    """Verify ActusPAM supports 30E360, ACT/360, and ACT/365 day-count conventions."""
+    pam = ActusPAM(
+        contract_id="LOAN-DCC",
+        notional=Decimal("1000000.00"),
+        nominal_rate=Decimal("0.0500"),
+        day_count_convention=convention,
+    )
+    state, _ = pam.apply_event(pam.initial_state(), ActusEventType.IED)
+    accrued = pam.accrue_interest(state, days_elapsed=days_elapsed)
+    assert accrued.accrued_interest == expected_accrued
+
+
+def test_pam_unknown_day_count_convention_raises():
+    """Verify ActusPAM raises ValueError on unknown day-count conventions."""
+    with pytest.raises(ValueError, match="Unsupported day count convention"):
+        ActusPAM(
+            contract_id="LOAN-BAD-DCC",
+            notional=Decimal("100000.00"),
+            nominal_rate=Decimal("0.05"),
+            day_count_convention="ACT/ACT",
+        )
+
+
+def test_pam_partial_redemption_and_fee_payment():
+    """Verify ActusPAM.apply_event supports PR (partial redemption) and FP (fee payment)."""
+    pam = ActusPAM(
+        contract_id="LOAN-PR-FP",
+        notional=Decimal("1000000.00"),
+        nominal_rate=Decimal("0.0600"),
+    )
+    state, _ = pam.apply_event(pam.initial_state(), ActusEventType.IED)
+
+    # Partial Principal Redemption (PR) of $250,000 after 30 days
+    state, pr_cf = pam.apply_event(
+        state,
+        ActusEventType.PR,
+        days_elapsed=30,
+        principal_amount=Decimal("250000.00"),
+    )
+    assert pr_cf == Decimal("250000.00")
+    assert state.nominal_value == Decimal("750000.00")
+    assert state.accrued_interest == Decimal("5000.00")
+
+    # Fee Payment (FP) of $1,500
+    state, fp_cf = pam.apply_event(
+        state,
+        ActusEventType.FP,
+        fee_amount=Decimal("1500.00"),
+    )
+    assert fp_cf == Decimal("1500.00")
+    assert state.nominal_value == Decimal("750000.00")
+
+
+def test_pam_rejects_events_in_default_state():
+    """Verify ActusPAM.apply_event raises ValueError when contract is in DEFAULT."""
+    pam = ActusPAM(
+        contract_id="LOAN-DEFAULT",
+        notional=Decimal("500000.00"),
+        nominal_rate=Decimal("0.05"),
+    )
+    default_state = ActusContractState(
+        nominal_value=Decimal("500000.00"),
+        accrued_interest=Decimal("2500.00"),
+        nominal_rate=Decimal("0.05"),
+        performance=ContractPerformance.DEFAULT,
+    )
+    with pytest.raises(ValueError, match="DEFAULT"):
+        pam.apply_event(default_state, ActusEventType.IP)
+
+
+def test_clm_repay_exceeding_drawn_balance_raises():
+    """Verify ActusCLM.repay raises ValueError when amount exceeds drawn_balance."""
+    clm = ActusCLM(
+        facility_id="FAC-OVERPAY",
+        facility_limit=Decimal("1000000.00"),
+        drawn_rate=Decimal("0.05"),
+        commitment_fee_rate=Decimal("0.005"),
+    )
+    state, _ = clm.drawdown(clm.initial_state(), amount=Decimal("200000.00"))
+    with pytest.raises(ValueError, match="exceeds drawn balance"):
+        clm.repay(state, amount=Decimal("250000.00"))
+
+
+def test_contract_engine_protocol_and_clm_apply_event():
+    """Verify both ActusPAM and ActusCLM satisfy ContractEngine and CLM handles IED, IP, FP, PR, MD."""
+    pam = ActusPAM("LOAN-PROTO", notional=Decimal("100000.00"), nominal_rate=Decimal("0.05"))
+    clm = ActusCLM(
+        facility_id="FAC-PROTO",
+        facility_limit=Decimal("1000000.00"),
+        drawn_rate=Decimal("0.0600"),
+        commitment_fee_rate=Decimal("0.0100"),
+    )
+    assert isinstance(pam, ContractEngine)
+    assert isinstance(clm, ContractEngine)
+
+    # IED with initial draw of $400,000
+    state = clm.initial_state()
+    state, ied_cf = clm.apply_event(state, ActusEventType.IED, amount=Decimal("400000.00"))
+    assert ied_cf == Decimal("-400000.00")
+    assert state.drawn_balance == Decimal("400000.00")
+    assert state.undrawn_limit == Decimal("600000.00")
+
+    # IP after 30 days: settles drawn interest (400k * 0.06 * 30/360 = 2000.00), leaves fee accrued (600k * 0.01 * 30/360 = 500.00)
+    state, ip_cf = clm.apply_event(state, ActusEventType.IP, days_elapsed=30)
+    assert ip_cf == Decimal("2000.00")
+    assert state.accrued_drawn_interest == Decimal("0.00")
+    assert state.accrued_commitment_fee == Decimal("500.00")
+
+    # FP: settles accrued commitment fee
+    state, fp_cf = clm.apply_event(state, ActusEventType.FP)
+    assert fp_cf == Decimal("500.00")
+    assert state.accrued_commitment_fee == Decimal("0.00")
+
+    # PR: partial principal repayment of $100,000
+    state, pr_cf = clm.apply_event(state, ActusEventType.PR, amount=Decimal("100000.00"))
+    assert pr_cf == Decimal("100000.00")
+    assert state.drawn_balance == Decimal("300000.00")
+    assert state.undrawn_limit == Decimal("700000.00")
+
+    # MD after 30 more days: 300k * 0.06 * 30/360 = 1500.00 interest, 700k * 0.01 * 30/360 = 583.33 fee
+    state, md_cf = clm.apply_event(state, ActusEventType.MD, days_elapsed=30)
+    assert md_cf == Decimal("302083.33")
+    assert state.drawn_balance == Decimal("0.00")
+    assert state.undrawn_limit == Decimal("1000000.00")
+    assert state.accrued_drawn_interest == Decimal("0.00")
+    assert state.accrued_commitment_fee == Decimal("0.00")
+
+
+def test_contract_engine_polymorphic_apply_event():
+    """Verify polymorphic ContractEngine callers can pass event kwargs cleanly to both PAM and CLM."""
+    engines: list[ContractEngine] = [
+        ActusPAM("LOAN-POLY", notional=Decimal("100000.00"), nominal_rate=Decimal("0.06")),
+        ActusCLM(
+            facility_id="FAC-POLY",
+            facility_limit=Decimal("500000.00"),
+            drawn_rate=Decimal("0.06"),
+            commitment_fee_rate=Decimal("0.00"),
+        ),
+    ]
+    for engine in engines:
+        state = engine.initial_state()
+        state, ied_cf = engine.apply_event(state, ActusEventType.IED, amount=Decimal("100000.00"))
+        assert ied_cf == Decimal("-100000.00")
+        state, ip_cf = engine.apply_event(state, ActusEventType.IP, days_elapsed=30, fee_amount=Decimal("0.00"))
+        assert ip_cf == Decimal("500.00")
+        state, pr_cf = engine.apply_event(state, ActusEventType.PR, amount=Decimal("25000.00"))
+        assert pr_cf == Decimal("25000.00")
+        state, md_cf = engine.apply_event(state, ActusEventType.MD)
+        assert md_cf == Decimal("75000.00")

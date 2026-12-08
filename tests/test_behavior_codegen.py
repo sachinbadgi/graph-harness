@@ -44,3 +44,32 @@ def test_behavior_codegen_renders_security_barrier():
     code = get_relation_behavior(edge)
     assert 'expect(page).to_have_url("/admin")' in code
     assert 'expect(page.locator("body")).to_contain_text("Access Denied")' in code
+
+
+def test_behavior_registry_isolation_and_typed_context():
+    from symphony_svts.behavior import BehaviorRegistry, RenderContext
+
+    reg1 = BehaviorRegistry.default().fork()
+    reg2 = BehaviorRegistry.default().fork()
+    reg1.register_node("CustomState")(lambda n, c: "pass  # reg1")
+
+    assert "CustomState" in reg1.node_handlers
+    assert "CustomState" not in reg2.node_handlers
+
+    ctx = RenderContext(roles={"ADMIN": {"id": "ADMIN"}})
+    assert ctx.actor == "page"
+    assert ctx.pop_edge_actor() is None
+
+
+def test_build_step_ir_returns_typed_steps():
+    from symphony_svts.codegen import StepIR, build_step_ir
+    from symphony_svts.solver import TopologyPattern, TopologySkeleton
+
+    skel = TopologySkeleton(
+        TopologyPattern.ONE_P, "s", ["A", "B"], {("A", "B")}, {"target": "B"},
+        step_nodes=[{"id": "A", "type": "Role", "role": "USER"}, {"id": "B", "type": "Endpoint", "endpoint": "/items", "method": "get"}],
+        step_edges=[{"source": "A", "target": "B"}],
+    )
+    ir = build_step_ir(skel)
+    assert all(isinstance(s, StepIR) for s in ir)
+    assert ir[-1].node_id == "B"

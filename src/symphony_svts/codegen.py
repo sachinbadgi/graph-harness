@@ -1,6 +1,7 @@
 """Layer 2: Test generator delegating operational 'How' to the Behavior Registry."""
 
 import ast
+from dataclasses import dataclass
 import json
 from pathlib import Path
 import re
@@ -10,7 +11,7 @@ import uuid
 import warnings
 from jinja2 import Template
 
-from symphony_svts.behavior import get_node_behavior, get_relation_behavior
+from symphony_svts.behavior import RenderContext, get_node_behavior, get_relation_behavior
 from symphony_svts.dual_graph import HOW_TYPES, build_dual_kg, find_unbound_whats, minimize_dual_tests, propagate_what_meta
 from symphony_svts.graph import build_kg, verify_liveness
 from symphony_svts.schema import DomainSpec, load_spec
@@ -46,7 +47,7 @@ def test_svts_{{ skeleton.topology.value }}_{{ safe_name }}({{ ((["new_context"]
 {% endif %}
 {% for step in steps %}
 {% if step.code %}
-    # Step: {{ step.node.id }} (Type: {{ step.node.type }})
+    # Step: {{ step.node_id }} (Type: {{ step.node_type }})
 {{ step.code | indent(8 if (api_only or teardowns) else 4, first=True) }}
 {% endif %}
 {% endfor %}
@@ -137,17 +138,17 @@ def cardinality_cases(node: Dict[str, Any]) -> List[tuple]:
     return []
 
 
-def render_skeleton_test(skeleton: TopologySkeleton, reset_endpoint: Optional[str] = None, count: int = 1, expect_ok: bool = True, roles: Optional[Dict[str, Any]] = None, base_url: Optional[str] = None, case_vars: Optional[Dict[str, Any]] = None) -> str:
-    local_stub = any(n.get("type") == "ExternalService" and n.get("local_stub") for n in skeleton.step_nodes)
-    needs_browser = any(n.get("type") in ("ViewState", "ScreenState", "ModalState", "AuthSessionState", "Role", "Endpoint") or (n.get("type") == "ExternalService" and not n.get("local_stub")) or (n.get("actor") and not (roles or {}).get(n["actor"], {}).get("storage_state")) for n in skeleton.step_nodes) or any(e.get("actor") and not (roles or {}).get(e["actor"], {}).get("storage_state") for e in skeleton.step_edges)
-    api_only = not needs_browser and any(n.get("type") in ("ApiEndpointState", "AsyncQueueState") or (n.get("type") == "ExternalService" and n.get("local_stub")) for n in skeleton.step_nodes)
-    has_capture = any("capture" in n or "capture_text" in n or re.search(r"\{[a-zA-Z_]\w*\}", " ".join(str(n.get(k, "")) for k in ("endpoint", "data", "fill", "within", "poll_endpoint"))) for n in skeleton.step_nodes)
-    multi_role = len({n.get("actor") or n.get("role") or n["id"] for n in skeleton.step_nodes + skeleton.step_edges if n.get("type") == "Role" or n.get("actor")}) > 1 or any(r.get("storage_state") for r in (roles or {}).values())
-    ctx: Dict[str, Any] = {"skeleton": skeleton, "actor": "page", "routes": {}, "pages": set(), "multi_role": multi_role, "roles": roles or {}, "request_client": "api" if api_only else None, "case_vars": case_vars or {}}
-    steps = []
+@dataclass(frozen=True)
+class StepIR:
+    node_id: str; node_type: str; code: str
+
+
+def build_step_ir(skeleton: TopologySkeleton, ctx: Optional[RenderContext] = None, count: int = 1, expect_ok: bool = True, case_vars: Optional[Dict[str, Any]] = None) -> List[StepIR]:
+    ctx = ctx or RenderContext(skeleton=skeleton, case_vars=case_vars or {})
+    steps: List[StepIR] = []
     for i, n in enumerate(skeleton.step_nodes):
         if i > 0 and i - 1 < len(skeleton.step_edges) and skeleton.step_edges[i - 1].get("actor"):
-            ctx["edge_actor"] = skeleton.step_edges[i - 1]["actor"]
+            ctx.edge_actor = skeleton.step_edges[i - 1]["actor"]
         is_last = i == len(skeleton.step_nodes) - 1
         reps = count if is_last and count > 1 else 1
         for r in range(reps):
@@ -158,8 +159,18 @@ def render_skeleton_test(skeleton: TopologySkeleton, reset_endpoint: Optional[st
                 node_r = {**node_r, "expect_status": eff_inv["expect_status"]}
                 if int(eff_inv["expect_status"]) >= 400:
                     node_r.pop("assert_payload", None)
-            code = get_node_behavior(node_r, ctx)
-            steps.append({"node": n, "code": code})
+            steps.append(StepIR(node_id=n["id"], node_type=n.get("type", ""), code=get_node_behavior(node_r, ctx)))
+    return steps
+
+
+def render_skeleton_test(skeleton: TopologySkeleton, reset_endpoint: Optional[str] = None, count: int = 1, expect_ok: bool = True, roles: Optional[Dict[str, Any]] = None, base_url: Optional[str] = None, case_vars: Optional[Dict[str, Any]] = None) -> str:
+    local_stub = any(n.get("type") == "ExternalService" and n.get("local_stub") for n in skeleton.step_nodes)
+    needs_browser = any(n.get("type") in ("ViewState", "ScreenState", "ModalState", "AuthSessionState", "Role", "Endpoint") or (n.get("type") == "ExternalService" and not n.get("local_stub")) or (n.get("actor") and not (roles or {}).get(n["actor"], {}).get("storage_state")) for n in skeleton.step_nodes) or any(e.get("actor") and not (roles or {}).get(e["actor"], {}).get("storage_state") for e in skeleton.step_edges)
+    api_only = not needs_browser and any(n.get("type") in ("ApiEndpointState", "AsyncQueueState") or (n.get("type") == "ExternalService" and n.get("local_stub")) for n in skeleton.step_nodes)
+    has_capture = any("capture" in n or "capture_text" in n or re.search(r"\{[a-zA-Z_]\w*\}", " ".join(str(n.get(k, "")) for k in ("endpoint", "data", "fill", "within", "poll_endpoint"))) for n in skeleton.step_nodes)
+    multi_role = len({n.get("actor") or n.get("role") or n["id"] for n in skeleton.step_nodes + skeleton.step_edges if n.get("type") == "Role" or n.get("actor")}) > 1 or any(r.get("storage_state") for r in (roles or {}).values())
+    ctx = RenderContext(skeleton=skeleton, multi_role=multi_role, roles=roles or {}, request_client="api" if api_only else None, case_vars=case_vars or {})
+    steps = build_step_ir(skeleton, ctx, count=count, expect_ok=expect_ok, case_vars=case_vars)
     barrier = get_relation_behavior(skeleton.answer_set, ctx)
     case_inv = (case_vars or {}).get("case_invariant")
     extra_invs = [{"invariant": case_inv}] if case_inv else [{"invariant": inv} for inv in skeleton.answer_set.get("merged_invariants", [])]
@@ -167,11 +178,9 @@ def render_skeleton_test(skeleton: TopologySkeleton, reset_endpoint: Optional[st
     edge_rules = [compile_rule_assertion(str(e.get("condition") or e.get("rule"))) for e in skeleton.step_edges if (e.get("condition") or e.get("rule"))]
     teardowns = [f'{"api" if api_only else "page.request"}.post({json.dumps(e["teardown_endpoint"])})' for e in skeleton.step_edges if e.get("teardown_endpoint")]
     barrier = "\n".join([b for b in [barrier, *merged_invs, *edge_rules] if b])
-    marker = TOPOLOGY_MARKERS.get(skeleton.topology.value, skeleton.topology.value)
-    safe_name = re.sub(r"[^a-zA-Z0-9_]", "_", skeleton.name)
-    has_body = any(s["code"] for s in steps) or bool(barrier)
-    body_blob = "\n".join([*(s["code"] for s in steps if s["code"]), barrier])
-    return _TEST_TEMPLATE.render(skeleton=skeleton, safe_name=safe_name, steps=steps, barrier_code=barrier, marker=marker, reset_endpoint=reset_endpoint, multi_role=multi_role, needs_browser=needs_browser, api_only=api_only, local_stub=local_stub, has_capture=has_capture, teardowns=teardowns, has_body=has_body, base_url=base_url, needs_functools="functools." in body_blob, needs_threading="threading." in body_blob)
+    has_body = any(s.code for s in steps) or bool(barrier)
+    body_blob = "\n".join([*(s.code for s in steps if s.code), barrier])
+    return _TEST_TEMPLATE.render(skeleton=skeleton, safe_name=re.sub(r"[^a-zA-Z0-9_]", "_", skeleton.name), steps=steps, barrier_code=barrier, marker=TOPOLOGY_MARKERS.get(skeleton.topology.value, skeleton.topology.value), reset_endpoint=reset_endpoint, multi_role=multi_role, needs_browser=needs_browser, api_only=api_only, local_stub=local_stub, has_capture=has_capture, teardowns=teardowns, has_body=has_body, base_url=base_url, needs_functools="functools." in body_blob, needs_threading="threading." in body_blob)
 
 
 def expand_skeleton_cases(skel: TopologySkeleton, coverage: str = "edge") -> List[Dict[str, Any]]:

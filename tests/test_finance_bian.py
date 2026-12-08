@@ -53,7 +53,8 @@ def test_bian_service_to_symphony_domain_spec():
     # Should contain Service Domain root node and Control Record nodes
     node_ids = {n["id"] for n in spec.nodes}
     assert "CollateralAllocationManagement" in node_ids
-    assert "CR_CollateralAssetAllocation" in node_ids
+    assert "CollateralAllocationManagement_CR_CollateralAssetAllocation" in node_ids
+    assert "CR_CollateralAssetAllocation" not in node_ids
 
     # Should contain operation edges (Update, Retrieve)
     relations = {e["relation"] for e in spec.edges}
@@ -106,3 +107,37 @@ def test_bian_emits_endpoints_cardinality_and_merges_with_ui_overlay():
     merged_ids = {n["id"] for n in merged.nodes}
     assert "CorporateLoan_Initiate" in merged_ids
     assert "MakerDashboardScreen" in merged_ids
+
+
+def test_bian_operation_action_term_and_error_statuses():
+    """BianOperation extracts BIAN action_term and documented 4xx/5xx error_statuses."""
+    loan_domain = parse_bian_openapi(STANDARDS_DIR / "CorporateLoan.yaml")
+    ops = {op.operation_id: op for op in loan_domain.operations}
+
+    assert ops["Initiate"].action_term == "Initiate"
+    assert ops["ExecuteWithdrawal"].action_term == "Execute"
+    assert ops["Update"].action_term == "Update"
+    assert ops["RetrieveInterest"].action_term == "Retrieve"
+    assert ops["Control"].action_term == "Control"
+
+    for code in (400, 403, 404):
+        assert code in ops["Initiate"].error_statuses
+    assert 200 not in ops["Initiate"].error_statuses
+
+    # Also verify Evaluate action_term extraction from operationId/summary
+    assert ops["RequestMaintenance"].action_term == "Request"
+    alloc_domain = parse_bian_openapi(ALLOCATION_YAML)
+    alloc_ops = {op.operation_id: op for op in alloc_domain.operations}
+    assert alloc_ops["Update"].action_term == "Update"
+    assert alloc_ops["Retrieve"].action_term == "Retrieve"
+
+
+def test_bian_to_dual_specs_separates_what_and_how():
+    from symphony_svts.dual_graph import HOW_TYPES, WHAT_TYPES
+    from symphony_svts.finance.bian import BianOperation, BianServiceDomain
+
+    dom = BianServiceDomain("Loans", "desc", "1.0", [BianOperation("InitiateLoan", "POST", "/loans", "Initiate")])
+    what_spec, how_spec = dom.to_dual_specs()
+    assert all(n["type"] in WHAT_TYPES for n in what_spec.nodes)
+    assert all(n["type"] in HOW_TYPES for n in how_spec.nodes)
+    assert len(what_spec.bindings) == 1

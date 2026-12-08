@@ -9,7 +9,41 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple, Union
 import yaml
 
-from symphony_svts.schema import DomainSpec, EdgeModel, NodeModel
+from symphony_svts.schema import DomainSpec, EdgeModel, NodeModel, merge_specs
+
+
+_ACTION_TERMS = (
+    "Initiate",
+    "Create",
+    "Activate",
+    "Register",
+    "Evaluate",
+    "Provide",
+    "Authorize",
+    "Request",
+    "Update",
+    "Exchange",
+    "Control",
+    "Execute",
+    "Retrieve",
+    "Notify",
+    "Capture",
+    "Grant",
+    "Feedback",
+)
+
+
+def _extract_action_term(operation_id: str, summary: str) -> Optional[str]:
+    """Extract canonical BIAN action term from operationId or summary."""
+    op_lower = operation_id.lower()
+    for term in _ACTION_TERMS:
+        if op_lower.startswith(term.lower()):
+            return term
+    words = {w.strip(".,:;()").lower() for w in summary.split()}
+    for term in _ACTION_TERMS:
+        if term.lower() in words:
+            return term
+    return None
 
 
 @dataclass(frozen=True)
@@ -22,6 +56,8 @@ class BianOperation:
     control_record: Optional[str] = None
     behavior_qualifier: Optional[str] = None
     expect_status: int = 200
+    action_term: Optional[str] = None
+    error_statuses: Tuple[int, ...] = ()
 
 
 @dataclass
@@ -33,32 +69,37 @@ class BianServiceDomain:
     operations: List[BianOperation] = field(default_factory=list)
     raw_spec: Dict[str, Any] = field(default_factory=dict)
 
-    def to_symphony_spec(self) -> DomainSpec:
-        """Convert BIAN service domain operations and CRs into a SYMPHONY-SVTS DomainSpec."""
+    def to_dual_specs(self) -> Tuple[DomainSpec, DomainSpec]:
+        """Export BIAN service domain as decoupled (what_spec, how_spec) DomainSpecs."""
         sid = "".join(c for c in self.name if c.isalnum())
-        nodes: List[NodeModel] = [NodeModel(id=sid, type="ServiceDomain", description=self.description, version=self.version), NodeModel(id=f"{sid}_Session", type="AuthSessionState")]
-        edges: List[EdgeModel] = []
-        seen_crs: set = set()
-        ep_ids: List[str] = []
+        what_nodes: List[NodeModel] = [NodeModel(id=sid, type="ServiceDomain", description=self.description, version=self.version)]
+        how_nodes: List[NodeModel] = [NodeModel(id=f"{sid}_Session", type="AuthSessionState")]
+        what_edges: List[EdgeModel] = []
+        how_edges: List[EdgeModel] = []
+        seen_crs, ep_ids = set(), []
 
         for op in self.operations:
             cr_name = op.control_record or "ControlRecord"
-            cr_id = f"CR_{cr_name}"
+            cr_id = f"{sid}_CR_{cr_name}"
             if cr_id not in seen_crs:
-                nodes.append(NodeModel(id=cr_id, type="ControlRecord", name=cr_name, service_domain=sid))
+                what_nodes.append(NodeModel(id=cr_id, type="ControlRecord", name=cr_name, service_domain=sid))
                 seen_crs.add(cr_id)
-                edges.append(EdgeModel(source=sid, target=cr_id, relation="HAS_CONTROL_RECORD"))
+                what_edges.append(EdgeModel(source=sid, target=cr_id, relation="HAS_CONTROL_RECORD"))
 
             op_rel, ep_id = op.operation_id.upper(), f"{sid}_{op.operation_id}"
             ep_ids.append(ep_id)
             ep_extra = {"cardinality": "1:N", "min_items": 0} if op.behavior_qualifier else {"cardinality": "1:1", "min_items": 1, "max_items": 1}
-            nodes.append(NodeModel(id=ep_id, type="Endpoint", method=op.http_method.lower(), endpoint=op.path, expect_status=op.expect_status, **ep_extra))
-            edges.append(EdgeModel(source=sid, target=cr_id, relation=op_rel, method=op.http_method, path=op.path))
-            edges.append(EdgeModel(source=cr_id, target=ep_id, relation=op_rel, edge_type="ApiCallEdge", **ep_extra))
-            edges.append(EdgeModel(source=f"{sid}_Session", target=ep_id, relation="CALLS_API", edge_type="ApiCallEdge"))
+            how_nodes.append(NodeModel(id=ep_id, type="Endpoint", method=op.http_method.lower(), endpoint=op.path, expect_status=op.expect_status, **ep_extra))
+            what_edges.append(EdgeModel(source=sid, target=cr_id, relation=op_rel, method=op.http_method, path=op.path))
+            how_edges.append(EdgeModel(source=cr_id, target=ep_id, relation=op_rel, edge_type="ApiCallEdge", **ep_extra))
+            how_edges.append(EdgeModel(source=f"{sid}_Session", target=ep_id, relation="CALLS_API", edge_type="ApiCallEdge"))
 
         bindings = [{"what_id": sid, "how_targets": ep_ids, "channel": "api", "policy": "all_variants"}] if ep_ids else []
-        return DomainSpec(domain=self.name, nodes=[n.model_dump() for n in nodes], edges=[e.model_dump() for e in edges], bindings=bindings)
+        return DomainSpec(domain=f"{self.name}_What", nodes=[n.model_dump() for n in what_nodes], edges=[e.model_dump() for e in what_edges], bindings=bindings), DomainSpec(domain=f"{self.name}_How", nodes=[n.model_dump() for n in how_nodes], edges=[e.model_dump() for e in how_edges])
+
+    def to_symphony_spec(self) -> DomainSpec:
+        """Convert BIAN service domain operations and CRs into a SYMPHONY-SVTS DomainSpec."""
+        return merge_specs(*self.to_dual_specs(), domain=self.name)
 
 
 def parse_bian_openapi(spec_path: Union[str, Path]) -> BianServiceDomain:
@@ -101,7 +142,9 @@ def parse_bian_openapi(spec_path: Union[str, Path]) -> BianServiceDomain:
                     elif not cr_name:
                         cr_name = tag.strip()
 
-            codes = [int(c) for c in details.get("responses", {}) if str(c).isdigit() and 200 <= int(c) < 400]
+            responses = details.get("responses", {})
+            codes = [int(c) for c in responses if str(c).isdigit() and 200 <= int(c) < 400]
+            error_codes = tuple(sorted(int(c) for c in responses if str(c).isdigit() and 400 <= int(c) < 600))
             operations.append(
                 BianOperation(
                     operation_id=op_id,
@@ -111,6 +154,8 @@ def parse_bian_openapi(spec_path: Union[str, Path]) -> BianServiceDomain:
                     control_record=cr_name,
                     behavior_qualifier=bq_name,
                     expect_status=codes[0] if codes else 200,
+                    action_term=_extract_action_term(op_id, summary),
+                    error_statuses=error_codes,
                 )
             )
 

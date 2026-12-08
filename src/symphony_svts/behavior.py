@@ -1,26 +1,58 @@
 """Behavior Binding Registry: Bridges semantic 'Why & What' to operational 'How'."""
 
+from dataclasses import dataclass, field
 import json
 import re
-from typing import Any, Callable, Dict, List, Optional
+from typing import Any, Callable, Dict, List, Optional, Union
 
-BehaviorHandler = Callable[[Dict[str, Any], Dict[str, Any]], str]
+BehaviorHandler = Callable[[Dict[str, Any], Any], str]
 RELATION_HANDLERS: Dict[str, BehaviorHandler] = {}
 NODE_HANDLERS: Dict[str, BehaviorHandler] = {}
 
 
-def register_relation_handler(relation: str):
+@dataclass
+class RenderContext:
+    """Typed per-skeleton rendering state passed across behavior handlers."""
+    skeleton: Any = None
+    actor: str = "page"
+    current_role: Optional[str] = None
+    edge_actor: Optional[str] = None
+    routes: Dict[str, Optional[str]] = field(default_factory=dict)
+    pages: set = field(default_factory=set)
+    multi_role: bool = False
+    roles: Dict[str, Any] = field(default_factory=dict)
+    request_client: Optional[str] = None
+    case_vars: Dict[str, Any] = field(default_factory=dict)
+
+    def pop_edge_actor(self) -> Optional[str]: val, self.edge_actor = self.edge_actor, None; return val
+
+    def get(self, k: str, default: Any = None) -> Any: return getattr(self, k, default)
+    def __getitem__(self, k: str) -> Any: return getattr(self, k)
+    def __setitem__(self, k: str, v: Any) -> None: setattr(self, k, v)
+    def setdefault(self, k: str, default: Any = None) -> Any: return getattr(self, k) if getattr(self, k, None) is not None else (setattr(self, k, default) or getattr(self, k))
+    def pop(self, k: str, default: Any = None) -> Any: return self.pop_edge_actor() if k == "edge_actor" else getattr(self, k, default)
+
+
+def _reg(store: Dict[str, BehaviorHandler], key: str):
     def decorator(fn: BehaviorHandler):
-        RELATION_HANDLERS[relation] = fn
+        store[key] = fn
         return fn
     return decorator
 
 
-def register_node_handler(node_type: str):
-    def decorator(fn: BehaviorHandler):
-        NODE_HANDLERS[node_type] = fn
-        return fn
-    return decorator
+class BehaviorRegistry:
+    """Instantiable registry of node and relation code-emission handlers."""
+    def __init__(self, node_handlers=None, relation_handlers=None): self.node_handlers, self.relation_handlers = dict(node_handlers or {}), dict(relation_handlers or {})
+
+    @classmethod
+    def default(cls) -> "BehaviorRegistry": return cls(NODE_HANDLERS, RELATION_HANDLERS)
+    def fork(self) -> "BehaviorRegistry": return BehaviorRegistry(self.node_handlers, self.relation_handlers)
+    def register_node(self, node_type: str): return _reg(self.node_handlers, node_type)
+    def register_relation(self, relation: str): return _reg(self.relation_handlers, relation)
+
+
+def register_relation_handler(relation: str): return _reg(RELATION_HANDLERS, relation)
+def register_node_handler(node_type: str): return _reg(NODE_HANDLERS, node_type)
 
 
 def snapshot_handlers(): return dict(NODE_HANDLERS), dict(RELATION_HANDLERS)
@@ -143,28 +175,19 @@ def _fmt_expr(val: Any) -> str:
 
 
 def _json_get(path: str) -> str:
-    if "." not in path:
-        return f"payload.get({json.dumps(path)})"
-    return f'__import__("functools").reduce(lambda d, k: d.get(k) if isinstance(d, dict) else None, {json.dumps(path.split("."))}, payload)'
+    return f"payload.get({json.dumps(path)})" if "." not in path else f'__import__("functools").reduce(lambda d, k: d.get(k) if isinstance(d, dict) else None, {json.dumps(path.split("."))}, payload)'
 
 
 def _assert_payload_line(k: str, v: Any) -> str:
     expr = _json_get(k)
-    if v == "$exists":
-        return f"assert {expr} is not None"
-    if v == "$number":
-        return f"assert isinstance({expr}, (int, float))"
-    if v == "$string":
-        return f"assert isinstance({expr}, str)"
-    return f"assert {expr} == {json.dumps(v) if isinstance(v, str) else repr(v)}"
+    checks = {"$exists": f"assert {expr} is not None", "$number": f"assert isinstance({expr}, (int, float))", "$string": f"assert isinstance({expr}, str)"}
+    return checks[v] if isinstance(v, str) and v in checks else f"assert {expr} == {json.dumps(v) if isinstance(v, str) else repr(v)}"
 
 
 @register_node_handler("Endpoint")
-def default_endpoint_handler(node: Dict[str, Any], context: Dict[str, Any]) -> str:
+def default_endpoint_handler(node: Dict[str, Any], context: Any) -> str:
     if node.get("deferred"):
-        return default_external_service_handler(
-            {**node, "intercept_url": node.get("intercept_url") or node.get("endpoint") or "**/api/*"}, context
-        )
+        return default_external_service_handler({**node, "intercept_url": node.get("intercept_url") or node.get("endpoint") or "**/api/*"}, context)
     lines = _ensure_actor(node.get("actor") or context.pop("edge_actor", None), context)
     p = context.get("actor", "page")
     req = f"{p}.request" if p != "page" else (context.get("request_client") or "page.request")
@@ -257,21 +280,19 @@ def default_invariant_handler(edge: Dict[str, Any], context: Dict[str, Any]) -> 
     return "\n".join(lines)
 
 
-@register_relation_handler("BLOCKED_BY")
-def blocked_by_alias(edge: Dict[str, Any], context: Dict[str, Any]) -> str:
-    return default_invariant_handler(edge, context)
+RELATION_HANDLERS["BLOCKED_BY"] = default_invariant_handler
 
 
-def get_node_behavior(node: Dict[str, Any], context: Optional[Dict[str, Any]] = None) -> str:
-    ctx = context if context is not None else {}
-    handler = NODE_HANDLERS.get(node.get("type", "ViewState"), default_viewstate_handler)
-    result = handler({**node.get("properties", {}), **node}, ctx)
+def get_node_behavior(node: Dict[str, Any], context: Optional[Union[RenderContext, Dict[str, Any]]] = None, registry: Optional[BehaviorRegistry] = None) -> str:
+    ctx = context if context is not None else RenderContext()
+    handlers = registry.node_handlers if registry else NODE_HANDLERS
+    result = handlers.get(node.get("type", "ViewState"), default_viewstate_handler)({**node.get("properties", {}), **node}, ctx)
     ctx.pop("edge_actor", None)
     return result
 
 
-def get_relation_behavior(edge: Dict[str, Any], context: Optional[Dict[str, Any]] = None) -> str:
+def get_relation_behavior(edge: Dict[str, Any], context: Optional[Union[RenderContext, Dict[str, Any]]] = None, registry: Optional[BehaviorRegistry] = None) -> str:
     rel = edge.get("relation", "TRANSITIONS_TO")
     has_inv = bool(edge.get("invariant") or edge.get("observable_delta"))
-    handler = RELATION_HANDLERS.get(rel, default_invariant_handler if has_inv else lambda e, c: "")
-    return handler(edge, context or {})
+    handlers = registry.relation_handlers if registry else RELATION_HANDLERS
+    return handlers.get(rel, default_invariant_handler if has_inv else lambda e, c: "")(edge, context if context is not None else RenderContext())

@@ -1,19 +1,21 @@
 """Typed Dual-Graph Engine: Zero-copy What/How views and cost-weighted set-cover."""
 
-from typing import Any, Dict, List, Set, Tuple
+from typing import Any, Dict, List, Optional, Set, Tuple
 import networkx as nx
 
 from symphony_svts.graph import build_kg
 from symphony_svts.schema import BindingModel, DomainSpec
 from symphony_svts.solver import TopologyPattern, TopologySkeleton
 
-WHAT_TYPES: Set[str] = {"Requirement", "Rule", "BusinessEntity", "ConvergenceGate", "ServiceDomain", "AlertBarrier", "ContractState"}
+CORE_WHAT_TYPES: Set[str] = {"Requirement", "Rule", "BusinessEntity", "ConvergenceGate", "AlertBarrier"}
+WHAT_TYPES: Set[str] = CORE_WHAT_TYPES | {"ServiceDomain", "ContractState", "ControlRecord", "ContractEvent", "ReferenceData", "EligibilityRule"}
 HOW_TYPES: Set[str] = {"AuthSessionState", "ScreenState", "ViewState", "ModalState", "ApiEndpointState", "Endpoint", "ExternalService", "Role", "BatchJobState", "AsyncQueueState"}
 HOW_EDGE_COSTS: Dict[str, float] = {"ApiCallEdge": 1.0, "GuardEdge": 0.0, "EnvMutationEdge": 5.0, "UiActionEdge": 10.0}
 
 
-def build_dual_kg(spec: DomainSpec) -> Tuple[nx.DiGraph, nx.DiGraph]:
+def build_dual_kg(spec: DomainSpec, extra_what_types: Optional[Set[str]] = None) -> Tuple[nx.DiGraph, nx.DiGraph]:
     """Builds master graph with typed edge costs and returns zero-copy (G_what, G_how) views."""
+    what_types = WHAT_TYPES | (extra_what_types or set())
     costs = {**HOW_EDGE_COSTS, **(spec.edge_costs or {})}
     g = build_kg(spec.nodes, spec.edges, allow_cycles=True)
     for u, v, data in g.edges(data=True):
@@ -23,8 +25,8 @@ def build_dual_kg(spec: DomainSpec) -> Tuple[nx.DiGraph, nx.DiGraph]:
             actor_u, actor_v = g.nodes[u].get("actor"), g.nodes[v].get("actor")
             data["cost"] = base + (5.0 if actor_u and actor_v and actor_u != actor_v else 0.0)
     return (
-        nx.subgraph_view(g, filter_node=lambda n: g.nodes[n].get("type") in WHAT_TYPES),
-        nx.subgraph_view(g, filter_node=lambda n: g.nodes[n].get("type", "ViewState") in HOW_TYPES),
+        nx.subgraph_view(g, filter_node=lambda n: g.nodes[n].get("type") in what_types),
+        nx.subgraph_view(g, filter_node=lambda n: g.nodes[n].get("type") in HOW_TYPES),
     )
 
 
