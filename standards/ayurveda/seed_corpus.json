@@ -1,0 +1,457 @@
+{
+  "metadata": {
+    "schema": "ayurjnanam-seed-v1",
+    "description": "Offline-first curated Ayurveda knowledge graph seed corpus grounded in Charaka Samhita, Bhavaprakasha Nighantu, Ashtanga Hridaya, and IMPPAT/GRAYU schemas.",
+    "sources": [
+      "Charaka Samhita",
+      "Bhavaprakasha Nighantu",
+      "Ashtanga Hridaya",
+      "IMPPAT",
+      "GRAYU"
+    ]
+  },
+  "entities": [
+    {
+      "id": "dravya:guduci",
+      "type": "Dravya",
+      "name": "Guduchi",
+      "botanical_name": "Tinospora cordifolia",
+      "ayur_ref": "AYUR:DRAVYA:GUDUCI",
+      "synonyms": ["Guduchi", "Amrita", "Chinnaruha", "guqUcI"],
+      "rasa": ["Tikta", "Kashaya"],
+      "guna": ["Guru", "Snigdha"],
+      "virya": "Ushna",
+      "vipaka": "Madhura",
+      "dosha_karma": ["Tridoshahara"]
+    },
+    {
+      "id": "dravya:ashvagandha",
+      "type": "Dravya",
+      "name": "Ashvagandha",
+      "botanical_name": "Withania somnifera",
+      "ayur_ref": "AYUR:DRAVYA:ASHVAGANDHA",
+      "synonyms": ["Ashvagandha", "Ashwagandha", "Hayagandha", "Vajigandha"],
+      "rasa": ["Tikta", "Kashaya", "Madhura"],
+      "guna": ["Laghu", "Snigdha"],
+      "virya": "Ushna",
+      "vipaka": "Madhura",
+      "dosha_karma": ["Vatahara", "Kaphahara"]
+    },
+    {
+      "id": "dravya:haridra",
+      "type": "Dravya",
+      "name": "Haridra",
+      "botanical_name": "Curcuma longa",
+      "ayur_ref": "AYUR:DRAVYA:HARIDRA",
+      "synonyms": ["Haridra", "Nisha", "Rajani", "Kanchani"],
+      "rasa": ["Tikta", "Katu"],
+      "guna": ["Ruksha", "Laghu"],
+      "virya": "Ushna",
+      "vipaka": "Katu",
+      "dosha_karma": ["Kaphahara", "Vatahara"]
+    },
+    {
+      "id": "dravya:amalaki",
+      "type": "Dravya",
+      "name": "Amalaki",
+      "botanical_name": "Phyllanthus emblica",
+      "ayur_ref": "AYUR:DRAVYA:AMALAKI",
+      "synonyms": ["Amalaki", "Dhatri", "Amritaphala", "Vayastha"],
+      "rasa": ["Pancharasa (Alavana)", "Amla"],
+      "guna": ["Guru", "Ruksha", "Shita"],
+      "virya": "Shita",
+      "vipaka": "Madhura",
+      "dosha_karma": ["Tridoshahara", "Pittahara"]
+    },
+    {
+      "id": "dravya:pippali",
+      "type": "Dravya",
+      "name": "Pippali",
+      "botanical_name": "Piper longum",
+      "ayur_ref": "AYUR:DRAVYA:PIPPALI",
+      "synonyms": ["Pippali", "Magadhi", "Kana", "Upakulya"],
+      "rasa": ["Katu"],
+      "guna": ["Laghu", "Snigdha", "Tikshna"],
+      "virya": "Anushnashita",
+      "vipaka": "Madhura",
+      "dosha_karma": ["Vatahara", "Kaphahara"]
+    },
+    {
+      "id": "dravya:shunthi",
+      "type": "Dravya",
+      "name": "Shunthi",
+      "botanical_name": "Zingiber officinale",
+      "ayur_ref": "AYUR:DRAVYA:SHUNTHI",
+      "synonyms": ["Shunthi", "Nagara", "Vishvabheshaja", "Mahoushadha"],
+      "rasa": ["Katu"],
+      "guna": ["Laghu", "Snigdha"],
+      "virya": "Ushna",
+      "vipaka": "Madhura",
+      "dosha_karma": ["Vatahara", "Kaphahara"]
+    },
+    {
+      "id": "dravya:maricha",
+      "type": "Dravya",
+      "name": "Maricha",
+      "botanical_name": "Piper nigrum",
+      "ayur_ref": "AYUR:DRAVYA:MARICHA",
+      "synonyms": ["Maricha", "Vellaja", "Krishnamaricha", "Ushana"],
+      "rasa": ["Katu"],
+      "guna": ["Laghu", "Tikshna"],
+      "virya": "Ushna",
+      "vipaka": "Katu",
+      "dosha_karma": ["Kaphahara", "Vatahara"]
+    },
+    {
+      "id": "dravya:brahmi",
+      "type": "Dravya",
+      "name": "Brahmi",
+      "botanical_name": "Bacopa monnieri",
+      "ayur_ref": "AYUR:DRAVYA:BRAHMI",
+      "synonyms": ["Brahmi", "Sarasvati", "Mandukaparni-bheda"],
+      "rasa": ["Tikta", "Kashaya", "Madhura"],
+      "guna": ["Laghu", "Sara"],
+      "virya": "Shita",
+      "vipaka": "Madhura",
+      "dosha_karma": ["Kaphahara", "Vatahara"]
+    },
+    {
+      "id": "dravya:tulsi",
+      "type": "Dravya",
+      "name": "Tulsi",
+      "botanical_name": "Ocimum tenuiflorum",
+      "ayur_ref": "AYUR:DRAVYA:TULSI",
+      "synonyms": ["Tulsi", "Tulasi", "Surasa", "Bhutaghni"],
+      "rasa": ["Katu", "Tikta"],
+      "guna": ["Laghu", "Ruksha", "Tikshna"],
+      "virya": "Ushna",
+      "vipaka": "Katu",
+      "dosha_karma": ["Kaphahara", "Vatahara"]
+    },
+    {
+      "id": "dravya:arjuna",
+      "type": "Dravya",
+      "name": "Arjuna",
+      "botanical_name": "Terminalia arjuna",
+      "ayur_ref": "AYUR:DRAVYA:ARJUNA",
+      "synonyms": ["Arjuna", "Kakubha", "Dhavala", "Partha"],
+      "rasa": ["Kashaya"],
+      "guna": ["Laghu", "Ruksha"],
+      "virya": "Shita",
+      "vipaka": "Katu",
+      "dosha_karma": ["Kaphahara", "Pittahara"]
+    },
+    {
+      "id": "dravya:guggulu",
+      "type": "Dravya",
+      "name": "Guggulu",
+      "botanical_name": "Commiphora mukul",
+      "ayur_ref": "AYUR:DRAVYA:GUGGULU",
+      "synonyms": ["Guggulu", "Devadhupa", "Kaushika", "Puram"],
+      "rasa": ["Tikta", "Katu", "Kashaya", "Madhura"],
+      "guna": ["Laghu", "Ruksha", "Tikshna", "Sukshma"],
+      "virya": "Ushna",
+      "vipaka": "Katu",
+      "dosha_karma": ["Tridoshahara", "Vatahara"]
+    },
+    {
+      "id": "dravya:nimba",
+      "type": "Dravya",
+      "name": "Nimba",
+      "botanical_name": "Azadirachta indica",
+      "ayur_ref": "AYUR:DRAVYA:NIMBA",
+      "synonyms": ["Nimba", "Pichumarda", "Arishta", "Sarvatobhadra"],
+      "rasa": ["Tikta", "Kashaya"],
+      "guna": ["Laghu"],
+      "virya": "Shita",
+      "vipaka": "Katu",
+      "dosha_karma": ["Pittahara", "Kaphahara"]
+    },
+    {
+      "id": "dravya:yashtimadhu",
+      "type": "Dravya",
+      "name": "Yashtimadhu",
+      "botanical_name": "Glycyrrhiza glabra",
+      "ayur_ref": "AYUR:DRAVYA:YASHTIMADHU",
+      "synonyms": ["Yashtimadhu", "Madhuka", "Yashti", "Klitaka"],
+      "rasa": ["Madhura"],
+      "guna": ["Guru", "Snigdha"],
+      "virya": "Shita",
+      "vipaka": "Madhura",
+      "dosha_karma": ["Vatahara", "Pittahara"]
+    },
+    {
+      "id": "dravya:shatavari",
+      "type": "Dravya",
+      "name": "Shatavari",
+      "botanical_name": "Asparagus racemosus",
+      "ayur_ref": "AYUR:DRAVYA:SHATAVARI",
+      "synonyms": ["Shatavari", "Narayani", "Shatapadi", "Bahusuta"],
+      "rasa": ["Madhura", "Tikta"],
+      "guna": ["Guru", "Snigdha"],
+      "virya": "Shita",
+      "vipaka": "Madhura",
+      "dosha_karma": ["Vatahara", "Pittahara"]
+    },
+    {
+      "id": "dravya:kutaki",
+      "type": "Dravya",
+      "name": "Kutaki",
+      "botanical_name": "Picrorhiza kurroa",
+      "ayur_ref": "AYUR:DRAVYA:KUTAKI",
+      "synonyms": ["Kutaki", "Katurohini", "Tikta", "Krishnabheda"],
+      "rasa": ["Tikta"],
+      "guna": ["Ruksha", "Laghu"],
+      "virya": "Shita",
+      "vipaka": "Katu",
+      "dosha_karma": ["Kaphahara", "Pittahara"]
+    },
+    {
+      "id": "yoga:triphala_churna",
+      "type": "Yoga",
+      "name": "Triphala Churna",
+      "ayur_ref": "AYUR:YOGA:TRIPHALA_CHURNA",
+      "synonyms": ["Triphala Churna", "Triphala", "Phalatrika"]
+    },
+    {
+      "id": "yoga:trikatu",
+      "type": "Yoga",
+      "name": "Trikatu",
+      "ayur_ref": "AYUR:YOGA:TRIKATU",
+      "synonyms": ["Trikatu", "Tryushana", "Vyosha"]
+    },
+    {
+      "id": "yoga:amritarishta",
+      "type": "Yoga",
+      "name": "Amritarishta",
+      "ayur_ref": "AYUR:YOGA:AMRITARISHTA",
+      "synonyms": ["Amritarishta", "Amritarishtam"]
+    },
+    {
+      "id": "yoga:chyawanprash",
+      "type": "Yoga",
+      "name": "Chyawanprash",
+      "ayur_ref": "AYUR:YOGA:CHYAWANPRASH",
+      "synonyms": ["Chyawanprash", "Chyavanaprasha"]
+    },
+    {
+      "id": "phyto:berberine",
+      "type": "Phytochemical",
+      "name": "Berberine",
+      "ayur_ref": "AYUR:PHYTOCHEMICAL:BERBERINE",
+      "synonyms": ["Berberine"],
+      "imppat_id": "IMPHY001234"
+    },
+    {
+      "id": "phyto:withanolides",
+      "type": "Phytochemical",
+      "name": "Withanolides",
+      "ayur_ref": "AYUR:PHYTOCHEMICAL:WITHANOLIDES",
+      "synonyms": ["Withanolides", "Withaferin A"],
+      "imppat_id": "IMPHY002345"
+    },
+    {
+      "id": "phyto:curcumin",
+      "type": "Phytochemical",
+      "name": "Curcumin",
+      "ayur_ref": "AYUR:PHYTOCHEMICAL:CURCUMIN",
+      "synonyms": ["Curcumin", "Diferuloylmethane"],
+      "imppat_id": "IMPHY003456"
+    },
+    {
+      "id": "phyto:piperine",
+      "type": "Phytochemical",
+      "name": "Piperine",
+      "ayur_ref": "AYUR:PHYTOCHEMICAL:PIPERINE",
+      "synonyms": ["Piperine"],
+      "imppat_id": "IMPHY004567"
+    },
+    {
+      "id": "phyto:ascorbic_acid",
+      "type": "Phytochemical",
+      "name": "Ascorbic Acid",
+      "ayur_ref": "AYUR:PHYTOCHEMICAL:ASCORBIC_ACID",
+      "synonyms": ["Ascorbic Acid", "Vitamin C"],
+      "imppat_id": "IMPHY005678"
+    },
+    {
+      "id": "target:tnf",
+      "type": "ProteinTarget",
+      "name": "TNF",
+      "ayur_ref": "AYUR:PROTEINTARGET:TNF",
+      "synonyms": ["TNF", "TNF-alpha", "Tumor Necrosis Factor"]
+    },
+    {
+      "id": "target:nfkb1",
+      "type": "ProteinTarget",
+      "name": "NFKB1",
+      "ayur_ref": "AYUR:PROTEINTARGET:NFKB1",
+      "synonyms": ["NFKB1", "NF-kappaB1"]
+    },
+    {
+      "id": "target:il6",
+      "type": "ProteinTarget",
+      "name": "IL6",
+      "ayur_ref": "AYUR:PROTEINTARGET:IL6",
+      "synonyms": ["IL6", "Interleukin-6"]
+    },
+    {
+      "id": "target:ache",
+      "type": "ProteinTarget",
+      "name": "ACHE",
+      "ayur_ref": "AYUR:PROTEINTARGET:ACHE",
+      "synonyms": ["ACHE", "Acetylcholinesterase"]
+    },
+    {
+      "id": "roga:jvara",
+      "type": "Roga",
+      "name": "Jvara",
+      "ayur_ref": "AYUR:ROGA:JVARA",
+      "doid_id": "DOID:0050117",
+      "synonyms": ["Jvara", "Fever", "DOID:0050117"]
+    },
+    {
+      "id": "roga:prameha",
+      "type": "Roga",
+      "name": "Prameha",
+      "ayur_ref": "AYUR:ROGA:PRAMEHA",
+      "doid_id": "DOID:9351",
+      "synonyms": ["Prameha", "Diabetes mellitus", "DOID:9351"]
+    },
+    {
+      "id": "roga:kasa",
+      "type": "Roga",
+      "name": "Kasa",
+      "ayur_ref": "AYUR:ROGA:KASA",
+      "mesh_id": "MeSH:D003371",
+      "synonyms": ["Kasa", "Cough", "MeSH:D003371"]
+    },
+    {
+      "id": "roga:sandhivata",
+      "type": "Roga",
+      "name": "Sandhivata",
+      "ayur_ref": "AYUR:ROGA:SANDHIVATA",
+      "doid_id": "DOID:8398",
+      "synonyms": ["Sandhivata", "Osteoarthritis", "DOID:8398"]
+    },
+    {
+      "id": "roga:amlapitta",
+      "type": "Roga",
+      "name": "Amlapitta",
+      "ayur_ref": "AYUR:ROGA:AMLAPITTA",
+      "mesh_id": "MeSH:D005764",
+      "synonyms": ["Amlapitta", "Gastritis", "MeSH:D005764"]
+    },
+    {
+      "id": "nidana:agnimandya_nidana",
+      "type": "Nidana",
+      "name": "Agnimandya Nidana",
+      "ayur_ref": "AYUR:NIDANA:AGNIMANDYA_NIDANA",
+      "synonyms": ["Agnimandya Nidana", "Vishamashana"]
+    },
+    {
+      "id": "samprapti:ama_sanchaya",
+      "type": "Samprapti",
+      "name": "Ama Sanchaya",
+      "ayur_ref": "AYUR:SAMPRAPTI:AMA_SANCHAYA",
+      "synonyms": ["Ama Sanchaya", "Amashaya Sanchaya"]
+    },
+    {
+      "id": "lakshana:santapa",
+      "type": "Lakshana",
+      "name": "Santapa",
+      "ayur_ref": "AYUR:LAKSHANA:SANTAPA",
+      "synonyms": ["Santapa", "Deha Santapa"]
+    },
+    {
+      "id": "anupana:madhu",
+      "type": "Anupana",
+      "name": "Madhu",
+      "ayur_ref": "AYUR:ANUPANA:MADHU",
+      "synonyms": ["Madhu", "Honey"]
+    },
+    {
+      "id": "anupana:ushnodaka",
+      "type": "Anupana",
+      "name": "Ushnodaka",
+      "ayur_ref": "AYUR:ANUPANA:USHNODAKA",
+      "synonyms": ["Ushnodaka", "Warm water"]
+    },
+    {
+      "id": "pathya:laghu_ahara",
+      "type": "Pathya",
+      "name": "Laghu Ahara",
+      "ayur_ref": "AYUR:PATHYA:LAGHU_AHARA",
+      "synonyms": ["Laghu Ahara", "Light diet"]
+    },
+    {
+      "id": "apathya:guru_vidahi",
+      "type": "Apathya",
+      "name": "Guru Vidahi Ahara",
+      "ayur_ref": "AYUR:APATHYA:GURU_VIDAHI",
+      "synonyms": ["Guru Vidahi Ahara", "Heavy spicy food"]
+    },
+    {
+      "id": "shloka:bhavaprakasha:guduchyadi:1:8",
+      "type": "Shloka",
+      "name": "Bhavaprakasha Guduchyadi 1.8",
+      "uri": "corpus:bhavaprakasha:guduchyadi:1:8",
+      "ayur_ref": "AYUR:SHLOKA:BHAVAPRAKASHA_GUDUCHYADI_1_8",
+      "text": "guduci katuka tikta svadupaka rasayani | samgrahini kashayoshna laghvi balyagnidipani ||"
+    },
+    {
+      "id": "shloka:charaka:chikitsa:1:3",
+      "type": "Shloka",
+      "name": "Charaka Chikitsa 1.3",
+      "uri": "corpus:charaka:chikitsa:1:3",
+      "ayur_ref": "AYUR:SHLOKA:CHARAKA_CHIKITSA_1_3",
+      "text": "dirgham ayuh smritim medham arogyam tarunam vayah | prabhavarnavaraudaryam dehendriyabalam param ||"
+    },
+    {
+      "id": "shloka:ashtanga:sutra:6:159",
+      "type": "Shloka",
+      "name": "Ashtanga Hridaya Sutra 6.159",
+      "uri": "corpus:ashtanga_hridaya:sutra:6:159",
+      "ayur_ref": "AYUR:SHLOKA:ASHTANGA_SUTRA_6_159",
+      "text": "triphala kaphapittaghni mehakushthaharah sara | cakshushya dipani rucya vishama-jvara-nashini ||"
+    }
+  ],
+  "edges": [
+    {"source": "dravya:guduci", "relation": "CONTAINS_PHYTOCHEMICAL", "target": "phyto:berberine"},
+    {"source": "dravya:guduci", "relation": "INDICATED_IN", "target": "roga:jvara"},
+    {"source": "dravya:guduci", "relation": "INDICATED_IN", "target": "roga:prameha"},
+    {"source": "dravya:guduci", "relation": "ATTESTED_IN", "target": "shloka:bhavaprakasha:guduchyadi:1:8"},
+    {"source": "dravya:ashvagandha", "relation": "CONTAINS_PHYTOCHEMICAL", "target": "phyto:withanolides"},
+    {"source": "dravya:ashvagandha", "relation": "INDICATED_IN", "target": "roga:sandhivata"},
+    {"source": "dravya:haridra", "relation": "CONTAINS_PHYTOCHEMICAL", "target": "phyto:curcumin"},
+    {"source": "dravya:haridra", "relation": "INDICATED_IN", "target": "roga:prameha"},
+    {"source": "dravya:amalaki", "relation": "CONTAINS_PHYTOCHEMICAL", "target": "phyto:ascorbic_acid"},
+    {"source": "dravya:amalaki", "relation": "INDICATED_IN", "target": "roga:amlapitta"},
+    {"source": "dravya:pippali", "relation": "CONTAINS_PHYTOCHEMICAL", "target": "phyto:piperine"},
+    {"source": "dravya:pippali", "relation": "INDICATED_IN", "target": "roga:kasa"},
+    {"source": "dravya:maricha", "relation": "CONTAINS_PHYTOCHEMICAL", "target": "phyto:piperine"},
+    {"source": "dravya:brahmi", "relation": "TARGETS_PROTEIN", "target": "target:ache"},
+    {"source": "phyto:berberine", "relation": "TARGETS_PROTEIN", "target": "target:tnf"},
+    {"source": "phyto:withanolides", "relation": "TARGETS_PROTEIN", "target": "target:nfkb1"},
+    {"source": "phyto:curcumin", "relation": "TARGETS_PROTEIN", "target": "target:tnf"},
+    {"source": "phyto:curcumin", "relation": "TARGETS_PROTEIN", "target": "target:il6"},
+    {"source": "yoga:trikatu", "relation": "CONTAINS_DRAVYA", "target": "dravya:pippali"},
+    {"source": "yoga:trikatu", "relation": "CONTAINS_DRAVYA", "target": "dravya:shunthi"},
+    {"source": "yoga:trikatu", "relation": "CONTAINS_DRAVYA", "target": "dravya:maricha"},
+    {"source": "yoga:trikatu", "relation": "REQUIRES_ANUPANA", "target": "anupana:madhu"},
+    {"source": "yoga:amritarishta", "relation": "CONTAINS_DRAVYA", "target": "dravya:guduci"},
+    {"source": "yoga:amritarishta", "relation": "INDICATED_IN", "target": "roga:jvara"},
+    {"source": "yoga:amritarishta", "relation": "REQUIRES_ANUPANA", "target": "anupana:ushnodaka"},
+    {"source": "yoga:chyawanprash", "relation": "CONTAINS_DRAVYA", "target": "dravya:amalaki"},
+    {"source": "yoga:chyawanprash", "relation": "ATTESTED_IN", "target": "shloka:charaka:chikitsa:1:3"},
+    {"source": "yoga:triphala_churna", "relation": "CONTAINS_DRAVYA", "target": "dravya:amalaki"},
+    {"source": "yoga:triphala_churna", "relation": "ATTESTED_IN", "target": "shloka:ashtanga:sutra:6:159"},
+    {"source": "nidana:agnimandya_nidana", "relation": "CAUSES_SAMPRAPTI", "target": "samprapti:ama_sanchaya"},
+    {"source": "samprapti:ama_sanchaya", "relation": "MANIFESTS_LAKSHANA", "target": "lakshana:santapa"},
+    {"source": "samprapti:ama_sanchaya", "relation": "PROGRESSES_TO_ROGA", "target": "roga:jvara"},
+    {"source": "roga:jvara", "relation": "TREATED_BY_YOGA", "target": "yoga:amritarishta"},
+    {"source": "roga:jvara", "relation": "TREATED_BY_DRAVYA", "target": "dravya:guduci"},
+    {"source": "roga:jvara", "relation": "HAS_PATHYA", "target": "pathya:laghu_ahara"},
+    {"source": "roga:jvara", "relation": "HAS_APATHYA", "target": "apathya:guru_vidahi"}
+  ]
+}
