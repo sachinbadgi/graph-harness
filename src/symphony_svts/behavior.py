@@ -124,7 +124,7 @@ def default_viewstate_handler(node: Dict[str, Any], context: Dict[str, Any]) -> 
     scope = f'{p}.get_by_role({json.dumps(within_role)}).filter(has_text={_fmt_captured(node["within"])})' if node.get("within") else p
     if node.get("wait_for"):
         lines.append(f'{p}.locator({json.dumps(node["wait_for"])}).wait_for()')
-    for role_name, targets in (("button", node.get("click", [])), ("link", node.get("click_link", []))):
+    for role_name, targets in (("button", node.get("click", [])), ("link", node.get("click_link", [])), ("tab", node.get("click_tab", []))):
         for item in ([targets] if isinstance(targets, str) else targets):
             lines.append(f'{scope}.get_by_role({json.dumps(role_name)}, name={json.dumps(item)}).click()')
     if node.get("press"):

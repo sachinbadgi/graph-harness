@@ -1,0 +1,181 @@
+domain: "AyurvedaWhat"
+
+nodes:
+  - id: Req_KgHealthAndSearch
+    type: Requirement
+
+  - id: Req_KgNeighborhood
+    type: Requirement
+
+  - id: Req_DravyagunaListAndEvaluate
+    type: Requirement
+
+  - id: Gate_ChikitsaConvergence
+    type: ConvergenceGate
+
+  - id: Rule_ChikitsaContraindication
+    type: Rule
+
+  - id: Req_SanskritIngestAndStaged
+    type: Requirement
+
+  - id: Req_CuratorApproveTriple
+    type: Requirement
+
+  - id: Req_CuratorRejectTriple
+    type: Requirement
+
+  - id: Req_ExportCypherAndTurtle
+    type: Requirement
+
+  - id: Rule_RbacPractitionerBlocked
+    type: Rule
+
+  - id: Rule_RbacScholarBlockedOnCurator
+    type: Rule
+
+  - id: Rule_AuthAnonymousBlocked
+    type: Rule
+
+  - id: Rule_LifecycleCurationBarriers
+    type: Rule
+
+  - id: Req_UiWorkbenchViews
+    type: Requirement
+
+edges:
+  - source: Req_DravyagunaListAndEvaluate
+    target: Gate_ChikitsaConvergence
+    relation: ENFORCES
+
+  - source: Gate_ChikitsaConvergence
+    target: Rule_ChikitsaContraindication
+    relation: REQUIRES
+
+bindings:
+  - what_id: Req_KgHealthAndSearch
+    how_targets: ["How_ApiHealth", "How_ApiKgSearch"]
+    channel: api
+    policy: all_variants
+    invariant:
+      expect_status: 200
+
+  - what_id: Req_KgNeighborhood
+    how_targets: ["How_ApiKgSearch", "How_ApiKgNeighborhood"]
+    channel: api
+    policy: any_how
+    invariant:
+      expect_status: 200
+      assert_payload:
+        center: "dravya:haridra"
+
+  - what_id: Req_DravyagunaListAndEvaluate
+    how_targets: ["How_ApiDravyagunaList", "How_ApiDravyagunaEvaluate"]
+    channel: api
+    policy: all_variants
+    invariant:
+      expect_status: 200
+
+  - what_id: Gate_ChikitsaConvergence
+    how_targets: ["How_ApiDravyagunaEvaluate", "How_ApiChikitsaAdvise"]
+    channel: api
+    policy: any_how
+    invariant:
+      expect_status: 200
+      assert_payload:
+        convergence_gate.is_satisfied: true
+
+  - what_id: Rule_ChikitsaContraindication
+    how_targets: ["How_ApiDravyagunaEvaluate", "How_ApiChikitsaContraindication"]
+    channel: api
+    policy: any_how
+    invariant:
+      expect_status: 200
+      assert_payload:
+        convergence_gate.is_safe: false
+
+  - what_id: Req_SanskritIngestAndStaged
+    how_targets: ["Role_Scholar", "How_ApiSanskritIngest", "How_ApiSanskritStaged"]
+    channel: api
+    policy: any_how
+    invariant:
+      expect_status: 200
+
+  - what_id: Req_CuratorApproveTriple
+    how_targets: ["Role_Curator", "How_ApiSanskritIngest", "How_ApiSanskritApprove"]
+    channel: api
+    policy: any_how
+    invariant:
+      expect_status: 200
+      assert_payload:
+        status: "VERIFIED"
+
+  - what_id: Req_CuratorRejectTriple
+    how_targets: ["Role_Curator", "How_ApiSanskritIngest", "How_ApiSanskritReject"]
+    channel: api
+    policy: any_how
+    invariant:
+      expect_status: 200
+      assert_payload:
+        status: "REJECTED"
+
+  - what_id: Req_ExportCypherAndTurtle
+    how_targets: ["How_ApiSanskritApprove", "How_ApiExportCypher", "How_ApiExportTurtle"]
+    channel: api
+    policy: all_variants
+    invariant:
+      expect_status: 200
+
+  - what_id: Rule_RbacPractitionerBlocked
+    how_targets:
+      - "Role_Practitioner"
+      - "How_ApiSanskritIngest"
+      - "How_ApiSanskritApprove"
+      - "How_ApiSanskritReject"
+    channel: api
+    policy: all_variants
+    invariant:
+      expect_status: 403
+
+  - what_id: Rule_RbacScholarBlockedOnCurator
+    how_targets:
+      - "Role_Scholar"
+      - "How_ApiSanskritApprove"
+      - "How_ApiSanskritReject"
+    channel: api
+    policy: all_variants
+    invariant:
+      expect_status: 403
+
+  - what_id: Rule_AuthAnonymousBlocked
+    how_targets:
+      - "Role_Anonymous"
+      - "How_ApiSanskritIngest"
+      - "How_ApiSanskritApprove"
+      - "How_ApiSanskritReject"
+    channel: api
+    policy: all_variants
+    invariant:
+      expect_status: 401
+
+  - what_id: Rule_LifecycleCurationBarriers
+    how_targets:
+      - "How_ApiSanskritApprove_VERIFIED_Blocked"
+      - "How_ApiSanskritApprove_REJECTED_Blocked"
+      - "How_ApiSanskritReject_VERIFIED_Blocked"
+      - "How_ApiSanskritReject_REJECTED_Blocked"
+    channel: api
+    policy: all_variants
+    invariant:
+      expect_status: 200
+
+  - what_id: Req_UiWorkbenchViews
+    how_targets:
+      - "How_UiKgExplorer"
+      - "How_UiDravyaguna"
+      - "How_UiChikitsa"
+      - "How_UiSanskrit"
+    channel: ui
+    policy: all_variants
+    invariant:
+      expect_text: "Ayurveda Knowledge Graph Workbench"
