@@ -4,6 +4,11 @@ from symphony_svts.ayurveda.ayurjnanam import (
     AyurvedaOntologyIndex,
     validate_ayurveda_ref,
 )
+from symphony_svts.ayurveda.dravyaguna import (
+    DoshaEffect,
+    DravyagunaEvaluator,
+    DravyaProfile,
+)
 from symphony_svts.ayurveda.sanskrit import (
     EpistemicType,
     SanskritPipeline,
@@ -141,3 +146,104 @@ def test_sanskrit_pipeline_edge_cases_and_grounding_gate():
     )
     assert bad_pred.grounded is False
     assert any(err.startswith("disallowed_predicate:") for err in bad_pred.validation_errors)
+
+
+def test_dravyaguna_rgvv_and_dosha_karma():
+    evaluator = DravyagunaEvaluator()
+    profile = DravyaProfile(
+        id="dravya:guduci",
+        name="Guduchi",
+        rasas=("Tikta", "Kashaya"),
+        gunas=("Laghu", "Snigdha"),
+        virya="Ushna",
+        vipaka="Madhura",
+        dosha_karma={"Vata": -1, "Pitta": -1, "Kapha": -1},
+    )
+    score = evaluator.evaluate(profile)
+    assert score.tridosha_balancing is True
+    assert score.net_effect["Pitta"] == DoshaEffect.PACIFIES
+
+
+def test_dravyaguna_edge_cases_and_formulation():
+    evaluator = DravyagunaEvaluator()
+
+    # Inferred RGVV scoring without explicit dosha_karma (Shunthi-like warming profile)
+    shunthi = DravyaProfile(
+        id="dravya:shunthi",
+        name="Shunthi",
+        rasas=("Katu",),
+        gunas=("Laghu", "Snigdha"),
+        virya="Ushna",
+        vipaka="Madhura",
+        phytochemicals=("gingerol", "shogaol"),
+        protein_targets=("TRPV1", "COX2"),
+    )
+    shunthi_score = evaluator.evaluate(shunthi)
+    # Katu (+1,+1,-1) + Laghu (+1,0,-1) + Snigdha (-1,+1,+1) + Ushna (-1,+1,-1) + Madhura (-1,-1,+1)
+    assert shunthi_score.net_scores == {"Vata": -1, "Pitta": 2, "Kapha": -1}
+    assert shunthi_score.net_effect["Vata"] == DoshaEffect.PACIFIES
+    assert shunthi_score.net_effect["Pitta"] == DoshaEffect.AGGRAVATES
+    assert shunthi_score.net_effect["Kapha"] == DoshaEffect.PACIFIES
+    assert shunthi_score.tridosha_balancing is False
+    assert shunthi_score.thermal_potency == "Ushna"
+    assert shunthi_score.post_digestive_effect == "Madhura"
+    assert shunthi_score.phytochemical_count == 2
+    assert shunthi_score.target_count == 2
+
+    # Invalid and empty Rasa/Guna/Virya/Vipaka handling
+    empty_profile = DravyaProfile(
+        id="dravya:unknown",
+        name="Unknown",
+        rasas=("", "InvalidRasa"),
+        gunas=("UnknownGuna",),
+        virya="InvalidVirya",
+        vipaka="",
+    )
+    empty_score = evaluator.evaluate(empty_profile)
+    assert empty_score.net_scores == {"Vata": 0, "Pitta": 0, "Kapha": 0}
+    assert all(eff == DoshaEffect.NEUTRAL for eff in empty_score.net_effect.values())
+    assert empty_score.tridosha_balancing is False
+    assert empty_score.thermal_potency == "Unknown"
+    assert empty_score.post_digestive_effect == "Unknown"
+
+    # Multi-herb formulation aggregation (Triphala-style balancing)
+    amalaki = DravyaProfile(
+        id="dravya:amalaki",
+        name="Amalaki",
+        rasas=("Amla", "Madhura", "Tikta", "Kashaya"),
+        gunas=("Laghu", "Ruksha"),
+        virya="Shita",
+        vipaka="Madhura",
+        dosha_karma={"Vata": -1, "Pitta": -1, "Kapha": 0},
+        phytochemicals=("ascorbic_acid", "gallic_acid"),
+        protein_targets=("NFKB1", "COX2"),
+    )
+    bibhitaki = DravyaProfile(
+        id="dravya:bibhitaki",
+        name="Bibhitaki",
+        rasas=("Kashaya",),
+        gunas=("Ruksha", "Laghu"),
+        virya="Ushna",
+        vipaka="Madhura",
+        dosha_karma={"Vata": 0, "Pitta": -1, "Kapha": -1},
+        phytochemicals=("gallic_acid", "ellagic_acid"),
+        protein_targets=("PPARG",),
+    )
+    yoga = evaluator.evaluate_formulation([shunthi, amalaki, bibhitaki], name="Trikatu Amalaki Yoga")
+    assert yoga.dravya_id == "yoga:trikatu_amalaki_yoga"
+    assert yoga.net_scores == {"Vata": -2, "Pitta": 0, "Kapha": -2}
+    assert yoga.net_effect["Vata"] == DoshaEffect.PACIFIES
+    assert yoga.net_effect["Pitta"] == DoshaEffect.NEUTRAL
+    assert yoga.net_effect["Kapha"] == DoshaEffect.PACIFIES
+    assert yoga.tridosha_balancing is False
+    assert yoga.thermal_potency == "Balanced"
+    assert yoga.post_digestive_effect == "Madhura"
+    assert yoga.phytochemical_count == 5
+    assert yoga.target_count == 4
+
+    # Empty formulation
+    empty_yoga = evaluator.evaluate_formulation([])
+    assert empty_yoga.dravya_id == "yoga:yoga"
+    assert empty_yoga.net_scores == {"Vata": 0, "Pitta": 0, "Kapha": 0}
+    assert empty_yoga.tridosha_balancing is False
+
