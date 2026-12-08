@@ -14,9 +14,11 @@ from symphony_svts.ayurveda.dravyaguna import (
     DravyagunaEvaluator,
     DravyaProfile,
 )
+from symphony_svts.ayurveda.kg import AyurvedaKnowledgeGraph
 from symphony_svts.ayurveda.sanskrit import (
     EpistemicType,
     SanskritPipeline,
+    StagedTriple,
     to_slp1,
 )
 
@@ -366,4 +368,118 @@ def test_chikitsa_edge_cases_safe_caution_patient_conditions_and_anupana():
     assert sp_adv.contraindication == ContraindicationStatus.CAUTION
     assert sp_adv.prakriti_compatible is False
     assert len(sp_adv.warnings) >= 1
+
+
+def test_kg_hydration_traversal_and_cypher_rdf_export(tmp_path):
+    with AyurvedaKnowledgeGraph(db_path=str(tmp_path / "ayurveda.db")) as kg:
+        kg.bootstrap_seed()
+        hood = kg.neighborhood("dravya:guduci", depth=1)
+        assert len(hood["nodes"]) >= 3
+        assert len(hood["edges"]) >= 2
+        cypher = kg.export_cypher()
+        assert "MERGE" in cypher and "dravya:guduci" in cypher
+        ttl = kg.export_turtle()
+        assert "@prefix ayur:" in ttl
+
+
+def test_kg_search_staging_lifecycle_paths_and_jsonld(tmp_path):
+    db_file = tmp_path / "ayurveda_edge.db"
+    kg = AyurvedaKnowledgeGraph(db_path=str(db_file))
+
+    first_boot = kg.bootstrap_seed()
+    second_boot = kg.bootstrap_seed()
+    assert first_boot["nodes_added"] > 0
+    assert second_boot["nodes_added"] == 0
+    assert second_boot["edges_added"] == 0
+
+    # search() including synonym match "Amrita" -> dravya:guduci
+    syn_hits = kg.search("Amrita")
+    assert len(syn_hits) >= 1
+    assert syn_hits[0]["id"] == "dravya:guduci"
+    dravya_hits = kg.search("Tinospora", entity_type="Dravya")
+    assert any(hit["id"] == "dravya:guduci" for hit in dravya_hits)
+
+    # Missing node neighborhood returns empty nodes/edges
+    missing_hood = kg.neighborhood("dravya:nonexistent", depth=2)
+    assert missing_hood == {"center": "dravya:nonexistent", "nodes": [], "edges": []}
+
+    # stage_triple -> approve_staged_triple -> neighborhood
+    staged_id = kg.stage_triple(
+        StagedTriple(
+            subject_id="dravya:guduci",
+            predicate="EXHIBITS_KARMA",
+            object_id="karma:rasayana",
+            epistemic_type=EpistemicType.DOCTRINAL_IDENTITY,
+            provenance_uri="bhavaprakasha:guducyadivarga:1.8:1:0",
+            confidence=0.95,
+            grounded=True,
+        )
+    )
+    kg.add_node({"id": "karma:rasayana", "type": "Karma", "name": "Rasayana"})
+    assert any(item["id"] == staged_id and item["status"] == "STAGED" for item in kg.list_staged("STAGED"))
+
+    approved = kg.approve_staged_triple(staged_id)
+    assert approved["status"] == "VERIFIED"
+    hood = kg.neighborhood("dravya:guduci", depth=1)
+    assert any(
+        e["source"] == "dravya:guduci"
+        and e["relation"] == "EXHIBITS_KARMA"
+        and e["target"] == "karma:rasayana"
+        for e in hood["edges"]
+    )
+
+    # reject_staged_triple
+    rejected_id = kg.stage_triple(
+        {
+            "subject_id": "dravya:guduci",
+            "predicate": "CONTRAINDICATED_IN",
+            "object_id": "roga:jvara",
+            "provenance_uri": "test:1",
+            "confidence": 0.2,
+            "grounded": False,
+        }
+    )
+    rejected = kg.reject_staged_triple(rejected_id, reason="Contradicts classical indication")
+    assert rejected["status"] == "REJECTED"
+    assert rejected["rejection_reason"] == "Contradicts classical indication"
+    assert any(item["id"] == rejected_id for item in kg.list_staged("REJECTED"))
+
+    # nidana_chikitsa_paths & stats
+    paths = kg.nidana_chikitsa_paths("roga:jvara")
+    assert any(
+        p[0] == "nidana:agnimandya_nidana" and "roga:jvara" in p and "dravya:guduci" in p
+        for p in paths
+    )
+    lakshana_paths = kg.nidana_chikitsa_paths("lakshana:santapa")
+    assert len(lakshana_paths) >= 1
+
+    st = kg.stats()
+    assert st["nodes"] >= 30
+    assert st["edges"] >= 30
+    assert st["verified"] == 1
+    assert st["rejected"] == 1
+    assert st["staged"] == 0
+    assert st["provenance"] >= 1
+
+    # export_jsonld()
+    jsonld = kg.export_jsonld()
+    assert "@context" in jsonld
+    assert "@graph" in jsonld
+    assert any(node["@id"] == "dravya:guduci" for node in jsonld["@graph"])
+
+    # Duplicate add_edge is idempotent and does not duplicate provenance
+    prov_before = kg.stats()["provenance"]
+    kg.add_edge(
+        "dravya:guduci",
+        "EXHIBITS_KARMA",
+        "karma:rasayana",
+        provenance={"provenance_uri": "dup:test"},
+    )
+    assert kg.stats()["provenance"] == prov_before
+
+    # Re-opening persisted DB preserves nodes and approved edges
+    kg.close()
+    with AyurvedaKnowledgeGraph(db_path=str(db_file)) as reloaded:
+        reloaded_hood = reloaded.neighborhood("dravya:guduci", depth=1)
+        assert any(e["target"] == "karma:rasayana" for e in reloaded_hood["edges"])
 
