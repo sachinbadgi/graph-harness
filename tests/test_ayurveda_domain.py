@@ -4,6 +4,11 @@ from symphony_svts.ayurveda.ayurjnanam import (
     AyurvedaOntologyIndex,
     validate_ayurveda_ref,
 )
+from symphony_svts.ayurveda.chikitsa import (
+    ChikitsaReasoner,
+    ClinicalCase,
+    ContraindicationStatus,
+)
 from symphony_svts.ayurveda.dravyaguna import (
     DoshaEffect,
     DravyagunaEvaluator,
@@ -246,4 +251,119 @@ def test_dravyaguna_edge_cases_and_formulation():
     assert empty_yoga.dravya_id == "yoga:yoga"
     assert empty_yoga.net_scores == {"Vata": 0, "Pitta": 0, "Kapha": 0}
     assert empty_yoga.tridosha_balancing is False
+
+
+def test_chikitsa_nidana_chain_and_apathya_contraindication():
+    reasoner = ChikitsaReasoner()
+    case = ClinicalCase(
+        prakriti="Pitta",
+        aggravated_doshas=("Pitta",),
+        lakshanas=("Daha", "Jvara"),
+        candidate_dravya="dravya:maricha",
+        dravya_virya="Ushna",
+        apathya_conditions=("Pitta-vriddhi", "Amlapitta"),
+    )
+    advisory = reasoner.evaluate_case(case)
+    assert advisory.contraindication == ContraindicationStatus.CONTRAINDICATED
+    assert len(advisory.warnings) >= 1
+    assert advisory.prakriti_compatible is False
+    assert len(advisory.chain) == 6
+    assert advisory.chain[0].startswith("Nidana:")
+    assert advisory.chain[-1].startswith("Anupana:")
+
+
+def test_chikitsa_edge_cases_safe_caution_patient_conditions_and_anupana():
+    reasoner = ChikitsaReasoner()
+
+    # SAFE case: Guduchi (Ushna virya, but Pitta-pacifying dosha_karma) in Pitta case
+    safe_case = ClinicalCase(
+        prakriti="Pitta",
+        aggravated_doshas=("Pitta",),
+        nidanas=("Atapa-sevana", "Katu-ahara"),
+        samprapti="Pitta-prakopa in Amashaya",
+        lakshanas=("Jvara", "Daha"),
+        roga="Jvara",
+        candidate_dravya="dravya:guduci",
+        dravya_virya="Ushna",
+        dravya_dosha_karma={"Vata": -1, "Pitta": -1, "Kapha": -1},
+    )
+    safe_adv = reasoner.evaluate_case(safe_case)
+    assert safe_adv.contraindication == ContraindicationStatus.SAFE
+    assert safe_adv.warnings == ()
+    assert safe_adv.prakriti_compatible is True
+    assert "Milk" in safe_adv.recommended_anupana or "Honey" in safe_adv.recommended_anupana
+    assert safe_adv.chain == (
+        "Nidana: Atapa-sevana, Katu-ahara",
+        "Samprapti: Pitta-prakopa in Amashaya",
+        "Lakshana: Jvara, Daha",
+        "Roga: Jvara",
+        "Dravya: dravya:guduci",
+        f"Anupana: {safe_adv.recommended_anupana}",
+    )
+
+    # CAUTION case: Shita virya with Vata aggravation (without Vata-pacifying karma)
+    caution_case = ClinicalCase(
+        prakriti="Vata",
+        aggravated_doshas=("Vata",),
+        lakshanas=("Sandhishula",),
+        candidate_dravya="dravya:amalaki",
+        dravya_virya="Shita",
+        dravya_dosha_karma={"Vata": 0, "Pitta": -1, "Kapha": 0},
+    )
+    caution_adv = reasoner.evaluate_case(caution_case)
+    assert caution_adv.contraindication == ContraindicationStatus.CAUTION
+    assert len(caution_adv.warnings) >= 1
+    assert caution_adv.prakriti_compatible is False
+    assert caution_adv.recommended_anupana == "Warm Water (Ushnodaka)"
+
+    # patient_conditions apathya match -> CONTRAINDICATED
+    patient_cond_case = ClinicalCase(
+        prakriti="Kapha",
+        aggravated_doshas=("Kapha",),
+        candidate_dravya="dravya:shunthi",
+        dravya_virya="Ushna",
+        apathya_conditions=("Garbhini", "Raktapitta"),
+        patient_conditions=("Garbhini",),
+        anupana="Madhu",
+    )
+    pc_adv = reasoner.evaluate_case(patient_cond_case)
+    assert pc_adv.contraindication == ContraindicationStatus.CONTRAINDICATED
+    assert any("Garbhini" in w for w in pc_adv.warnings)
+    assert pc_adv.recommended_anupana == "Madhu"
+
+    # lakshanas & roga apathya match -> CONTRAINDICATED
+    lakshana_roga_case = ClinicalCase(
+        prakriti="Kapha",
+        lakshanas=("Atisara",),
+        roga="Raktapitta",
+        candidate_dravya="dravya:haritaki",
+        apathya_conditions=("Atisara", "Raktapitta"),
+    )
+    lr_adv = reasoner.evaluate_case(lakshana_roga_case)
+    assert lr_adv.contraindication == ContraindicationStatus.CONTRAINDICATED
+    assert any("lakshana 'Atisara'" in w for w in lr_adv.warnings)
+    assert any("roga 'Raktapitta'" in w for w in lr_adv.warnings)
+
+    # dravya_dosha_karma prakriti aggravation -> CAUTION
+    karma_aggravation_case = ClinicalCase(
+        prakriti="Vata-Pitta",
+        candidate_dravya="dravya:maricha",
+        dravya_dosha_karma={"Vata": 0, "Pitta": 1, "Kapha": -1},
+    )
+    ka_adv = reasoner.evaluate_case(karma_aggravation_case)
+    assert ka_adv.contraindication == ContraindicationStatus.CAUTION
+    assert ka_adv.prakriti_compatible is False
+    assert any("aggravates 'Pitta'" in w for w in ka_adv.warnings)
+
+    # Shita virya with non-aggravated Kapha prakriti -> CAUTION with warning (consistent state)
+    shita_prakriti_case = ClinicalCase(
+        prakriti="Kapha",
+        candidate_dravya="dravya:shatavari",
+        dravya_virya="Shita",
+        dravya_dosha_karma={"Vata": -1, "Pitta": -1, "Kapha": 0},
+    )
+    sp_adv = reasoner.evaluate_case(shita_prakriti_case)
+    assert sp_adv.contraindication == ContraindicationStatus.CAUTION
+    assert sp_adv.prakriti_compatible is False
+    assert len(sp_adv.warnings) >= 1
 
