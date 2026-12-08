@@ -483,3 +483,91 @@ def test_kg_search_staging_lifecycle_paths_and_jsonld(tmp_path):
         reloaded_hood = reloaded.neighborhood("dravya:guduci", depth=1)
         assert any(e["target"] == "karma:rasayana" for e in reloaded_hood["edges"])
 
+
+def test_dispatcher_and_2i_safety_gate():
+    from symphony_svts.ayurveda import (
+        AyurvedaInvariantComposer,
+        AyurvedaStandardDispatcher,
+        StandardType,
+    )
+
+    d = AyurvedaStandardDispatcher()
+    assert d.route_node({"type": "Dravya"}) == StandardType.DRAVYAGUNA
+    assert d.route_node({"type": "Shloka"}) == StandardType.SANSKRIT_NLP
+    composer = AyurvedaInvariantComposer()
+    gate = composer.evaluate_2i_chikitsa_gate(
+        case=ClinicalCase(
+            prakriti="Pitta",
+            aggravated_doshas=("Pitta",),
+            lakshanas=("Jvara",),
+            candidate_dravya="dravya:guduci",
+            dravya_virya="Ushna",
+            apathya_conditions=(),
+        ),
+        profile=DravyaProfile(
+            id="dravya:guduci",
+            name="Guduchi",
+            rasas=("Tikta",),
+            gunas=("Laghu",),
+            virya="Ushna",
+            vipaka="Madhura",
+            dosha_karma={"Vata": -1, "Pitta": -1, "Kapha": -1},
+        ),
+    )
+    assert gate.is_safe is True
+    assert gate.is_satisfied is True
+    assert gate.tridosha_balancing is True
+    assert gate.contraindication == ContraindicationStatus.SAFE
+
+
+def test_dispatcher_and_2i_safety_gate_edge_cases():
+    import pytest
+
+    from symphony_svts.ayurveda import (
+        AyurvedaInvariantComposer,
+        AyurvedaStandardDispatcher,
+        StandardType,
+    )
+
+    d = AyurvedaStandardDispatcher()
+
+    # standard_ref routing (AYUR:*, MeSH:*, DOID:*)
+    assert d.route_node({"standard_ref": "AYUR:DRAVYA:GUDUCI"}) == StandardType.AYURJNANAM
+    assert d.route_node({"standard_ref": "MeSH:D003371"}) == StandardType.AYURJNANAM
+    assert d.route_node({"standard_ref": "DOID:0050117"}) == StandardType.AYURJNANAM
+
+    # Explicit standard & remaining node types
+    assert d.route_node({"standard": "CHIKITSA", "type": "Dravya"}) == StandardType.CHIKITSA
+    assert d.route_node({"type": "Nidana"}) == StandardType.CHIKITSA
+    assert d.route_node({"type": "KnowledgeGraph"}) == StandardType.KNOWLEDGE_GRAPH
+    assert d.route_node({"type": "UnknownType"}) == StandardType.AYURJNANAM
+
+    # strict=True raises ValueError on unknown node type
+    with pytest.raises(ValueError, match="Unknown node standard"):
+        d.route_node({"type": "UnknownType"}, strict=True)
+
+    # 2i gate returning is_safe=False / is_satisfied=False on contraindicated case
+    composer = AyurvedaInvariantComposer()
+    contraindicated_gate = composer.evaluate_2i_chikitsa_gate(
+        case=ClinicalCase(
+            prakriti="Pitta",
+            aggravated_doshas=("Pitta",),
+            lakshanas=("Daha", "Amlapitta"),
+            apathya_conditions=("Pitta-vriddhi", "Amlapitta"),
+        ),
+        profile=DravyaProfile(
+            id="dravya:maricha",
+            name="Maricha",
+            rasas=("Katu",),
+            gunas=("Laghu", "Tikshna"),
+            virya="Ushna",
+            vipaka="Katu",
+        ),
+    )
+    assert contraindicated_gate.is_safe is False
+    assert contraindicated_gate.is_satisfied is False
+    assert contraindicated_gate.contraindication == ContraindicationStatus.CONTRAINDICATED
+    assert contraindicated_gate.tridosha_balancing is False
+    assert len(contraindicated_gate.warnings) >= 1
+    assert any("dravya:maricha" in step for step in contraindicated_gate.chain)
+
