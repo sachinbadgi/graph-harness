@@ -10,6 +10,7 @@ from symphony_svts.solver import TopologyPattern, TopologySkeleton
 CORE_WHAT_TYPES: Set[str] = {"Requirement", "Rule", "BusinessEntity", "ConvergenceGate", "AlertBarrier"}
 WHAT_TYPES: Set[str] = CORE_WHAT_TYPES | {"ServiceDomain", "ContractState", "ControlRecord", "ContractEvent", "ReferenceData", "EligibilityRule"}
 HOW_TYPES: Set[str] = {"AuthSessionState", "ScreenState", "ViewState", "ModalState", "ApiEndpointState", "Endpoint", "ExternalService", "Role", "BatchJobState", "AsyncQueueState"}
+CODE_HOW_TYPES: Set[str] = {"ArchModule", "TechStackGuard", "DesignPatternCheck", "StructuralBudget"}
 HOW_EDGE_COSTS: Dict[str, float] = {"ApiCallEdge": 1.0, "GuardEdge": 0.0, "EnvMutationEdge": 5.0, "UiActionEdge": 10.0}
 
 
@@ -37,6 +38,8 @@ def _skeleton_channel(skel: TopologySkeleton) -> str:
 
 
 def _ob_keys(b: BindingModel, coverage: str = "edge") -> Set[Tuple[str, str, str]]:
+    if b.channel == "code":
+        return set()
     ch = "*" if (b.policy == "any_how" and coverage != "full") else b.channel
     return {(b.what_id, t, ch) for t in b.how_targets} if b.policy == "all_variants" else {(b.what_id, "*", ch)}
 
@@ -83,7 +86,7 @@ def minimize_dual_tests(
         gain_matched = [b for b in matched if _ob_keys(b, coverage) & gain]
         invs = [b.invariant for b in gain_matched if b.invariant and not b.inputs]
         if invs:
-            best.answer_set["merged_invariants"] = invs
+            best.answer_set.setdefault("merged_invariants", []).extend(invs)
         what_cases = [{"inputs": b.inputs, "invariant": b.invariant} for b in gain_matched if b.inputs]
         if what_cases:
             best.answer_set["what_cases"] = what_cases

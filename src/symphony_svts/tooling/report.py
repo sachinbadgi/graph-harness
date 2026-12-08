@@ -54,7 +54,7 @@ def compute_dual_coverage(spec: DomainSpec, skeletons: List[TopologySkeleton], o
     unsat = [
         {"what_id": b.what_id, "channel": b.channel, "how_targets": b.how_targets}
         for b in spec.bindings
-        if not (_ob_keys(b) <= set().union(*(match_binding(b, s) for s in skeletons)))
+        if b.channel != "code" and not (_ob_keys(b) <= set().union(*(match_binding(b, s) for s in skeletons)))
     ]
     how_nodes, how_edges = set(g_how.nodes()), set(g_how.edges())
     cov_nodes = {n for s in skeletons for n in s.path} & how_nodes
@@ -64,7 +64,7 @@ def compute_dual_coverage(spec: DomainSpec, skeletons: List[TopologySkeleton], o
     rbac_pairs = {(r, ep) for r in roles for ep in restricted}
     rbac_cov = ({(n.get("role") or n["id"], ep["id"]) for s in skeletons for n in s.step_nodes if n.get("type") == "Role" for ep in s.step_nodes}
                 | {(e["actor"], e["target"]) for s in skeletons for e in s.step_edges if e.get("actor")}) & rbac_pairs
-    n_b, n_n, n_e, n_r = len(spec.bindings), len(how_nodes), len(how_edges), len(rbac_pairs)
+    n_b, n_n, n_e, n_r = sum(1 for b in spec.bindings if b.channel != "code"), len(how_nodes), len(how_edges), len(rbac_pairs)
     ui_edges = {(u, v) for u, v, d in g_how.edges(data=True) if d.get("edge_type") == "UiActionEdge"}
     anon_roles = [n.get("role") or n["id"] for n in spec.nodes if n.get("type") == "Role" and str(n.get("role", "")).upper() == "ANONYMOUS"]
     auth_pairs = {(r, ep) for r in anon_roles for ep in restricted}

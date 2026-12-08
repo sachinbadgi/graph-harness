@@ -1,11 +1,15 @@
 """Developer tooling: Multi-story conflict linter and IDE JSON Schema generator."""
 
+import ast
+import importlib
 import json
 from pathlib import Path
+import sys
 from typing import Any, Dict, List
+from pytest_archon import archrule
 import yaml
 
-from symphony_svts.dual_graph import HOW_TYPES, WHAT_TYPES
+from symphony_svts.dual_graph import CODE_HOW_TYPES, HOW_TYPES, WHAT_TYPES
 from symphony_svts.finance.fibo import load_fibo_directory, validate_fibo_ref
 from symphony_svts.schema import DomainSpec, _CONFLICT_KEYS
 
@@ -63,11 +67,14 @@ def lint_spec_directory(directory: str, pattern: str = "**/*.yaml", strict_compl
                         errors.append(f"{path}: Node '{nid}' conflicts on '{k}' ({seen[nid][k]!r} in {sources[nid]} vs {n[k]!r})")
                 seen[nid] = {**seen[nid], **n}
             ntype = n.get("type")
-            if path.stem.startswith("how") and ntype in WHAT_TYPES:
+            layer = str(raw.get("layer") or "").lower()
+            is_how = layer == "how" or (not layer and path.stem.startswith("how"))
+            is_what = layer == "what" or (not layer and path.stem.startswith("what"))
+            if is_how and ntype in WHAT_TYPES:
                 errors.append(f"{path}: What node '{nid}' ({ntype}) in how spec")
-            elif path.stem.startswith("what") and ntype in HOW_TYPES:
+            elif is_what and ntype in HOW_TYPES:
                 errors.append(f"{path}: How node '{nid}' ({ntype}) in what spec")
-            if path.stem.startswith("how") and any(k in n for k in ("assert_payload", "expect_text", "expect_alert")):
+            if is_how and any(k in n for k in ("assert_payload", "expect_text", "expect_alert")):
                 errors.append(f"{path}: How node '{nid}' embeds What assertion key")
             if n.get("standard_ref") and str(n.get("standard", "FIBO")).upper() == "FIBO" and fibo_dir.is_dir():
                 if fibo_idx is None:
@@ -80,6 +87,32 @@ def lint_spec_directory(directory: str, pattern: str = "**/*.yaml", strict_compl
     return errors
 
 
+def validate_code_how(spec: DomainSpec, repo_root: str = ".") -> List[str]:
+    """Validates ArchModule, TechStackGuard, DesignPatternCheck, StructuralBudget, and custom adapters."""
+    root, errs = Path(repo_root).resolve(), []
+    if str(root) not in sys.path: sys.path.insert(0, str(root))
+    for n in spec.nodes:
+        nid, nt = n["id"], n.get("type")
+        if n.get("adapter"):
+            mod, fn = n["adapter"].split(":", 1); errs.extend(getattr(importlib.import_module(mod), fn)(n, root, spec))
+        elif nt in ("ArchModule", "TechStackGuard"):
+            r = archrule(nid).match(n["module"])
+            r = r.may_import(*n["may_import"]) if n.get("may_import") else r
+            r = r.should_not_import(*n["should_not_import"]) if n.get("should_not_import") else r
+            try: r.check(n.get("root_package") or n["module"].split(".")[0])
+            except AssertionError as exc: errs.append(f"{nid}: {exc}")
+        elif nt == "DesignPatternCheck":
+            src = (root / n["file"]).read_text(encoding="utf-8"); tree = ast.parse(src); cls = [c for c in ast.walk(tree) if isinstance(c, ast.ClassDef)]
+            calls = {c.func.attr if isinstance(c.func, ast.Attribute) else getattr(c.func, "id", "") for c in ast.walk(tree) if isinstance(c, ast.Call)}
+            refs = list(n.get("required_refs", [])) + ([b.what_id for b in spec.bindings if b.channel == "code" and nid in b.how_targets] if n.get("enforce_what_refs") else [])
+            miss = [f"class {c}" for c in n.get("required_classes", []) if c not in {x.name for x in cls}] + [f"base {b}" for b in n.get("required_base_classes", []) if b not in {x.id if isinstance(x, ast.Name) else getattr(x, "attr", "") for c in cls for x in c.bases}] + [f"call {k}" for k in n.get("required_calls", []) if k not in calls] + [f"ref {r}" for r in refs if r not in src]
+            if miss: errs.append(f"{nid}: missing {', '.join(miss)}")
+        elif nt == "StructuralBudget":
+            loc = sum(1 for f in root.glob(n["glob"]) for l in f.read_text(encoding="utf-8").splitlines() if l.strip() and not l.strip().startswith("#"))
+            if loc >= int(n["max_loc"]): errs.append(f"{nid}: {loc} >= {n['max_loc']} LOC")
+    return errs
+
+
 def generate_json_schema(spec: DomainSpec, out_path: str = "build/spec-schema.json", include_node_enums: bool = True) -> Path:
     """Emits full Pydantic v2 DomainSpec JSON Schema with What/How node types, node IDs, and relation enums."""
     node_ids = sorted({n["id"] for n in spec.nodes})
@@ -87,7 +120,7 @@ def generate_json_schema(spec: DomainSpec, out_path: str = "build/spec-schema.js
     what_ids = sorted({n["id"] for n in spec.nodes if n.get("type") in WHAT_TYPES})
     relations = sorted({e.get("relation", "TRANSITIONS_TO") for e in spec.edges} | {"TRANSITIONS_TO", "BLOCKED_BY", "CALLS_API", "REQUIRES", "ENFORCES"})
     schema = DomainSpec.model_json_schema()
-    schema["properties"]["nodes"]["items"] = {"type": "object", "required": ["id", "type"], "properties": {"id": {"type": "string"}, "type": {"type": "string", "enum": sorted(WHAT_TYPES | HOW_TYPES)}}}
+    schema["properties"]["nodes"]["items"] = {"type": "object", "required": ["id", "type"], "properties": {"id": {"type": "string"}, "type": {"type": "string", "enum": sorted(WHAT_TYPES | HOW_TYPES | CODE_HOW_TYPES)}}}
     edge_props: Dict[str, Any] = {"source": {"type": "string"}, "target": {"type": "string"}, "relation": {"type": "string", "enum": relations}}
     if include_node_enums and node_ids:
         edge_props["source"]["enum"] = node_ids
