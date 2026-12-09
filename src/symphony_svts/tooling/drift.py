@@ -97,4 +97,6 @@ def detect_schema_boundary_gaps(spec: DomainSpec, openapi: Dict[str, Any]) -> Di
     return {"missing_error_codes": missing_codes, "missing_schema_boundaries": missing_bounds, "missing_ui_fields": missing_ui, "missing_response_fields": missing_resp, "total_contract_checks": total_checks, "covered_contract_checks": max(0, total_checks - gap_cnt), "has_gaps": bool(gap_cnt or missing_ui)}
 
 
-__all__ = ["detect_openapi_drift", "detect_schema_boundary_gaps"]
+from symphony_svts.reverse.bridge import detect_ast_drift
+
+__all__ = ["detect_ast_drift", "detect_openapi_drift", "detect_schema_boundary_gaps"]

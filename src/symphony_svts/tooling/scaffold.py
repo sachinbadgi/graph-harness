@@ -31,6 +31,9 @@ def scaffold_from_openapi(
     return spec
 
 
+from symphony_svts.reverse.bridge import scaffold_from_codebase  # noqa: E402,F401
+
+
 def scaffold_what_from_how(how_spec: DomainSpec, out_path: Optional[str] = None, domain: str = "ScaffoldedWhat") -> DomainSpec:
     """Generates a starter What graph + BindingModels covering all non-Role How targets."""
     targets = [n for n in how_spec.nodes if n.get("type", "ViewState") != "Role"]
@@ -42,3 +45,6 @@ def scaffold_what_from_how(how_spec: DomainSpec, out_path: Optional[str] = None,
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_text(yaml.safe_dump(spec.model_dump(exclude_none=True), sort_keys=False), encoding="utf-8")
     return spec
+
+
+from symphony_svts.reverse.bridge import scaffold_from_codebase  # noqa: E402,F401

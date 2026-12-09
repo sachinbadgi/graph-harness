@@ -95,7 +95,7 @@ def validate_code_how(spec: DomainSpec, repo_root: str = ".") -> List[str]:
         nid, nt = n["id"], n.get("type")
         if n.get("adapter"):
             mod, fn = n["adapter"].split(":", 1); errs.extend(getattr(importlib.import_module(mod), fn)(n, root, spec))
-        elif nt in ("ArchModule", "TechStackGuard"):
+        elif nt in ("ArchModule", "TechStackGuard") and (n.get("may_import") or n.get("should_not_import")):
             r = archrule(nid).match(n["module"])
             r = r.may_import(*n["may_import"]) if n.get("may_import") else r
             r = r.should_not_import(*n["should_not_import"]) if n.get("should_not_import") else r

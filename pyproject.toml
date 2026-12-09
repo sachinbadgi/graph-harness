@@ -12,6 +12,9 @@ dependencies = [
     "pytest>=8.0",
     "pytest-playwright>=0.5",
     "pytest-archon>=0.0.6",
+    "tree-sitter>=0.23",
+    "tree-sitter-python>=0.23",
+    "tree-sitter-java>=0.23",
 ]
 
 [project.entry-points.pytest11]

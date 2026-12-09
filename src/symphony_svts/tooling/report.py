@@ -9,6 +9,7 @@ import yaml
 
 from symphony_svts.dual_graph import _ob_keys, build_dual_kg, find_unbound_whats, match_binding
 from symphony_svts.graph import build_kg, diagnose_failure
+from symphony_svts.reverse.bridge import eval_code_coverage
 from symphony_svts.schema import DomainSpec
 from symphony_svts.solver import TopologySkeleton, verify_state_observability
 from symphony_svts.tooling.drift import detect_openapi_drift, detect_schema_boundary_gaps
@@ -48,7 +49,7 @@ def collect_po_todos(spec: DomainSpec, spec_dir: Optional[str] = None) -> List[s
     return todos
 
 
-def compute_dual_coverage(spec: DomainSpec, skeletons: List[TopologySkeleton], openapi: Optional[Dict[str, Any]] = None, spec_dir: Optional[str] = None) -> Dict[str, Any]:
+def compute_dual_coverage(spec: DomainSpec, skeletons: List[TopologySkeleton], openapi: Optional[Dict[str, Any]] = None, spec_dir: Optional[str] = None, repo_root: Optional[str] = None) -> Dict[str, Any]:
     """Computes high-signal dual-graph coverage: What bindings, How nodes/edges, and RBAC matrix."""
     g_what, g_how = build_dual_kg(spec)
     unsat = [
@@ -84,7 +85,7 @@ def compute_dual_coverage(spec: DomainSpec, skeletons: List[TopologySkeleton], o
     lc_cov = {(st, act) for st, act in lc_pairs if (st, act) in skel_409 or f"{act}_{st}_Blocked" in skel_nodes or (len(lc.get("states") or []) <= 2 and ((None, act) in skel_409 or f"{act}Premature" in skel_nodes))}
     ui_cov, ui_tot, _ = _ui_depth_stats(spec)
     res: Dict[str, Any] = {
-        "what_nodes": g_what.number_of_nodes(), "unbound_whats": find_unbound_whats(g_what, spec.bindings),
+        "what_nodes": g_what.number_of_nodes(), "unbound_whats": find_unbound_whats(g_what, spec.bindings), "unbound_hows": sorted(n for n, d in g_how.nodes(data=True) if d.get("type") != "Role" and n not in {t for b in spec.bindings for t in b.how_targets}),
         "binding_satisfaction": (n_b - len(unsat)) / n_b if n_b else 1.0, "unsatisfied_bindings": unsat,
         "how_node_coverage": len(cov_nodes) / n_n if n_n else 1.0, "uncovered_how_nodes": sorted(how_nodes - cov_nodes),
         "how_edge_coverage": len(cov_edges) / n_e if n_e else 1.0, "uncovered_how_edges": sorted(how_edges - cov_edges),
@@ -101,15 +102,11 @@ def compute_dual_coverage(spec: DomainSpec, skeletons: List[TopologySkeleton], o
         res["schema_boundary_gaps"] = sg
         tot = sg["total_contract_checks"]
         res["api_contract_depth_coverage"] = sg["covered_contract_checks"] / tot if tot else 1.0
+    if repo_root is not None: res.update(eval_code_coverage(spec, repo_root))
     return res
 
 
-def write_svts_report(
-    spec: DomainSpec,
-    skeletons: List[TopologySkeleton],
-    failed_nodes: Optional[List[str]] = None,
-    out_dir: str = "build/reports",
-) -> Dict[str, Path]:
+def write_svts_report(spec: DomainSpec, skeletons: List[TopologySkeleton], failed_nodes: Optional[List[str]] = None, out_dir: str = "build/reports") -> Dict[str, Path]:
     """Writes svts-report.json and svts-report.html with Story/Binding <-> Edge <-> Test traceability."""
     diags: Dict[str, Any] = {}
     if failed_nodes:
@@ -127,12 +124,7 @@ def write_svts_report(
     out.mkdir(parents=True, exist_ok=True)
     json_path, html_path = out / "svts-report.json", out / "svts-report.html"
     json_path.write_text(json.dumps(payload, indent=2), encoding="utf-8")
-    summary = (
-        f"<p>Binding Satisfaction: {cov['binding_satisfaction']:.1%} | "
-        f"How Node Coverage: {cov['how_node_coverage']:.1%} | "
-        f"How Edge Coverage: {cov['how_edge_coverage']:.1%} | "
-        f"RBAC Matrix: {cov['rbac_matrix_coverage']:.1%}</p>"
-    )
+    summary = f"<p>Binding Satisfaction: {cov['binding_satisfaction']:.1%} | How Node Coverage: {cov['how_node_coverage']:.1%} | How Edge Coverage: {cov['how_edge_coverage']:.1%} | RBAC Matrix: {cov['rbac_matrix_coverage']:.1%}</p>"
     todo_html = "<h2>Product Owner Review TODOs</h2><ul>" + "".join(f"<li>{html.escape(t)}</li>" for t in cov.get("todo_items", [])) + "</ul>" if cov.get("todo_items") else ""
     tr = "".join(f"<tr><td>{html.escape(r['test'])}</td><td>{r['topology']}</td><td>{' -> '.join(map(html.escape, r['path']))}</td></tr>" for r in rows)
     html_path.write_text(f"<html><body><h1>{html.escape(spec.domain)}</h1>{summary}{todo_html}<table>{tr}</table></body></html>", encoding="utf-8")
