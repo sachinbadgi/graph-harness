@@ -11,7 +11,7 @@ import uuid
 import warnings
 from jinja2 import Template
 
-from symphony_svts.behavior import RenderContext, get_node_behavior, get_relation_behavior
+from symphony_svts.behavior import BehaviorRegistry, RenderContext, get_node_behavior, get_relation_behavior
 from symphony_svts.dual_graph import HOW_TYPES, build_dual_kg, find_unbound_whats, minimize_dual_tests, propagate_what_meta
 from symphony_svts.graph import build_kg, verify_liveness
 from symphony_svts.schema import DomainSpec, load_spec
@@ -143,9 +143,10 @@ class StepIR:
     node_id: str; node_type: str; code: str
 
 
-def build_step_ir(skeleton: TopologySkeleton, ctx: Optional[RenderContext] = None, count: int = 1, expect_ok: bool = True, case_vars: Optional[Dict[str, Any]] = None) -> List[StepIR]:
+def build_step_ir(skeleton: TopologySkeleton, ctx: Optional[RenderContext] = None, count: int = 1, expect_ok: bool = True, case_vars: Optional[Dict[str, Any]] = None, registry: Optional[BehaviorRegistry] = None) -> List[StepIR]:
     ctx = ctx or RenderContext(skeleton=skeleton, case_vars=case_vars or {})
     steps: List[StepIR] = []
+    invs = skeleton.answer_set.get("merged_invariants", [])
     for i, n in enumerate(skeleton.step_nodes):
         if i > 0 and i - 1 < len(skeleton.step_edges) and skeleton.step_edges[i - 1].get("actor"):
             ctx.edge_actor = skeleton.step_edges[i - 1]["actor"]
@@ -153,28 +154,29 @@ def build_step_ir(skeleton: TopologySkeleton, ctx: Optional[RenderContext] = Non
         reps = count if is_last and count > 1 else 1
         for r in range(reps):
             node_r = {**n, "expect_status": None, "_expect_not_ok": True} if (is_last and not expect_ok and r == reps - 1) else n
-            merged_inv = next((m for m in skeleton.answer_set.get("merged_invariants", []) if m.get("expect_status") is not None), {})
-            eff_inv = (case_vars or {}).get("case_invariant") or skeleton.answer_set.get("invariant") or merged_inv
-            if is_last and eff_inv.get("expect_status") is not None:
+            tgt_inv = next((m for m in invs if m.get("target") == n["id"] and m.get("expect_status") is not None), {})
+            last_inv = (case_vars or {}).get("case_invariant") or skeleton.answer_set.get("invariant") or next((m for m in invs if not m.get("target") and m.get("expect_status") is not None), {})
+            eff_inv = tgt_inv or (last_inv if is_last else {})
+            if eff_inv and eff_inv.get("expect_status") is not None:
                 node_r = {**node_r, "expect_status": eff_inv["expect_status"]}
                 if int(eff_inv["expect_status"]) >= 400:
                     node_r.pop("assert_payload", None)
-            steps.append(StepIR(node_id=n["id"], node_type=n.get("type", ""), code=get_node_behavior(node_r, ctx)))
+            steps.append(StepIR(node_id=n["id"], node_type=n.get("type", ""), code=get_node_behavior(node_r, ctx, registry=registry)))
     return steps
 
 
-def render_skeleton_test(skeleton: TopologySkeleton, reset_endpoint: Optional[str] = None, count: int = 1, expect_ok: bool = True, roles: Optional[Dict[str, Any]] = None, base_url: Optional[str] = None, case_vars: Optional[Dict[str, Any]] = None) -> str:
+def render_skeleton_test(skeleton: TopologySkeleton, reset_endpoint: Optional[str] = None, count: int = 1, expect_ok: bool = True, roles: Optional[Dict[str, Any]] = None, base_url: Optional[str] = None, case_vars: Optional[Dict[str, Any]] = None, registry: Optional[BehaviorRegistry] = None) -> str:
     local_stub = any(n.get("type") == "ExternalService" and n.get("local_stub") for n in skeleton.step_nodes)
     needs_browser = any(n.get("type") in ("ViewState", "ScreenState", "ModalState", "AuthSessionState", "Role", "Endpoint") or (n.get("type") == "ExternalService" and not n.get("local_stub")) or (n.get("actor") and not (roles or {}).get(n["actor"], {}).get("storage_state")) for n in skeleton.step_nodes) or any(e.get("actor") and not (roles or {}).get(e["actor"], {}).get("storage_state") for e in skeleton.step_edges)
     api_only = not needs_browser and any(n.get("type") in ("ApiEndpointState", "AsyncQueueState") or (n.get("type") == "ExternalService" and n.get("local_stub")) for n in skeleton.step_nodes)
     has_capture = any("capture" in n or "capture_text" in n or re.search(r"\{[a-zA-Z_]\w*\}", " ".join(str(n.get(k, "")) for k in ("endpoint", "data", "fill", "within", "poll_endpoint"))) for n in skeleton.step_nodes)
     multi_role = len({n.get("actor") or n.get("role") or n["id"] for n in skeleton.step_nodes + skeleton.step_edges if n.get("type") == "Role" or n.get("actor")}) > 1 or any(r.get("storage_state") for r in (roles or {}).values())
     ctx = RenderContext(skeleton=skeleton, multi_role=multi_role, roles=roles or {}, request_client="api" if api_only else None, case_vars=case_vars or {})
-    steps = build_step_ir(skeleton, ctx, count=count, expect_ok=expect_ok, case_vars=case_vars)
-    barrier = get_relation_behavior(skeleton.answer_set, ctx)
+    steps = build_step_ir(skeleton, ctx, count=count, expect_ok=expect_ok, case_vars=case_vars, registry=registry)
+    barrier = get_relation_behavior(skeleton.answer_set, ctx, registry=registry)
     case_inv = (case_vars or {}).get("case_invariant")
     extra_invs = [{"invariant": case_inv}] if case_inv else [{"invariant": inv} for inv in skeleton.answer_set.get("merged_invariants", [])]
-    merged_invs = [get_relation_behavior(item, ctx) for item in extra_invs]
+    merged_invs = [get_relation_behavior(item, ctx, registry=registry) for item in extra_invs]
     edge_rules = [compile_rule_assertion(str(e.get("condition") or e.get("rule"))) for e in skeleton.step_edges if (e.get("condition") or e.get("rule"))]
     teardowns = [f'{"api" if api_only else "page.request"}.post({json.dumps(e["teardown_endpoint"])})' for e in skeleton.step_edges if e.get("teardown_endpoint")]
     barrier = "\n".join([b for b in [barrier, *merged_invs, *edge_rules] if b])
@@ -223,7 +225,7 @@ def _prime_skeletons(g: Any, existing: List[TopologySkeleton]) -> List[TopologyS
     return pi_and_rbac + primes
 
 
-def compile_spec(spec_path: str, strict: bool = False, coverage: str = "edge") -> Tuple[DomainSpec, List[TopologySkeleton], Dict[str, Any]]:
+def compile_spec(spec_path: str, strict: bool = False, coverage: str = "edge", max_skeletons: Optional[int] = None) -> Tuple[DomainSpec, List[TopologySkeleton], Dict[str, Any]]:
     """Loads spec YAML or directory, validates via Pydantic, builds KG, and synthesizes topologies per coverage policy."""
     spec = load_spec(spec_path, strict=strict)
     roles = {n.get("role") or n["id"]: n for n in spec.nodes if n.get("type") == "Role"}
@@ -244,16 +246,17 @@ def compile_spec(spec_path: str, strict: bool = False, coverage: str = "edge") -
         if strict:
             raise ValueError(msg)
         warnings.warn(msg, UserWarning, stacklevel=2)
+    eff_max = max_skeletons if max_skeletons is not None else spec.max_skeletons
     if spec.bindings and g_what is not None and g_how is not None:
-        skels = sample_topologies(g_how)
+        skels = sample_topologies(g_how, max_skeletons=eff_max)
         sel = _prime_skeletons(g_how, skels) if coverage in ("prime", "full") else minimize_dual_tests(g_how, spec.bindings, skels, coverage=coverage)
         return spec, propagate_what_meta(g_what, spec.bindings, sel), roles
-    skels = sample_topologies(g)
+    skels = sample_topologies(g, max_skeletons=eff_max)
     return spec, (_prime_skeletons(g, skels) if coverage in ("prime", "full") else minimize_tests(g, skels)), roles
 
 
-def generate_tests(spec_path: str, output_dir: str = "tests/", strict: bool = False, coverage: str = "edge") -> List[str]:
-    spec, skeletons, roles = compile_spec(spec_path, strict=strict, coverage=coverage)
+def generate_tests(spec_path: str, output_dir: str = "tests/", strict: bool = False, coverage: str = "edge", registry: Optional[BehaviorRegistry] = None, max_skeletons: Optional[int] = None) -> List[str]:
+    spec, skeletons, roles = compile_spec(spec_path, strict=strict, coverage=coverage, max_skeletons=max_skeletons)
     out = Path(output_dir)
     out.mkdir(parents=True, exist_ok=True)
     generated = []
@@ -262,6 +265,6 @@ def generate_tests(spec_path: str, output_dir: str = "tests/", strict: bool = Fa
             cnt = case["count"]
             suffix = f"_card_{cnt}" if cnt > 1 else (f"_v{idx}" if idx > 0 else "")
             target = out / f"test_svts_{skel.topology.value}_{skel.name}{suffix}.py"
-            target.write_text(render_skeleton_test(skel, reset_endpoint=spec.reset_endpoint, count=cnt, expect_ok=case["expect_ok"], roles=roles, base_url=spec.base_url, case_vars=case), encoding="utf-8")
+            target.write_text(render_skeleton_test(skel, reset_endpoint=spec.reset_endpoint, count=cnt, expect_ok=case["expect_ok"], roles=roles, base_url=spec.base_url, case_vars=case, registry=registry), encoding="utf-8")
             generated.append(str(target))
     return generated

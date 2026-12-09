@@ -73,3 +73,22 @@ def test_build_step_ir_returns_typed_steps():
     ir = build_step_ir(skel)
     assert all(isinstance(s, StepIR) for s in ir)
     assert ir[-1].node_id == "B"
+
+
+def test_render_skeleton_test_forwards_registry_and_targeted_invariants():
+    from symphony_svts.behavior import BehaviorRegistry
+    from symphony_svts.codegen import build_step_ir, render_skeleton_test
+    from symphony_svts.solver import TopologyPattern, TopologySkeleton
+
+    reg = BehaviorRegistry.default().fork()
+    reg.register_node("CustomStep")(lambda n, c: f"assert True  # {n['id']}")
+    skel = TopologySkeleton(
+        TopologyPattern.TWO_P, "multi", ["A", "B"], {("A", "B")},
+        {"target": "B", "merged_invariants": [{"target": "A", "expect_status": 201}]},
+        step_nodes=[{"id": "A", "type": "ApiEndpointState", "endpoint": "/a", "method": "post"}, {"id": "B", "type": "CustomStep"}],
+        step_edges=[{"source": "A", "target": "B"}],
+    )
+    ir = build_step_ir(skel, registry=reg)
+    assert "assert response.status == 201" in ir[0].code
+    assert "assert True  # B" in ir[1].code
+    assert "assert True  # B" in render_skeleton_test(skel, registry=reg)

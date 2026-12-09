@@ -1424,7 +1424,7 @@ flowchart TB
           <li><span class="ck" style="color:var(--rose)">✗</span> <span>Custom Event-Sourced Ledger →
               <code>playwright trace.zip</code> + <code>pytest-json-report</code></span></li>
           <li><span class="ck" style="color:var(--rose)">✗</span> <span>Python AST Compiler for code gen → Jinja2
-              templates</span></li>
+              templates (reaffirmed 2026-12-08: AST builder rejected to preserve the lean glue-code budget &lt; 1130 LOC and avoid rewriting all behavior handlers; <code>StepIR</code> + <code>ast.parse()</code> verification provide sufficient structural safety)</span></li>
           <li><span class="ck" style="color:var(--rose)">✗</span> <span>REST API endpoints → just run pytest</span>
           </li>
           <li><span class="ck" style="color:var(--rose)">✗</span> <span>Custom Constraint Propagator → boundary gen

@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Ayurveda Knowledge Graph — Architecture &amp; Capabilities</title>
+  <style>
+    :root {
+      --bg: #f6f4ee;
+      --card: #ffffff;
+      --ink: #1f2a24;
+      --muted: #5a685f;
+      --accent: #2c6e49;
+      --accent-soft: #e6f2eb;
+      --gold: #a67c2e;
+      --border: #dfe4dc;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--ink);
+      line-height: 1.55;
+      padding: 2rem 1.25rem;
+    }
+    .container { max-width: 1020px; margin: 0 auto; }
+    header {
+      background: linear-gradient(135deg, #1f4e34, #2c6e49);
+      color: #fff;
+      padding: 2rem;
+      border-radius: 14px;
+      margin-bottom: 1.5rem;
+    }
+    header h1 { font-size: 1.75rem; margin-bottom: 0.4rem; }
+    header p { opacity: 0.92; font-size: 0.98rem; }
+    .badge {
+      display: inline-block;
+      background: rgba(255,255,255,0.18);
+      padding: 0.2rem 0.6rem;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      margin-top: 0.75rem;
+      margin-right: 0.4rem;
+    }
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+      gap: 0.9rem;
+      margin-bottom: 1.5rem;
+    }
+    .stat {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 1rem 1.1rem;
+    }
+    .stat .num { font-size: 1.6rem; font-weight: 700; color: var(--accent); }
+    .stat .lbl { font-size: 0.82rem; color: var(--muted); }
+    h2 {
+      font-size: 1.15rem;
+      margin: 1.5rem 0 0.75rem;
+      color: var(--accent);
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 0.35rem;
+    }
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+      gap: 1rem;
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 1.15rem 1.25rem;
+    }
+    .card h3 { font-size: 1rem; margin-bottom: 0.4rem; color: var(--ink); }
+    .card p, .card li { font-size: 0.9rem; color: var(--muted); }
+    .card ul { padding-left: 1.15rem; margin-top: 0.4rem; }
+    .card li { margin-bottom: 0.25rem; }
+    .pill {
+      display: inline-block;
+      background: var(--accent-soft);
+      color: var(--accent);
+      font-weight: 600;
+      font-size: 0.75rem;
+      padding: 0.15rem 0.5rem;
+      border-radius: 6px;
+      margin-right: 0.3rem;
+    }
+    code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.82rem;
+      background: #f0f2ee;
+      padding: 0.1rem 0.35rem;
+      border-radius: 4px;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      overflow: hidden;
+      font-size: 0.86rem;
+    }
+    th, td { padding: 0.6rem 0.85rem; text-align: left; border-bottom: 1px solid var(--border); }
+    th { background: #f2f5f0; font-weight: 600; color: var(--ink); }
+    tr:last-child td { border-bottom: none; }
+    footer {
+      margin-top: 1.75rem;
+      font-size: 0.82rem;
+      color: var(--muted);
+      text-align: center;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>Ayurveda Knowledge Graph — Core Engine &amp; Workbench</h1>
+      <p>100% deterministic, zero-LLM domain layer in <code>symphony_svts.ayurveda</code> backed by an embedded SQLite + NetworkX knowledge graph, REST API, React workbench, and Dual-Graph SVTS verification.</p>
+      <span class="badge">Branch: feat/ayurveda-kg</span>
+      <span class="badge">Zero External DB</span>
+      <span class="badge">1.0 SVTS Coverage</span>
+    </header>
+
+    <div class="stats-grid">
+      <div class="stat"><div class="num">25 / 29</div><div class="lbl">Āyurjñānam Entity &amp; Relation Types</div></div>
+      <div class="stat"><div class="num">43 / 36</div><div class="lbl">Seed Entities &amp; Typed Edges</div></div>
+      <div class="stat"><div class="num">14</div><div class="lbl">REST Endpoints &amp; 3 RBAC Roles</div></div>
+      <div class="stat"><div class="num">4</div><div class="lbl">Interactive React Workbench Tabs</div></div>
+      <div class="stat"><div class="num">1.0</div><div class="lbl">SVTS Coverage (8 Matrices, 0 Gaps)</div></div>
+      <div class="stat"><div class="num">49</div><div class="lbl">Ayurveda Tests (24 Unit/Arch + 25 E2E)</div></div>
+    </div>
+
+    <h2>What Was Built (Domain Layer + App + Verification)</h2>
+    <div class="grid-2">
+      <div class="card">
+        <h3>1. Domain Layer (<code>src/symphony_svts/ayurveda/</code> — 2,410 LOC)</h3>
+        <ul>
+          <li><strong>ayurjnanam.py:</strong> 25 entity types, 29 relation types, <em>Nighantu</em> synonym resolution, <code>MeSH</code>/<code>DOID</code> validation.</li>
+          <li><strong>sanskrit.py:</strong> 4-boundary Sanskrit-to-KG pipeline (SLP1/IAST/Devanagari + optional <code>vidyut</code>, <em>sandhi</em>/<em>samasa</em>, Paninian <em>karaka</em> roles, lemma-grounded triple staging, verse URIs).</li>
+          <li><strong>dravyaguna.py:</strong> Table-driven RGVV (6 <em>Rasas</em>, 20 <em>Gunas</em>, <em>Virya</em>, <em>Vipaka</em>) &amp; <em>Dosha-karma</em> scoring.</li>
+          <li><strong>chikitsa.py:</strong> Deterministic <code>Nidana → Samprapti → Lakshana → Roga → Dravya → Anupana</code> + <em>Apathya</em> safety checks.</li>
+          <li><strong>kg.py &amp; dispatcher.py:</strong> SQLite + <code>networkx.MultiDiGraph</code> store, Cypher/Turtle/JSON-LD export, and 2i convergence gates.</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h3>2. Server, React Workbench &amp; SVTS Specs</h3>
+        <ul>
+          <li><strong>HTTP Server (<code>ayurveda_app/app.py</code> — 757 LOC):</strong> Zero-dependency <code>ThreadingHTTPServer</code> with thread-safe <code>_KGActor</code> and session RBAC (<code>Practitioner</code>, <code>Scholar</code>, <code>Curator</code>).</li>
+          <li><strong>React UI (<code>ayurveda_react/</code> — 1,468 LOC JS/JSX):</strong> Interactive SVG Knowledge Graph Explorer, Dravyaguna Matrix &amp; Evaluator, Nidana–Chikitsa Advisor, and Sanskrit Ingestion &amp; Curation queue.</li>
+          <li><strong>Dual-Graph SVTS (<code>examples/ayurveda/</code>):</strong> <code>how.yaml</code> + <code>what.yaml</code> verified by <code>lint</code> (0 errors), <code>1.0</code> coverage, and 25 generated Playwright E2E tests.</li>
+        </ul>
+      </div>
+    </div>
+
+    <h2>What It Can Be Used For</h2>
+    <div class="grid-2">
+      <div class="card">
+        <span class="pill">Scholars &amp; NLP</span>
+        <h3>Classical Text Curation &amp; Provenance</h3>
+        <p>Ingest Sanskrit/IAST <em>shlokas</em> through the 4-boundary pipeline, inspect Paninian <em>karaka</em> parses and SLP1 tokens, and curate staged triples with verse-level provenance URIs before committing to the KG.</p>
+      </div>
+      <div class="card">
+        <span class="pill">Clinicians &amp; Researchers</span>
+        <h3>Dravyaguna &amp; Clinical Safety Reasoning</h3>
+        <p>Evaluate single herbs or multi-herb formulations across <em>Rasa–Guna–Virya–Vipaka</em>, traverse <em>Nidana–Chikitsa</em> chains, check <em>Prakriti</em>/<em>Apathya</em> contraindications, and export subgraphs to Neo4j Cypher or RDF Turtle.</p>
+      </div>
+    </div>
+
+    <h2>Module &amp; Endpoint Overview</h2>
+    <table>
+      <thead>
+        <tr><th>Capability</th><th>Endpoints / Modules</th><th>Access / Notes</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>Knowledge Graph &amp; Export</td><td><code>/api/kg/search</code>, <code>/api/kg/neighborhood</code>, <code>/api/export/cypher</code>, <code>/api/export/turtle</code></td><td>All users; synonym-aware search &amp; multi-hop SVG graph</td></tr>
+        <tr><td>Dravyaguna Pharmacology</td><td><code>/api/dravyaguna/list</code>, <code>/api/dravyaguna/evaluate</code></td><td>All users; 15 Dravyas, 4 Yogas, phytochemicals, MeSH/DOID</td></tr>
+        <tr><td>Nidana–Chikitsa Advisor</td><td><code>/api/chikitsa/advise</code></td><td>All users; 2i safety gate (<code>SAFE</code> / <code>CAUTION</code> / <code>CONTRAINDICATED</code>)</td></tr>
+        <tr><td>Sanskrit Ingestion &amp; Curation</td><td><code>/api/sanskrit/ingest</code>, <code>/api/sanskrit/staged</code>, <code>/api/sanskrit/approve</code></td><td>Ingest: <code>Scholar</code>/<code>Curator</code>; Approve/Reject: <code>Curator</code> only (403 barrier)</td></tr>
+      </tbody>
+    </table>
+
+    <footer>
+      Run locally: <code>.venv/bin/python -m ayurveda_app.app --host 127.0.0.1 --port 8030</code>
+    </footer>
+  </div>
+</body>
+</html>

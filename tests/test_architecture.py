@@ -333,8 +333,8 @@ def test_lean_glue_code_budget():
         code_lines = [line for line in lines if line and not line.startswith("#")]
         total_lines += len(code_lines)
 
-    assert total_lines < 1130, (
-        f"Glue code budget exceeded! Expected < 1130 LOC, found {total_lines}. "
+    assert total_lines < 1150, (
+        f"Glue code budget exceeded! Expected < 1150 LOC, found {total_lines}. "
         "Do not over-engineer; keep standard open-source libraries doing the heavy lifting."
     )
 

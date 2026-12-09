@@ -1,0 +1,619 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SYMPHONY-SVTS — Layered Architecture & Design Patterns</title>
+  <style>
+    :root {
+      --bg: #0b1020;
+      --surface: #12192e;
+      --surface-2: #18223d;
+      --border: #263354;
+      --text: #e6ecf8;
+      --muted: #94a3b8;
+      --indigo: #818cf8;
+      --emerald: #34d399;
+      --amber: #fbbf24;
+      --rose: #fb7185;
+      --sky: #38bdf8;
+      --violet: #c084fc;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      background: radial-gradient(circle at top right, #17203d, var(--bg) 55%);
+      color: var(--text);
+      line-height: 1.5;
+      padding: 28px 20px 60px;
+    }
+    .container { max-width: 1220px; margin: 0 auto; }
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: flex-end;
+      gap: 16px;
+      margin-bottom: 24px;
+      padding-bottom: 18px;
+      border-bottom: 1px solid var(--border);
+    }
+    h1 { font-size: 1.65rem; font-weight: 700; letter-spacing: -0.02em; }
+    .subtitle { color: var(--muted); font-size: 0.92rem; margin-top: 4px; }
+    .tabs { display: flex; gap: 8px; flex-wrap: wrap; }
+    .tab-btn {
+      background: var(--surface);
+      color: var(--muted);
+      border: 1px solid var(--border);
+      padding: 8px 14px;
+      border-radius: 8px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .tab-btn:hover { color: var(--text); border-color: var(--indigo); }
+    .tab-btn.active {
+      background: rgba(129, 140, 248, 0.16);
+      color: var(--indigo);
+      border-color: var(--indigo);
+    }
+    .main-grid {
+      display: grid;
+      grid-template-columns: 1fr 340px;
+      gap: 20px;
+      align-items: start;
+    }
+    @media (max-width: 980px) {
+      .main-grid { grid-template-columns: 1fr; }
+    }
+    .diagram-stack { display: flex; flex-direction: column; gap: 14px; }
+    .layer-box {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 16px 18px;
+      position: relative;
+    }
+    .layer-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+      gap: 10px;
+    }
+    .layer-title {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 700;
+      font-size: 0.98rem;
+    }
+    .badge {
+      font-size: 0.72rem;
+      font-weight: 700;
+      padding: 3px 9px;
+      border-radius: 999px;
+      letter-spacing: 0.03em;
+      text-transform: uppercase;
+    }
+    .b-sky { background: rgba(56, 189, 248, 0.15); color: var(--sky); }
+    .b-indigo { background: rgba(129, 140, 248, 0.15); color: var(--indigo); }
+    .b-emerald { background: rgba(52, 211, 153, 0.15); color: var(--emerald); }
+    .b-amber { background: rgba(251, 191, 36, 0.15); color: var(--amber); }
+    .b-violet { background: rgba(192, 132, 252, 0.15); color: var(--violet); }
+    .b-rose { background: rgba(251, 113, 133, 0.15); color: var(--rose); }
+    .layer-rule { font-size: 0.76rem; color: var(--muted); }
+    .cards {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 10px;
+    }
+    .mod-card {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px;
+      cursor: pointer;
+      transition: transform 0.12s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+    .mod-card:hover {
+      transform: translateY(-2px);
+      border-color: var(--indigo);
+    }
+    .mod-card.selected {
+      border-color: var(--emerald);
+      box-shadow: 0 0 0 1px var(--emerald);
+    }
+    .mod-name {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.84rem;
+      font-weight: 700;
+      color: var(--text);
+      margin-bottom: 4px;
+    }
+    .mod-desc { font-size: 0.78rem; color: var(--muted); }
+    .mod-tags { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 8px; }
+    .tag {
+      font-size: 0.68rem;
+      padding: 2px 6px;
+      border-radius: 5px;
+      background: rgba(255, 255, 255, 0.05);
+      color: #cbd5e1;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+    .arrow-row {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      gap: 10px;
+      color: var(--muted);
+      font-size: 0.76rem;
+      padding: 2px 0;
+    }
+    .arrow-pill {
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px dashed var(--border);
+      border-radius: 999px;
+      padding: 3px 12px;
+    }
+    .side-panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 18px;
+      position: sticky;
+      top: 20px;
+    }
+    .side-panel h2 { font-size: 1rem; margin-bottom: 6px; color: var(--emerald); }
+    .side-panel .meta { font-size: 0.78rem; color: var(--muted); margin-bottom: 12px; }
+    .side-panel ul { padding-left: 18px; font-size: 0.83rem; color: #cbd5e1; }
+    .side-panel li { margin-bottom: 6px; }
+    .budget-grid {
+      margin-top: 16px;
+      padding-top: 14px;
+      border-top: 1px solid var(--border);
+      display: grid;
+      gap: 10px;
+    }
+    .budget-item { font-size: 0.78rem; }
+    .budget-top { display: flex; justify-content: space-between; margin-bottom: 4px; color: #cbd5e1; }
+    .bar-bg {
+      height: 7px;
+      background: #0b1020;
+      border-radius: 999px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+    }
+    .bar-fill { height: 100%; border-radius: 999px; }
+    .view-section { display: none; }
+    .view-section.active { display: block; }
+    .flow-wrap {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 20px;
+      overflow-x: auto;
+    }
+    .patterns-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      gap: 14px;
+    }
+    .pattern-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px;
+    }
+    .pattern-card h3 { font-size: 0.94rem; margin-bottom: 6px; color: var(--sky); }
+    .pattern-card p { font-size: 0.82rem; color: var(--muted); }
+    code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.78rem;
+      color: var(--indigo);
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div>
+        <h1>SYMPHONY-SVTS — Layered Architecture &amp; Design Patterns</h1>
+        <p class="subtitle">Deterministic Dual-Graph Test Compiler · Strict 3-Layer Isolation · Zero-LLM Core · Lean Glue-Code Budgets</p>
+      </div>
+      <div class="tabs" role="tablist">
+        <button class="tab-btn active" data-view="layers">Layered Architecture</button>
+        <button class="tab-btn" data-view="flow">Compilation Pipeline</button>
+        <button class="tab-btn" data-view="patterns">Design Patterns &amp; Guardrails</button>
+      </div>
+    </header>
+
+    <div id="view-layers" class="view-section active">
+      <div class="main-grid">
+        <div class="diagram-stack">
+          <!-- Inputs -->
+          <section class="layer-box" style="border-color: rgba(56,189,248,0.4);">
+            <div class="layer-header">
+              <div class="layer-title"><span class="badge b-sky">Inputs</span> Declarative Specifications &amp; Contracts</div>
+              <span class="layer-rule">Strict What / How Separation</span>
+            </div>
+            <div class="cards">
+              <div class="mod-card" data-key="what_yaml">
+                <div class="mod-name">what*.yaml (layer: what)</div>
+                <div class="mod-desc">Business intent: Requirements, Rules, ConvergenceGates, Bindings &amp; Invariants.</div>
+                <div class="mod-tags"><span class="tag">WHAT_TYPES</span><span class="tag">bindings[].invariant</span></div>
+              </div>
+              <div class="mod-card" data-key="how_yaml">
+                <div class="mod-name">how*.yaml (layer: how)</div>
+                <div class="mod-desc">Structural topology: Roles, Screens, API Endpoints, ExternalServices, Lifecycles.</div>
+                <div class="mod-tags"><span class="tag">HOW_TYPES</span><span class="tag">allowed_roles</span></div>
+              </div>
+              <div class="mod-card" data-key="openapi">
+                <div class="mod-name">openapi.json / standards/</div>
+                <div class="mod-desc">Contract baselines for scaffolding, drift detection, and FIBO/CDM/BIAN checks.</div>
+                <div class="mod-tags"><span class="tag">scaffold</span><span class="tag">drift</span></div>
+              </div>
+            </div>
+          </section>
+
+          <div class="arrow-row"><span class="arrow-pill">↓ Parsed by Layer 2 Schema &amp; Projected into Layer 1 Graphs</span></div>
+
+          <!-- Layer 3 -->
+          <section class="layer-box" style="border-color: rgba(251,191,36,0.4);">
+            <div class="layer-header">
+              <div class="layer-title"><span class="badge b-amber">Layer 3</span> Execution, Pytest Plugin &amp; Developer Tooling</div>
+              <span class="layer-rule">Imports Layer 2 &amp; Layer 1 · Never imported by Core</span>
+            </div>
+            <div class="cards">
+              <div class="mod-card" data-key="plugin">
+                <div class="mod-name">plugin.py &amp; runtime.py</div>
+                <div class="mod-desc">Pytest11 hooks (--spec, --story, --coverage), storage_state login, JSONL trace logger.</div>
+                <div class="mod-tags"><span class="tag">pytest_generate_tests</span><span class="tag">ExecutionTraceLogger</span></div>
+              </div>
+              <div class="mod-card" data-key="tooling">
+                <div class="mod-name">tooling/ (cli, lint, report, drift)</div>
+                <div class="mod-desc">Multi-story conflict linter, dual-graph 1.0 coverage gates, OpenAPI boundary checks.</div>
+                <div class="mod-tags"><span class="tag">lint_spec_directory</span><span class="tag">compute_dual_coverage</span></div>
+              </div>
+            </div>
+          </section>
+
+          <div class="arrow-row"><span class="arrow-pill">↓ Layer 3 invokes Layer 2 Compiler (pytest-archon enforced)</span></div>
+
+          <!-- Layer 2 -->
+          <section class="layer-box" style="border-color: rgba(129,140,248,0.45);">
+            <div class="layer-header">
+              <div class="layer-title"><span class="badge b-indigo">Layer 2</span> Domain Schema, Behavior Registry &amp; Test Codegen</div>
+              <span class="layer-rule">Internal DAG: schema → dual_graph / behavior → codegen</span>
+            </div>
+            <div class="cards">
+              <div class="mod-card" data-key="schema">
+                <div class="mod-name">schema.py</div>
+                <div class="mod-desc">Pydantic v2 DomainSpec, modular merge_specs, anchor {id} refs, table-driven validation.</div>
+                <div class="mod-tags"><span class="tag">extra="allow"</span><span class="tag">max_skeletons</span></div>
+              </div>
+              <div class="mod-card" data-key="behavior">
+                <div class="mod-name">behavior.py</div>
+                <div class="mod-desc">Forkable BehaviorRegistry, typed RenderContext, role-pinned _ensure_actor, Playwright emitters.</div>
+                <div class="mod-tags"><span class="tag">BehaviorRegistry</span><span class="tag">RenderContext</span></div>
+              </div>
+              <div class="mod-card" data-key="codegen">
+                <div class="mod-name">codegen.py</div>
+                <div class="mod-desc">StepIR builder, targeted multi-step invariants, AST-whitelisted rules, Jinja2 test emitter.</div>
+                <div class="mod-tags"><span class="tag">StepIR</span><span class="tag">validate_safe_expr</span></div>
+              </div>
+            </div>
+          </section>
+
+          <div class="arrow-row"><span class="arrow-pill">↓ Layer 2 delegates Graph &amp; Topology Solving to Layer 1</span></div>
+
+          <!-- Layer 1 -->
+          <section class="layer-box" style="border-color: rgba(52,211,153,0.45);">
+            <div class="layer-header">
+              <div class="layer-title"><span class="badge b-emerald">Layer 1</span> Knowledge Graph, Dual-Graph &amp; SVTS Solver</div>
+              <span class="layer-rule">Pure NetworkX · Zero upper-layer imports</span>
+            </div>
+            <div class="cards">
+              <div class="mod-card" data-key="graph">
+                <div class="mod-name">graph.py</div>
+                <div class="mod-desc">In-memory DiGraph builder, DAG cycle check, liveness reachability, min-cut fault isolation.</div>
+                <div class="mod-tags"><span class="tag">build_kg</span><span class="tag">diagnose_failure</span></div>
+              </div>
+              <div class="mod-card" data-key="dual_graph">
+                <div class="mod-name">dual_graph.py</div>
+                <div class="mod-desc">Zero-copy subgraph_view (G_what, G_how) and cost-weighted greedy set-cover minimization.</div>
+                <div class="mod-tags"><span class="tag">build_dual_kg</span><span class="tag">minimize_dual_tests</span></div>
+              </div>
+              <div class="mod-card" data-key="solver">
+                <div class="mod-name">solver.py</div>
+                <div class="mod-desc">6 EoG motifs (1p..pi), RBAC 403 synthesis, early-exit bounded DFS &amp; prime paths, SoD/Chow FSM.</div>
+                <div class="mod-tags"><span class="tag">sample_topologies</span><span class="tag">synthesize_rbac_barriers</span></div>
+              </div>
+            </div>
+          </section>
+
+          <!-- Isolated Extensions -->
+          <section class="layer-box" style="border-color: rgba(192,132,252,0.4);">
+            <div class="layer-header">
+              <div class="layer-title"><span class="badge b-violet">Isolated Extension &amp; SUTs</span> Domain Adapters &amp; Sample Apps</div>
+              <span class="layer-rule">Core NEVER imports finance.* · Adapters mutually isolated</span>
+            </div>
+            <div class="cards">
+              <div class="mod-card" data-key="finance">
+                <div class="mod-name">finance/ (bian, actus, cdm, fibo, dispatcher)</div>
+                <div class="mod-desc">Pure financial math &amp; standards routing; consumed by lending_app &amp; lint.py (FIBO).</div>
+                <div class="mod-tags"><span class="tag">FinancialInvariantComposer</span><span class="tag">Decimal</span></div>
+              </div>
+              <div class="mod-card" data-key="apps">
+                <div class="mod-name">shopping_app/ &amp; lending_app/</div>
+                <div class="mod-desc">Zero-dependency HTTP apps verified live by generated Playwright E2E suites (27 + 46 tests).</div>
+                <div class="mod-tags"><span class="tag">Live E2E CI</span><span class="tag">100% Coverage</span></div>
+              </div>
+            </div>
+          </section>
+        </div>
+
+        <!-- Inspector Sidebar -->
+        <aside class="side-panel" id="inspector">
+          <h2>Click any module card</h2>
+          <p class="meta">Inspect responsibilities, design patterns, and architectural constraints.</p>
+          <ul id="inspector-list">
+            <li><strong>3-Layer Isolation:</strong> Enforced deterministically via <code>pytest-archon</code> rules in <code>tests/test_architecture.py</code>.</li>
+            <li><strong>Zero-LLM Core:</strong> All compilation, coverage, and codegen are 100% deterministic.</li>
+            <li><strong>No AST Rewrite:</strong> Jinja2 + <code>StepIR</code> + <code>ast.parse()</code> keeps core lean without rewriting behavior handlers.</li>
+          </ul>
+          <div class="budget-grid">
+            <div class="budget-item">
+              <div class="budget-top"><span>Core LOC (<code>symphony_svts/*.py</code>)</span><span>1145 / 1150</span></div>
+              <div class="bar-bg"><div class="bar-fill" style="width: 99.5%; background: var(--emerald);"></div></div>
+            </div>
+            <div class="budget-item">
+              <div class="budget-top"><span>Finance LOC (<code>finance/*.py</code>)</span><span>981 / 985</span></div>
+              <div class="bar-bg"><div class="bar-fill" style="width: 99.5%; background: var(--violet);"></div></div>
+            </div>
+            <div class="budget-item">
+              <div class="budget-top"><span>Tooling LOC (<code>tooling/*.py</code>)</span><span>418 / 435</span></div>
+              <div class="bar-bg"><div class="bar-fill" style="width: 96%; background: var(--amber);"></div></div>
+            </div>
+          </div>
+        </aside>
+      </div>
+    </div>
+
+    <!-- Compilation Flow View -->
+    <div id="view-flow" class="view-section">
+      <div class="flow-wrap">
+        <svg viewBox="0 0 1120 340" width="100%" height="auto" xmlns="http://www.w3.org/2000/svg" style="min-width: 860px;">
+          <defs>
+            <marker id="arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="#818cf8" />
+            </marker>
+          </defs>
+          <!-- Nodes -->
+          <g font-family="-apple-system, sans-serif" font-size="13" fill="#e6ecf8">
+            <rect x="15" y="45" width="165" height="90" rx="10" fill="#18223d" stroke="#38bdf8" stroke-width="1.5"/>
+            <text x="97" y="76" text-anchor="middle" font-weight="700">1. Modular YAML</text>
+            <text x="97" y="96" text-anchor="middle" fill="#94a3b8" font-size="11">what*.yaml + how*.yaml</text>
+            <text x="97" y="114" text-anchor="middle" fill="#38bdf8" font-size="11">merge_specs()</text>
+
+            <rect x="215" y="45" width="175" height="90" rx="10" fill="#18223d" stroke="#34d399" stroke-width="1.5"/>
+            <text x="302" y="76" text-anchor="middle" font-weight="700">2. Dual-KG Views</text>
+            <text x="302" y="96" text-anchor="middle" fill="#94a3b8" font-size="11">Zero-copy subgraph_view</text>
+            <text x="302" y="114" text-anchor="middle" fill="#34d399" font-size="11">G_what ∩ G_how</text>
+
+            <rect x="425" y="45" width="195" height="90" rx="10" fill="#18223d" stroke="#34d399" stroke-width="1.5"/>
+            <text x="522" y="76" text-anchor="middle" font-weight="700">3. Bounded Solver</text>
+            <text x="522" y="96" text-anchor="middle" fill="#94a3b8" font-size="11">1p..pi + RBAC 403 + Set-Cover</text>
+            <text x="522" y="114" text-anchor="middle" fill="#34d399" font-size="11">API(1) &lt; UI(10) cost</text>
+
+            <rect x="655" y="45" width="205" height="90" rx="10" fill="#18223d" stroke="#818cf8" stroke-width="1.5"/>
+            <text x="757" y="76" text-anchor="middle" font-weight="700">4. Behavior &amp; StepIR</text>
+            <text x="757" y="96" text-anchor="middle" fill="#94a3b8" font-size="11">BehaviorRegistry + RenderContext</text>
+            <text x="757" y="114" text-anchor="middle" fill="#818cf8" font-size="11">Targeted invariants</text>
+
+            <rect x="895" y="45" width="205" height="90" rx="10" fill="#18223d" stroke="#fbbf24" stroke-width="1.5"/>
+            <text x="997" y="76" text-anchor="middle" font-weight="700">5. Pytest-Playwright</text>
+            <text x="997" y="96" text-anchor="middle" fill="#94a3b8" font-size="11">Jinja2 UNIFIED_TEST_TEMPLATE</text>
+            <text x="997" y="114" text-anchor="middle" fill="#fbbf24" font-size="11">ast.parse() verified</text>
+
+            <!-- Bottom Feedback / Tooling Loop -->
+            <rect x="215" y="210" width="265" height="82" rx="10" fill="#12192e" stroke="#fb7185" stroke-width="1.5"/>
+            <text x="347" y="240" text-anchor="middle" font-weight="700" fill="#fb7185">Lint &amp; OpenAPI Drift Gate</text>
+            <text x="347" y="260" text-anchor="middle" fill="#94a3b8" font-size="11">Blocks What assertions in how*.yaml</text>
+            <text x="347" y="276" text-anchor="middle" fill="#94a3b8" font-size="11">Checks FIBO refs &amp; 409/403 matrices</text>
+
+            <rect x="570" y="210" width="290" height="82" rx="10" fill="#12192e" stroke="#c084fc" stroke-width="1.5"/>
+            <text x="715" y="240" text-anchor="middle" font-weight="700" fill="#c084fc">100% Coverage &amp; Min-Cut Diagnostics</text>
+            <text x="715" y="260" text-anchor="middle" fill="#94a3b8" font-size="11">Binding, Node, Edge, RBAC, Auth, Lifecycle = 1.0</text>
+            <text x="715" y="276" text-anchor="middle" fill="#94a3b8" font-size="11">diagnose_failure() isolates root-to-fail cuts</text>
+          </g>
+
+          <!-- Arrows -->
+          <line x1="180" y1="90" x2="213" y2="90" stroke="#818cf8" stroke-width="2" marker-end="url(#arr)" />
+          <line x1="390" y1="90" x2="423" y2="90" stroke="#818cf8" stroke-width="2" marker-end="url(#arr)" />
+          <line x1="620" y1="90" x2="653" y2="90" stroke="#818cf8" stroke-width="2" marker-end="url(#arr)" />
+          <line x1="860" y1="90" x2="893" y2="90" stroke="#818cf8" stroke-width="2" marker-end="url(#arr)" />
+          <path d="M 97 135 L 97 251 L 213 251" fill="none" stroke="#fb7185" stroke-width="1.5" stroke-dasharray="5,4" marker-end="url(#arr)" />
+          <path d="M 522 135 L 522 251 L 568 251" fill="none" stroke="#c084fc" stroke-width="1.5" stroke-dasharray="5,4" marker-end="url(#arr)" />
+        </svg>
+      </div>
+    </div>
+
+    <!-- Design Patterns View -->
+    <div id="view-patterns" class="view-section">
+      <div class="patterns-grid">
+        <div class="pattern-card">
+          <h3>Zero-Copy Dual-Graph Projection</h3>
+          <p><code>build_dual_kg()</code> builds one master <code>nx.DiGraph</code> and exposes <code>G_what</code> and <code>G_how</code> via <code>nx.subgraph_view</code>—enforcing semantic separation without duplicating graph memory.</p>
+        </div>
+        <div class="pattern-card">
+          <h3>Cost-Weighted Greedy Set-Cover</h3>
+          <p><code>minimize_dual_tests()</code> satisfies every <code>What</code> binding using the cheapest <code>How</code> path (API=1.0 vs UI=10.0, actor switch=+5.0) while unconditionally preserving all <code>PI</code> security barriers.</p>
+        </div>
+        <div class="pattern-card">
+          <h3>Forkable Strategy Registry</h3>
+          <p><code>BehaviorRegistry</code> + <code>RenderContext</code> decouple graph topology from Playwright code emission. Passing <code>registry</code> through <code>compile_spec</code>/<code>render_skeleton_test</code> avoids global dict collisions.</p>
+        </div>
+        <div class="pattern-card">
+          <h3>Jinja2 + StepIR (AST-Free Trade-Off)</h3>
+          <p>A custom Python AST compiler was explicitly rejected in <code>docs/design.html</code> to keep core under <code>1150</code> LOC. <code>StepIR</code> + <code>ast.parse()</code> + <code>validate_safe_expr()</code> give structural safety cleanly.</p>
+        </div>
+        <div class="pattern-card">
+          <h3>Role-Pinned Security Synthesis</h3>
+          <p><code>synthesize_rbac_barriers()</code> generates 403 <code>PI</code> tests from <code>allowed_roles</code>, and <code>_ensure_actor()</code> pins <code>ANONYMOUS</code> and active <code>pi</code> roles so node-level actors cannot bypass barriers.</p>
+        </div>
+        <div class="pattern-card">
+          <h3>ArchUnit-Style Boundary Guards</h3>
+          <p><code>pytest-archon</code> rules in <code>tests/test_architecture.py</code> and <code>tests/test_finance_architecture.py</code> enforce strict 3-layer DAG ordering and isolate <code>finance/</code> from core.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const DETAILS = {
+      what_yaml: {
+        title: "what*.yaml — Intent & Oracles",
+        meta: "Layer: What · Validated by lint_spec_directory()",
+        items: [
+          "Defines WHAT_TYPES: Requirement, Rule, BusinessEntity, ConvergenceGate, AlertBarrier, ServiceDomain, ContractState.",
+          "Owns bindings[] with inputs and invariant assertions (expect_status, assert_payload, expect_text, expect_alert).",
+          "Supports optional target on invariants to assert on intermediate multi-step nodes."
+        ]
+      },
+      how_yaml: {
+        title: "how*.yaml — Structural Topology",
+        meta: "Layer: How · Assertion keys forbidden by linter",
+        items: [
+          "Defines HOW_TYPES: Role, ScreenState, ViewState, ModalState, ApiEndpointState, Endpoint, ExternalService.",
+          "Declares allowed_roles for automatic 403 RBAC barrier synthesis and lifecycle states/transitions for 409 checks.",
+          "Supports layer: what | how metadata and optional max_skeletons bounds."
+        ]
+      },
+      openapi: {
+        title: "OpenAPI & Domain Standards",
+        meta: "Contract Baseline · tooling/drift.py & scaffold.py",
+        items: [
+          "scaffold & scaffold-what bootstrap initial How/What YAML graphs from openapi.json.",
+          "detect_schema_boundary_gaps() checks HTTP 4xx codes, required/min/enum fields, and response fields.",
+          "FIBO standard_ref attributes are validated against standards/fibo/ at lint time."
+        ]
+      },
+      plugin: {
+        title: "plugin.py & runtime.py",
+        meta: "Layer 3 · Pytest11 Entrypoint",
+        items: [
+          "Exposes --spec, --story, --coverage (edge|prime|full), --strict-spec, --check-drift, and --emit-tests.",
+          "pytest_generate_tests() parameterizes tests in-memory without writing files unless --emit-tests is set.",
+          "ensure_storage_states() logs in once per Role missing its storage_state file."
+        ]
+      },
+      tooling: {
+        title: "tooling/ — CLI, Lint, Drift & Report",
+        meta: "Layer 3 · 418 / 435 LOC budget",
+        items: [
+          "lint.py: enforces What/How separation, conflict detection, dangling edges/bindings, and auth/lifecycle matrices.",
+          "report.py: computes binding, node, edge, RBAC, auth, lifecycle, UI-depth, and OpenAPI contract coverage.",
+          "Writes svts-report.json and svts-report.html with min-cut failure diagnostics."
+        ]
+      },
+      schema: {
+        title: "schema.py — Modular Composition",
+        meta: "Layer 2 · Pydantic v2",
+        items: [
+          "NodeModel & EdgeModel use extra='allow' so modular anchor {id} stubs merge cleanly via merge_specs().",
+          "Table-driven REQUIRED_NODE_FIELDS and _HTTP_METHODS validate merged nodes post-composition.",
+          "Carries lifecycle, sod_config, edge_costs, and max_skeletons configuration."
+        ]
+      },
+      behavior: {
+        title: "behavior.py — Behavior Registry",
+        meta: "Layer 2 · Playwright & API Emitters",
+        items: [
+          "BehaviorRegistry.default().fork() isolates custom node and relation handlers per compilation.",
+          "RenderContext tracks actor, current_role, routes, multi_role pages, and case_vars.",
+          "_ensure_actor() pins ANONYMOUS and active pi barrier roles to prevent accidental auth bypass."
+        ]
+      },
+      codegen: {
+        title: "codegen.py — StepIR & Jinja2 Compiler",
+        meta: "Layer 2 · Deterministic Test Synthesis",
+        items: [
+          "build_step_ir() emits typed StepIR(node_id, node_type, code) with targeted invariant matching.",
+          "validate_safe_expr() compiles rule expressions via an explicit Python AST whitelist (zero eval).",
+          "Jinja2 UNIFIED_TEST_TEMPLATE renders standalone pytest-playwright tests verified with ast.parse()."
+        ]
+      },
+      graph: {
+        title: "graph.py — Knowledge Graph Engine",
+        meta: "Layer 1 · Pure NetworkX",
+        items: [
+          "build_kg() constructs an in-memory nx.DiGraph and enforces DAG validity when allow_cycles=False.",
+          "verify_liveness() proves absence of dead-end sink/unrecoverable states.",
+          "diagnose_failure() uses nx.minimum_cut() to isolate critical failing edges."
+        ]
+      },
+      dual_graph: {
+        title: "dual_graph.py — Zero-Copy Dual-KG",
+        meta: "Layer 1/2 Bridge · Cost-Weighted Set-Cover",
+        items: [
+          "build_dual_kg() projects G_what and G_how via nx.subgraph_view with zero graph duplication.",
+          "Assigns edge weights (ApiCallEdge=1.0, GuardEdge=0.0, EnvMutationEdge=5.0, UiActionEdge=10.0).",
+          "minimize_dual_tests() greedily covers What obligations while retaining all PI barriers and extending merged_invariants."
+        ]
+      },
+      solver: {
+        title: "solver.py — SVTS Topology Engine",
+        meta: "Layer 1 · Pure NetworkX",
+        items: [
+          "sample_topologies() extracts 6 EoG motifs (1p, 2p, 3p, 2i, ip, pi) with early-exit max_skeletons bounds.",
+          "synthesize_rbac_barriers() auto-generates 403 PI barriers for unauthorized Roles.",
+          "verify_state_observability() (Chow's FSM law) and verify_trajectory_sod() enforce observability & Four-Eyes."
+        ]
+      },
+      finance: {
+        title: "finance/ — Isolated Standards Adapters",
+        meta: "Domain Extension · 981 / 985 LOC budget",
+        items: [
+          "Strictly isolated from core: test_core_must_not_depend_on_finance_subpackage forbids core imports.",
+          "Adapters (bian, actus, cdm, fibo) are mutually isolated via pytest-archon rules.",
+          "FinancialInvariantComposer evaluates 2i loan-vs-collateral LTV gates using Decimal arithmetic."
+        ]
+      },
+      apps: {
+        title: "Sample Apps & Live E2E Verification",
+        meta: "SUTs · Verified in CI",
+        items: [
+          "shopping_app: 27/27 generated Playwright E2E tests passing.",
+          "lending_app: 46/46 generated Playwright E2E tests passing with live FinancialInvariantComposer.",
+          "All example specs hit 100% (1.0) across dual-graph, RBAC, auth, lifecycle, and contract coverage."
+        ]
+      }
+    };
+
+    document.querySelectorAll(".tab-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+        document.querySelectorAll(".view-section").forEach(v => v.classList.remove("active"));
+        btn.classList.add("active");
+        document.getElementById("view-" + btn.dataset.view).classList.add("active");
+      });
+    });
+
+    const panel = document.getElementById("inspector");
+    document.querySelectorAll(".mod-card").forEach(card => {
+      card.addEventListener("click", () => {
+        document.querySelectorAll(".mod-card").forEach(c => c.classList.remove("selected"));
+        card.classList.add("selected");
+        const d = DETAILS[card.dataset.key];
+        if (!d) return;
+        panel.querySelector("h2").textContent = d.title;
+        panel.querySelector(".meta").textContent = d.meta;
+        const ul = document.getElementById("inspector-list");
+        ul.innerHTML = d.items.map(i => `<li>${i}</li>`).join("");
+      });
+    });
+  </script>
+</body>
+</html>

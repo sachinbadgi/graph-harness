@@ -50,6 +50,8 @@ def sample_topologies(g: nx.DiGraph, role_type: str = "Role", max_skeletons: Opt
 
     # 2. 2p & 3p: Chains via bounded DFS from each node
     def _dfs_chains(path: List[str]) -> None:
+        if max_skeletons is not None and len(skeletons) >= max_skeletons:
+            return
         if len(path) in (3, 4):
             pat = TopologyPattern.TWO_P if len(path) == 3 else TopologyPattern.THREE_P
             edges = {(path[i], path[i + 1]) for i in range(len(path) - 1)}
@@ -65,12 +67,16 @@ def sample_topologies(g: nx.DiGraph, role_type: str = "Role", max_skeletons: Opt
 
     for s in g.nodes():
         _dfs_chains([s])
+        if max_skeletons is not None and len(skeletons) >= max_skeletons:
+            return skeletons[:max_skeletons]
 
     # 3. 2i & ip: Convergent intersections
     for target in g.nodes():
         preds = [p for p in g.predecessors(target) if not (g[p][target].get("negation") or str(g[p][target].get("relation", "")).startswith(("BLOCKED", "DENIED")))]
         if len(preds) >= 2:
             for p1, p2 in combinations(preds, 2):
+                if max_skeletons is not None and len(skeletons) >= max_skeletons:
+                    return skeletons[:max_skeletons]
                 e2i = {(p1, target), (p2, target)}
                 edges_2i = [
                     {"source": p1, "target": target, **g.get_edge_data(p1, target, default={})},
@@ -102,6 +108,8 @@ def sample_topologies(g: nx.DiGraph, role_type: str = "Role", max_skeletons: Opt
     # 5. Extended Role-to-terminal journeys (> 3p)
     for r, t in product([n for n in g if g.nodes[n].get("type") == role_type], [n for n in g if g.nodes[n].get("is_terminal")]):
         for path in nx.all_simple_paths(g, r, t, cutoff=6) if r != t else []:
+            if max_skeletons is not None and len(skeletons) >= max_skeletons:
+                return skeletons[:max_skeletons]
             if len(path) > 4:
                 skeletons.append(TopologySkeleton(TopologyPattern.THREE_P, f"{r}_to_{t}", path, {(path[i], path[i+1]) for i in range(len(path)-1)}, {"target": t, **g.nodes[t]}, steps(path), step_edges(path)))
 
@@ -131,7 +139,7 @@ def synthesize_rbac_barriers(g: nx.DiGraph, role_type: str = "Role") -> List[Top
     return barriers
 
 
-def minimize_tests(g: nx.DiGraph, skeletons: List[TopologySkeleton]) -> List[TopologySkeleton]:
+def minimize_tests(g: nx.DiGraph, skeletons: List[TopologySkeleton], role_type: str = "Role") -> List[TopologySkeleton]:
     """SVTS Spec §10: Minimizes test suite via true greedy edge set-cover (deduplicating 1p/PI)."""
     pi_skels = [s for s in skeletons if s.topology == TopologyPattern.PI]
     pi_edges = set().union(*(s.edges for s in pi_skels)) if pi_skels else set()
@@ -145,7 +153,7 @@ def minimize_tests(g: nx.DiGraph, skeletons: List[TopologySkeleton]) -> List[Top
         else:
             remaining.append(skel)
     while uncovered and remaining:
-        best = max(remaining, key=lambda s: (len(s.edges & uncovered), 1 if s.step_nodes and s.step_nodes[0].get("type") == "Role" else 0))
+        best = max(remaining, key=lambda s: (len(s.edges & uncovered), 1 if s.step_nodes and s.step_nodes[0].get("type") == role_type else 0))
         gain = best.edges & uncovered
         if not gain:
             break
@@ -180,10 +188,12 @@ def compute_prime_paths(g: nx.DiGraph, cutoff: int = 8, max_paths: Optional[int]
     prime.sort(key=len, reverse=True)
     maximal: List[List[str]] = []
     for p in prime:
+        if max_paths is not None and len(maximal) >= max_paths:
+            break
         p_t = tuple(p)
         if not any(len(p_t) < len(m) and any(m[i : i + len(p_t)] == p for i in range(len(m) - len(p_t) + 1)) for m in maximal) and p not in maximal:
             maximal.append(p)
-    return maximal[:max_paths] if max_paths is not None else maximal
+    return maximal
 
 
 def analyze_cartesian_completeness(
