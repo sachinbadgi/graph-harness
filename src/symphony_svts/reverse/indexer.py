@@ -4,24 +4,33 @@ from pathlib import Path
 from typing import Dict, List, Optional, Set, Tuple
 from pydantic import BaseModel, Field
 from tree_sitter import Language, Node, Parser
+import tree_sitter_html
 import tree_sitter_java
+import tree_sitter_javascript
 import tree_sitter_python
 
 _SKIP_DIRS: Set[str] = {".git", ".venv", "venv", "node_modules", "__pycache__", "build", "dist", "target", ".pytest_cache"}
-_EXT_TO_LANG: Dict[str, str] = {".py": "python", ".java": "java"}
+_EXT_TO_LANG: Dict[str, str] = {".py": "python", ".java": "java", ".js": "javascript", ".jsx": "javascript", ".mjs": "javascript", ".html": "html"}
 _PARSERS: Dict[str, Parser] = {
     "python": Parser(Language(tree_sitter_python.language())),
     "java": Parser(Language(tree_sitter_java.language())),
+    "javascript": Parser(Language(tree_sitter_javascript.language())),
+    "html": Parser(Language(tree_sitter_html.language())),
 }
+_HTML_UI_TAGS: Set[str] = {"form", "button", "a", "input", "select", "textarea", "dialog", "nav", "section"}
 
 _KIND_MAP: Dict[str, Tuple[str, Optional[str]]] = {
     "module": ("module", None),
     "program": ("module", None),
+    "document": ("module", None),
     "class_definition": ("class", None),
     "class_declaration": ("class", None),
     "interface_declaration": ("class", None),
     "enum_declaration": ("class", None),
     "function_definition": ("function", None),
+    "function_declaration": ("function", None),
+    "method_definition": ("function", None),
+    "arrow_function": ("function", None),
     "method_declaration": ("function", None),
     "constructor_declaration": ("function", None),
     "if_statement": ("branch", None),
@@ -36,10 +45,12 @@ _KIND_MAP: Dict[str, Tuple[str, Optional[str]]] = {
     "raise_statement": ("branch", None),
     "throw_statement": ("branch", None),
     "call": ("call", None),
+    "call_expression": ("call", None),
     "method_invocation": ("call", None),
     "comment": ("ignored", "comment"),
     "line_comment": ("ignored", "comment"),
     "block_comment": ("ignored", "comment"),
+    "doctype": ("ignored", "doctype"),
     "import_statement": ("ignored", "import"),
     "import_from_statement": ("ignored", "import"),
     "import_declaration": ("ignored", "import"),
@@ -85,12 +96,24 @@ class AstIndex(BaseModel):
         return sum(1 for u in sem if u.ast_id in covered_ids) / len(sem) if sem else 1.0
 
 
+def _html_tag_name(node: Node, src_bytes: bytes) -> Optional[str]:
+    tag_n = next((c for c in node.children if c.type in ("start_tag", "self_closing_tag")), None)
+    name_n = next((c for c in tag_n.children if c.type == "tag_name"), None) if tag_n else None
+    return src_bytes[name_n.start_byte:name_n.end_byte].decode("utf-8", errors="replace").lower() if name_n else None
+
+
 def _node_name(node: Node, src_bytes: bytes, rel_path: str) -> str:
-    if node.type in ("module", "program"):
+    if node.type in ("module", "program", "document"):
         return Path(rel_path).stem
+    if node.type == "element":
+        return _html_tag_name(node, src_bytes) or "element"
     name_node = node.child_by_field_name("name") or node.child_by_field_name("function")
     if name_node is not None and name_node.type == "attribute":
         name_node = name_node.child_by_field_name("attribute") or name_node
+    elif name_node is not None and name_node.type == "member_expression":
+        name_node = name_node.child_by_field_name("property") or name_node
+    elif name_node is None and node.type == "arrow_function" and node.parent and node.parent.type == "variable_declarator":
+        name_node = node.parent.child_by_field_name("name")
     if name_node is not None:
         return src_bytes[name_node.start_byte:name_node.end_byte].decode("utf-8", errors="replace")
     return node.type
@@ -106,6 +129,10 @@ def _walk_node(
     out: List[AstUnit],
 ) -> None:
     mapped = _KIND_MAP.get(node.type)
+    if mapped is None and node.type == "element":
+        tag = _html_tag_name(node, src_bytes)
+        if tag in _HTML_UI_TAGS:
+            mapped = ("ui_element", None)
     next_parent = parent_id
     if mapped is not None:
         kind, reason = mapped

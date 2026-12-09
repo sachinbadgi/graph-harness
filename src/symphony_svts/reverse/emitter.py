@@ -17,7 +17,7 @@ def emit_how_specs(
     ir: CodeIR, domain: str = "ReverseEngineered", out_dir: Optional[str | Path] = None
 ) -> Tuple[DomainSpec, DomainSpec]:
     """Converts CodeIR into (how_spec, code_how_spec) with AST provenance pointers."""
-    how_nodes: List[Dict[str, Any]] = [{"id": "How_Session", "type": "AuthSessionState"}] if ir.routes else []
+    how_nodes: List[Dict[str, Any]] = [{"id": "How_Session", "type": "AuthSessionState"}] if (ir.routes or ir.views) else []
     how_edges: List[Dict[str, Any]] = []
 
     roles = sorted({r for route in ir.routes for r in route.allowed_roles})
@@ -39,6 +39,15 @@ def emit_how_specs(
         how_edges.append({"source": "How_Session", "target": ep_id, "edge_type": "ApiCallEdge"})
         for role in route.allowed_roles:
             how_edges.append({"source": f"Role_{_safe_id(role)}", "target": ep_id, "edge_type": "GuardEdge"})
+
+    for view in ir.views:
+        vid = f"View_{_safe_id(view.view_id)}"
+        how_nodes.append({
+            "id": vid, "type": "ViewState", "file": view.file, "controls": view.controls,
+            "api_calls": view.api_calls, "ast_id": view.ast_id, "source_ref": view.source_ref,
+            "covered_ast_ids": view.covered_ast_ids,
+        })
+        how_edges.append({"source": "How_Session", "target": vid, "edge_type": "UiActionEdge"})
 
     code_nodes: List[Dict[str, Any]] = []
     for mod in ir.modules:

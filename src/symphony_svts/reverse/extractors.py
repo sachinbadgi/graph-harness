@@ -13,6 +13,8 @@ _JAVA_MAP_RE = re.compile(r"@(Get|Post|Put|Patch|Delete|Request)Mapping\((?:[^)]
 _ROLE_RE = re.compile(r"(?:hasRole|require_role|RolesAllowed)\(\s*['\"]([^'\"]+)['\"]")
 _STATUS_CODE_RE = re.compile(r"(?:status_code\s*=|(?:send_response|_send_json|_send_html)\(\s*)([45]\d{2})")
 _STDLIB_PATH_RE = re.compile(r"(?:^|\b)(?:self\.)?path\s*(?:==\s*['\"]([^'\"]+)['\"]|\.startswith\(\s*['\"]([^'\"]+)['\"]\s*\))")
+_JS_FETCH_RE = re.compile(r"fetch\(\s*[`'\"]([^`'\"]+)[`'\"]")
+_HTML_LABEL_RE = re.compile(r"(?:id|name|aria-label)\s*=\s*['\"]([^'\"]+)['\"]")
 _JAVA_STATUS_MAP: Dict[str, int] = {
     "BAD_REQUEST": 400, "UNAUTHORIZED": 401, "FORBIDDEN": 403, "NOT_FOUND": 404, "CONFLICT": 409,
 }
@@ -57,17 +59,34 @@ class ExtractedFunction(BaseModel):
     source_ref: str
 
 
+class ExtractedView(BaseModel):
+    """Normalized frontend UI view extracted from HTML or JavaScript AST."""
+
+    view_id: str
+    file: str
+    ast_id: str
+    source_ref: str
+    controls: List[str] = Field(default_factory=list)
+    api_calls: List[str] = Field(default_factory=list)
+    covered_ast_ids: List[str] = Field(default_factory=list)
+
+
 class CodeIR(BaseModel):
-    """Combined AST index and extracted route/module IR for a repository."""
+    """Combined AST index and extracted route/module/view IR for a repository."""
 
     index: AstIndex
     routes: List[ExtractedRoute] = Field(default_factory=list)
     modules: List[ExtractedModule] = Field(default_factory=list)
     functions: List[ExtractedFunction] = Field(default_factory=list)
+    views: List[ExtractedView] = Field(default_factory=list)
 
     def covered_ast_ids(self) -> Set[str]:
-        """Returns all AST unit IDs accounted for by extracted routes and modules."""
-        return {aid for r in self.routes for aid in r.covered_ast_ids} | {aid for m in self.modules for aid in m.covered_ast_ids}
+        """Returns all AST unit IDs accounted for by extracted routes, modules, and views."""
+        return (
+            {aid for r in self.routes for aid in r.covered_ast_ids}
+            | {aid for m in self.modules for aid in m.covered_ast_ids}
+            | {aid for v in self.views for aid in v.covered_ast_ids}
+        )
 
 
 def _text(node: Node, src: bytes) -> str:
@@ -239,13 +258,27 @@ def extract_code_ir(repo_root: str | Path) -> CodeIR:
     routes: List[ExtractedRoute] = []
     modules: List[ExtractedModule] = []
     functions: List[ExtractedFunction] = []
+    views: List[ExtractedView] = []
     for rel_path in idx.files:
         f_units = by_file.get(rel_path, [])
         src = (root / rel_path).read_bytes()
-        lang = "python" if rel_path.endswith(".py") else "java"
+        ext = Path(rel_path).suffix.lower()
+        lang = {".py": "python", ".java": "java", ".html": "html"}.get(ext, "javascript")
         tree = _PARSERS[lang].parse(src)
         mod_unit = next((u for u in f_units if u.kind == "module"), None)
         mod_name = rel_path.rsplit(".", 1)[0].replace("/", ".")
+        if lang in ("html", "javascript"):
+            src_text = src.decode("utf-8", errors="replace")
+            controls = sorted({m for u in f_units if u.kind == "ui_element" for m in _HTML_LABEL_RE.findall(src[u.start_byte:u.end_byte].decode("utf-8", errors="replace"))})
+            views.append(ExtractedView(
+                view_id=mod_name, file=rel_path,
+                ast_id=mod_unit.ast_id if mod_unit else f"{rel_path}:1-1:module:{mod_name}",
+                source_ref=f"{rel_path}:1-{mod_unit.end_line if mod_unit else 1}",
+                controls=controls,
+                api_calls=sorted(set(_JS_FETCH_RE.findall(src_text))),
+                covered_ast_ids=[u.ast_id for u in f_units if u.kind != "ignored"],
+            ))
+            continue
         routes.extend(
             _extract_python_routes(tree.root_node, src, rel_path, f_units)
             if lang == "python"
@@ -261,4 +294,4 @@ def extract_code_ir(repo_root: str | Path) -> CodeIR:
             calls=sorted({u.name for u in f_units if u.kind == "call" and u.name.isidentifier()}),
             covered_ast_ids=[u.ast_id for u in f_units if u.kind != "ignored"],
         ))
-    return CodeIR(index=idx, routes=routes, modules=modules, functions=functions)
+    return CodeIR(index=idx, routes=routes, modules=modules, functions=functions, views=views)

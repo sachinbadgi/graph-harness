@@ -299,3 +299,33 @@ def test_functional_code_bindings_codegen_and_satisfaction(tmp_path: Path) -> No
         capture_output=True, text=True, check=False,
     )
     assert res.returncode == 0, res.stdout + res.stderr
+
+
+def test_extract_html_and_js_views_into_viewstate(tmp_path: Path) -> None:
+    """Indexes HTML and JS files into ViewState nodes with controls, fetch calls, and 1.0 AST coverage."""
+    from symphony_svts.reverse import emit_how_specs, extract_code_ir
+    from symphony_svts.tooling.drift import detect_ast_drift
+
+    web = tmp_path / "web"
+    web.mkdir()
+    (web / "index.html").write_text(
+        "<!DOCTYPE html><html><body><form id='chart-form'><button id='submit-btn'>Go</button></form></body></html>",
+        encoding="utf-8",
+    )
+    (web / "app.js").write_text(
+        "const loadChart = () => fetch('/api/chart');\n"
+        "function submitForm() { if (true) { return loadChart(); } }\n",
+        encoding="utf-8",
+    )
+
+    ir = extract_code_ir(tmp_path)
+    assert len(ir.views) == 2
+    html_v = next(v for v in ir.views if v.file == "web/index.html")
+    js_v = next(v for v in ir.views if v.file == "web/app.js")
+    assert set(html_v.controls) == {"chart-form", "submit-btn"}
+    assert js_v.api_calls == ["/api/chart"]
+
+    how_spec, _ = emit_how_specs(ir, domain="WebTest")
+    view_nodes = [n for n in how_spec.nodes if n.get("type") == "ViewState"]
+    assert len(view_nodes) == 2
+    assert detect_ast_drift(how_spec, tmp_path)["ast_node_coverage"] == 1.0
