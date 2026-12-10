@@ -1,13 +1,9 @@
 """Developer tooling: Multi-story conflict linter and IDE JSON Schema generator."""
 
-import ast
-import importlib
-import json
+import ast, importlib, json, sys, yaml
 from pathlib import Path
-import sys
 from typing import Any, Dict, List
 from pytest_archon import archrule
-import yaml
 
 from symphony_svts.dual_graph import CODE_HOW_TYPES, HOW_TYPES, WHAT_TYPES
 from symphony_svts.finance.fibo import load_fibo_directory, validate_fibo_ref
@@ -39,16 +35,18 @@ def _check_matrices(seen: Dict[str, Dict[str, Any]], edges: List[Any], bindings:
                 has_pair = (st, act) in tagged_409 or f"{act}_{st}_Blocked" in seen or (len(invalid) == 1 and (act in any_409 or f"{act}Premature" in seen))
                 if not has_pair:
                     errs.append(f"Lifecycle matrix gap: invalid ({st}, {act}) missing 409 Rule/BLOCKED_BY")
+    if strict_completeness:
+        re_ids = {e.get(k) for _, e in edges if e.get("relation") in ("CONTRASTS_WITH", "BLOCKED_BY") for k in ("source", "target")}
+        fail_bs = {b.what_id for _, b in bindings if int((b.invariant or {}).get("expect_status", 200)) >= 400 or (b.invariant or {}).get("expect_alert")}
+        errs.extend(f"Rule completeness gap: '{nid}' lacks field+op/conditions or 4xx binding" for nid, n in seen.items() if n.get("type") == "Rule" and not any(n.get(k) for k in ("constraint", "constraints", "conditions", "field")) and nid not in re_ids and nid not in fail_bs)
+        errs.extend(f"Dual-path Rule gap: '{nid}' uses legacy constraint or redundant manual 4xx binding" for nid, n in seen.items() if n.get("type") == "Rule" and (((n.get("constraint") or n.get("constraints")) and not (n.get("field") and n.get("op"))) or (n.get("field") and n.get("op") and nid in fail_bs)))
     return errs
 
 
 def lint_spec_directory(directory: str, pattern: str = "**/*.yaml", strict_completeness: bool = False) -> List[str]:
     """Detects conflicting node definitions and matrix completeness gaps across modular story YAML files."""
-    seen: Dict[str, Dict[str, Any]] = {}
-    sources: Dict[str, Path] = {}
-    edges, bindings, lifecycles, errors = [], [], [], []
-    fibo_dir = Path(__file__).resolve().parents[3] / "standards" / "fibo"
-    fibo_idx = None
+    seen, sources, edges, bindings, lifecycles, errors = {}, {}, [], [], [], []
+    fibo_dir, fibo_idx = Path(__file__).resolve().parents[3] / "standards" / "fibo", None
     for path in sorted(Path(directory).glob(pattern)):
         raw = read_yaml(path)
         spec = DomainSpec(domain=raw.get("domain", path.stem), **{k: v for k, v in raw.items() if k != "domain"})
@@ -108,10 +106,17 @@ def validate_code_how(spec: DomainSpec, repo_root: str = ".", trusted_prefixes: 
                 try: r.check(n.get("root_package") or n["module"].split(".")[0])
                 except AssertionError as exc: errs.append(f"{nid}: {exc}")
         elif nt == "DesignPatternCheck":
-            src = (root / n["file"]).read_text(encoding="utf-8"); tree = ast.parse(src); cls = [c for c in ast.walk(tree) if isinstance(c, ast.ClassDef)]
-            calls = {c.func.attr if isinstance(c.func, ast.Attribute) else getattr(c.func, "id", "") for c in ast.walk(tree) if isinstance(c, ast.Call)}
+            src = (root / n["file"]).read_text(encoding="utf-8")
             refs = list(n.get("required_refs", [])) + ([b.what_id for b in spec.bindings if b.channel == "code" and nid in b.how_targets] if n.get("enforce_what_refs") else [])
-            miss = [f"class {c}" for c in n.get("required_classes", []) if c not in {x.name for x in cls}] + [f"base {b}" for b in n.get("required_base_classes", []) if b not in {x.id if isinstance(x, ast.Name) else getattr(x, "attr", "") for c in cls for x in c.bases}] + [f"call {k}" for k in n.get("required_calls", []) if k not in calls] + [f"ref {r}" for r in refs if r not in src]
+            if n["file"].endswith(".py"):
+                tree = ast.parse(src); cls = [c for c in ast.walk(tree) if isinstance(c, ast.ClassDef)]
+                cnames = {x.name for x in cls}; bnames = {x.id if isinstance(x, ast.Name) else getattr(x, "attr", "") for c in cls for x in c.bases}
+                calls = {c.func.attr if isinstance(c.func, ast.Attribute) else getattr(c.func, "id", "") for c in ast.walk(tree) if isinstance(c, ast.Call)}
+            else:
+                from symphony_svts.reverse.indexer import index_repository
+                units = [u for u in index_repository(root).units if u.file == n["file"]]
+                cnames = {u.name for u in units if u.kind == "class"}; bnames = set(); calls = {u.name for u in units if u.kind == "function"}
+            miss = [f"class {c}" for c in n.get("required_classes", []) if c not in cnames] + [f"base {b}" for b in n.get("required_base_classes", []) if b not in bnames] + [f"call {k}" for k in n.get("required_calls", []) if k not in calls] + [f"ref {r}" for r in refs if r not in src]
             if miss: errs.append(f"{nid}: missing {', '.join(miss)}")
         elif nt == "StructuralBudget":
             loc = sum(1 for f in root.glob(n["glob"]) for l in f.read_text(encoding="utf-8").splitlines() if l.strip() and not l.strip().startswith("#"))

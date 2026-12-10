@@ -14,8 +14,8 @@ from jinja2 import Template
 from symphony_svts.behavior import BehaviorRegistry, RenderContext, get_node_behavior, get_relation_behavior
 from symphony_svts.dual_graph import HOW_EDGE_COSTS, HOW_TYPES, WHAT_TYPES, TypeRegistry, build_dual_kg, find_unbound_whats, load_plugins, minimize_dual_tests, propagate_what_meta
 from symphony_svts.graph import build_kg, verify_liveness
-from symphony_svts.schema import DomainSpec, load_spec
-from symphony_svts.solver import TopologyPattern, TopologySkeleton, compute_prime_paths, minimize_tests, sample_topologies, synthesize_mcdc_2i, verify_state_observability
+from symphony_svts.schema import DomainSpec, load_spec, normalize_rules
+from symphony_svts.solver import TopologyPattern, TopologySkeleton, compute_prime_paths, minimize_tests, sample_topologies, synthesize_mcdc_2i, synthesize_pairwise_cases, verify_state_observability
 
 TOPOLOGY_MARKERS = {"1p": "one_p", "2p": "two_p", "3p": "three_p", "2i": "two_i", "ip": "ip", "pi": "pi"}
 
@@ -107,12 +107,11 @@ def generate_rule_anchored_negatives(constraint: Dict[str, Any], oracle: Dict[st
         raise ValueError("Negative boundary generation requires an oracle (expect_alert or expect_status)")
     eps = float(constraint.get("epsilon", 0.01))
     vals = []
-    if "min" in constraint:
-        vals.append(float(constraint["min"]) - eps)
-    if "max" in constraint:
-        vals.append(float(constraint["max"]) + eps)
-    if "boundary" in constraint and not vals:
-        vals.append(float(constraint["boundary"]) - eps)
+    if "min" in constraint: vals.append(float(constraint["min"]) - eps)
+    if "max" in constraint: vals.append(float(constraint["max"]) + eps)
+    if "boundary" in constraint and not vals: vals.append(float(constraint["boundary"]) - eps)
+    for k, dflt in (("enum", "__INVALID__"), ("non_empty", ""), ("iso_date", "not-a-date"), ("bool", "invalid_bool")):
+        if k in constraint and not vals: vals.append(constraint.get("invalid", dflt))
     return [{"value": v, **{k: oracle[k] for k in ("expect_alert", "expect_status") if k in oracle}} for v in vals]
 
 
@@ -197,12 +196,14 @@ def expand_skeleton_cases(skel: TopologySkeleton, coverage: str = "edge") -> Lis
         last = skel.step_nodes[-1] if skel.step_nodes else {}
         card = cardinality_cases(last) if skel.step_nodes else []
         cases = [{"count": c, "expect_ok": ok} for c, ok in (card or [(1, True)])]
-    if coverage == "full":
-        for n in skel.step_nodes + skel.answer_set.get("what_meta", []):
-            if n.get("conditions"):
-                cases.extend({"count": 1, "expect_ok": m["_expected_pass"], "mcdc": m} for m in synthesize_mcdc_2i(n["conditions"]))
-            if n.get("constraint") and n.get("oracle"):
-                cases.extend({"count": 1, "expect_ok": False, "boundary_value": neg["value"], **neg} for neg in generate_rule_anchored_negatives(n["constraint"], n["oracle"]))
+    for n in skel.step_nodes + skel.answer_set.get("what_meta", []):
+        if coverage == "full" and n.get("conditions"):
+            cases.extend({"count": 1, "expect_ok": m["_expected_pass"], "mcdc": m} for m in synthesize_mcdc_2i(n["conditions"]))
+        if n.get("factors"):
+            cases.extend({"count": 1, "expect_ok": True, "inputs": pw} for pw in synthesize_pairwise_cases(n["factors"]))
+        if n.get("constraint") and n.get("oracle"):
+            fld, drv = n["constraint"].get("field"), n.get("derived_from")
+            cases.extend({"count": 1, "expect_ok": False, "boundary_value": neg["value"], "case_invariant": {k: neg[k] for k in ("expect_alert", "expect_status") if k in neg}, **({"inputs": drv} if drv else ({"inputs": {fld: neg["value"]}} if fld else {})), **neg} for neg in generate_rule_anchored_negatives(n["constraint"], n["oracle"]))
     dyn = {k: v for n in skel.step_nodes + skel.answer_set.get("what_meta", []) for k, v in (n.get("dynamic_schema") or {}).items()}
     if dyn:
         cases = [{**c, "inputs": {**generate_dynamic_data(dyn), **(c.get("inputs") or {})}} for c in cases]
@@ -213,23 +214,19 @@ def _prime_skeletons(g: Any, existing: List[TopologySkeleton]) -> List[TopologyS
     pi_and_rbac = [s for s in existing if s.topology == TopologyPattern.PI]
     pos_g = g.edge_subgraph([(u, v) for u, v, d in g.edges(data=True) if not (d.get("negation") or str(d.get("relation", "")).startswith(("BLOCKED", "DENIED")))])
     primes = [
-        TopologySkeleton(
-            TopologyPattern.THREE_P, f"prime_{i}_{p[0]}_to_{p[-1]}", p,
-            {(p[j], p[j + 1]) for j in range(len(p) - 1)},
-            {"target": p[-1], **g.nodes[p[-1]]},
-            [{"id": n, **g.nodes[n]} for n in p],
-            [{"source": u, "target": v, **g.get_edge_data(u, v, default={})} for u, v in zip(p, p[1:])],
-        )
+        TopologySkeleton(TopologyPattern.THREE_P, f"prime_{i}_{p[0]}_to_{p[-1]}", p, {(p[j], p[j + 1]) for j in range(len(p) - 1)}, {"target": p[-1], **g.nodes[p[-1]]}, [{"id": n, **g.nodes[n]} for n in p], [{"source": u, "target": v, **g.get_edge_data(u, v, default={})} for u, v in zip(p, p[1:])])
         for i, p in enumerate(compute_prime_paths(pos_g)) if len(p) >= 2
     ]
     return pi_and_rbac + primes
 
 
-def compile_spec(spec_path: str, strict: bool = False, coverage: str = "edge", max_skeletons: Optional[int] = None, registry: Optional[BehaviorRegistry] = None, extra_plugins: Tuple[str, ...] = ()) -> Tuple[DomainSpec, List[TopologySkeleton], Dict[str, Any]]:
+def compile_spec(spec_path: str, strict: bool = False, coverage: str = "edge", max_skeletons: Optional[int] = None, registry: Optional[BehaviorRegistry] = None, extra_plugins: Tuple[str, ...] = (), type_reg: Optional[TypeRegistry] = None) -> Tuple[DomainSpec, List[TopologySkeleton], Dict[str, Any]]:
     """Loads spec YAML or directory, validates via Pydantic, builds KG, and synthesizes topologies per coverage policy."""
     spec = load_spec(spec_path, strict=strict)
-    _, treg = load_plugins(spec.plugins, behavior_reg=registry, trusted_prefixes=("symphony_svts.",))
+    _, treg = load_plugins(spec.plugins, behavior_reg=registry, type_reg=type_reg, trusted_prefixes=("symphony_svts.",))
     if extra_plugins: _, treg = load_plugins(extra_plugins, behavior_reg=registry, type_reg=treg)
+    for hook in treg.spec_hooks: hook(spec)
+    if treg.spec_hooks: normalize_rules(spec, force=True)
     roles = {n.get("role") or n["id"]: n for n in spec.nodes if n.get("type") == "Role"}
     g = build_kg(spec.nodes, spec.edges, allow_cycles=True)
     obs = verify_state_observability(spec.nodes, spec.edges)
@@ -251,7 +248,7 @@ def compile_spec(spec_path: str, strict: bool = False, coverage: str = "edge", m
     eff_max = max_skeletons if max_skeletons is not None else spec.max_skeletons
     if spec.bindings and g_what is not None and g_how is not None:
         skels = sample_topologies(g_how, max_skeletons=eff_max)
-        sel = _prime_skeletons(g_how, skels) if coverage in ("prime", "full") else minimize_dual_tests(g_how, spec.bindings, skels, coverage=coverage)
+        sel = _prime_skeletons(g_how, skels) if coverage in ("prime", "full") else minimize_dual_tests(g_how, spec.bindings, skels, coverage=coverage, g_what=g_what)
         return spec, propagate_what_meta(g_what, spec.bindings, sel), roles
     skels = sample_topologies(g, max_skeletons=eff_max)
     return spec, (_prime_skeletons(g, skels) if coverage in ("prime", "full") else minimize_tests(g, skels)), roles

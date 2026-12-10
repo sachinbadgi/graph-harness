@@ -65,6 +65,7 @@ class DomainSpec(BaseModel):
     lifecycle: Optional[Dict[str, Any]] = None
     max_skeletons: Optional[int] = None
     plugins: List[str] = Field(default_factory=list)
+    params: Dict[str, Any] = Field(default_factory=dict)
 
     @field_validator("nodes", mode="before")
     @classmethod
@@ -98,12 +99,13 @@ def merge_specs(*specs: DomainSpec, domain: str = "Domain", strict: bool = False
     lifecycle: Optional[Dict[str, Any]] = None
     max_skeletons: Optional[int] = None
     edge_costs: Dict[str, float] = {}
-    plugins: List[str] = []
+    plugins: List[str] = []; params: Dict[str, Any] = {}
     for spec in specs:
         if "base_url" in spec.model_fields_set and spec.base_url: base_url = spec.base_url
         reset_endpoint, sod_config, lifecycle = spec.reset_endpoint or reset_endpoint, spec.sod_config or sod_config, spec.lifecycle or lifecycle
         if spec.max_skeletons is not None: max_skeletons = spec.max_skeletons
         if spec.edge_costs: edge_costs.update(spec.edge_costs)
+        if spec.params: params.update(spec.params)
         plugins.extend(p for p in spec.plugins if p not in plugins); bindings.extend(spec.bindings)
         for n in spec.nodes:
             nid, existing = n["id"], nodes_by_id.get(n["id"])
@@ -114,12 +116,7 @@ def merge_specs(*specs: DomainSpec, domain: str = "Domain", strict: bool = False
                 nodes_by_id[nid] = {**existing, **n}
         edges.extend(spec.edges)
     if strict and conflicts: raise ValueError("; ".join(conflicts))
-    return DomainSpec(
-        domain=domain, base_url=base_url, reset_endpoint=reset_endpoint,
-        sod_config=sod_config, lifecycle=lifecycle, max_skeletons=max_skeletons,
-        edge_costs=edge_costs or None, plugins=plugins,
-        nodes=list(nodes_by_id.values()), edges=edges, bindings=bindings,
-    )
+    return DomainSpec(domain=domain, base_url=base_url, reset_endpoint=reset_endpoint, sod_config=sod_config, lifecycle=lifecycle, max_skeletons=max_skeletons, edge_costs=edge_costs or None, plugins=plugins, params=params, nodes=list(nodes_by_id.values()), edges=edges, bindings=bindings)
 
 
 def validate_nodes(nodes: List[Dict[str, Any]]) -> None:
@@ -138,10 +135,21 @@ def write_spec_yaml(spec: "DomainSpec", path: str | Path) -> Path:
     t = Path(path); t.parent.mkdir(parents=True, exist_ok=True)
     t.write_text(yaml.safe_dump(spec.model_dump(exclude_none=True), sort_keys=False), encoding="utf-8"); return t
 
+def normalize_rules(spec: DomainSpec, force: bool = False) -> DomainSpec:
+    """Normalizes declarative Rule(field, op, on_fail) nodes into constraint + oracle."""
+    _OP_KEY = {">=": "min", "<=": "max", "boundary": "boundary", "in": "enum", "non_empty": "non_empty", "iso_date": "iso_date", "bool": "bool"}
+    for n in spec.nodes:
+        if n.get("field") and n.get("op") in _OP_KEY and (force or not n.get("constraint")):
+            k = _OP_KEY[n["op"]]; val = n.get("allowed", []) if k == "enum" else (n.get("default", "") if k in ("non_empty", "iso_date", "bool") else float(spec.params.get(n.get("param") or f"{n['field']}_{k}", 0.0)))
+            n["constraint"] = {"field": n["field"], k: val, **({"invalid": n["invalid"]} if "invalid" in n else {})}
+        if n.get("on_fail") and (force or not n.get("oracle")): n["oracle"] = n["on_fail"]
+    return spec
+
+
 def load_spec(spec_path: str, domain: str = "Domain", strict: bool = False) -> DomainSpec:
     """Loads a single YAML spec file or merges a directory of YAML specs."""
     p = Path(spec_path)
-    spec = load_spec_directory(str(p), domain=domain, strict=strict) if p.is_dir() else DomainSpec(**read_yaml(p))
+    spec = normalize_rules(load_spec_directory(str(p), domain=domain, strict=strict) if p.is_dir() else DomainSpec(**read_yaml(p)))
     validate_nodes(spec.nodes); return spec
 
 

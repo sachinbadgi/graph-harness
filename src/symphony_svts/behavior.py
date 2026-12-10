@@ -117,7 +117,7 @@ def default_viewstate_handler(node: Dict[str, Any], context: Dict[str, Any]) -> 
         form = node["form"]
         for field in form.get("fields", []):
             act = "select_option" if field.get("type") == "select" else "fill"
-            lines.append(f'{p}.get_by_label({json.dumps(field["label"])}).{act}({_fmt_captured(str(node_inp.get(field["label"], field["value"])))})')
+            lines.append(f'{p}.get_by_label({json.dumps(field["label"])}).{act}({_fmt_captured(str(node_inp.get(field.get("name", ""), node_inp.get(field["label"], field["value"]))))})')
         if form.get("submit_button"):
             lines.append(f'{p}.get_by_role("button", name={json.dumps(form["submit_button"])}).click()')
     within_role = node.get("within_role", "listitem")

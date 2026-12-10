@@ -24,6 +24,7 @@ class TypeRegistry:
     how_types: Set[str] = field(default_factory=lambda: set(HOW_TYPES))
     code_how_types: Set[str] = field(default_factory=lambda: set(CODE_HOW_TYPES))
     edge_costs: Dict[str, float] = field(default_factory=lambda: dict(HOW_EDGE_COSTS))
+    spec_hooks: List[Any] = field(default_factory=list)
 
 
 def load_plugins(refs: Iterable[str] = (), behavior_reg: Any = None, type_reg: Optional[TypeRegistry] = None, trusted_prefixes: Optional[Tuple[str, ...]] = None) -> Tuple[Any, TypeRegistry]:
@@ -65,19 +66,17 @@ def _ob_keys(b: BindingModel, coverage: str = "edge") -> Set[Tuple[str, str, str
     return {(b.what_id, t, ch) for t in b.how_targets} if b.policy == "all_variants" else {(b.what_id, "*", ch)}
 
 
-def match_binding(b: BindingModel, skel: TopologySkeleton, coverage: str = "edge") -> Set[Tuple[str, str, str]]:
+def match_binding(b: BindingModel, skel: TopologySkeleton, coverage: str = "edge", g_what: Optional[nx.DiGraph] = None) -> Set[Tuple[str, str, str]]:
     """Returns obligation keys of BindingModel satisfied by skel."""
     path_set, ch = set(skel.path), _skeleton_channel(skel)
-    if not (b.channel in (ch, "hybrid") or ch == "hybrid"):
-        return set()
+    if not (b.channel in (ch, "hybrid") or ch == "hybrid"): return set()
+    if g_what is not None and b.what_id in g_what and {"constraint", "oracle"} <= g_what.nodes[b.what_id].keys() and (not skel.path or skel.path[-1] not in b.how_targets): return set()
     b_ch = "*" if (b.policy == "any_how" and coverage != "full") else b.channel
-    if b.policy == "all_variants":
-        return {(b.what_id, t, b_ch) for t in b.how_targets if t in path_set}
-    return {(b.what_id, "*", b_ch)} if set(b.how_targets).issubset(path_set) else set()
+    return {(b.what_id, t, b_ch) for t in b.how_targets if t in path_set} if b.policy == "all_variants" else ({(b.what_id, "*", b_ch)} if set(b.how_targets).issubset(path_set) else set())
 
 
 def minimize_dual_tests(
-    g_how: nx.DiGraph, bindings: List[BindingModel], skeletons: List[TopologySkeleton], coverage: str = "edge"
+    g_how: nx.DiGraph, bindings: List[BindingModel], skeletons: List[TopologySkeleton], coverage: str = "edge", g_what: Optional[nx.DiGraph] = None
 ) -> List[TopologySkeleton]:
     """Cost-weighted greedy set-cover over What obligations while retaining all PI barriers."""
     obligations: Set[Tuple[str, str, str]] = set().union(*(_ob_keys(b, coverage) for b in bindings)) if bindings else set()
@@ -88,7 +87,7 @@ def minimize_dual_tests(
     remaining = [s for s in skeletons if s not in sel_set]
 
     def _matches(skel: TopologySkeleton) -> Tuple[List[BindingModel], Set[Tuple[str, str, str]]]:
-        hits = [(b, k) for b in bindings if (k := match_binding(b, skel, coverage))]
+        hits = [(b, k) for b in bindings if (k := match_binding(b, skel, coverage, g_what=g_what))]
         return [b for b, _ in hits], set().union(*(k for _, k in hits)) if hits else set()
 
     for skel in selected:
@@ -115,8 +114,7 @@ def propagate_what_meta(g_what: nx.DiGraph, bindings: List[BindingModel], skelet
     """Attaches bound What conditions, constraints, and oracles onto matching How skeletons."""
     for skel in skeletons:
         ps = set(skel.path)
-        meta = [m for b in bindings if b.what_id in g_what and set(b.how_targets).issubset(ps)
-                and (m := {k: g_what.nodes[b.what_id][k] for k in ("conditions", "constraint", "oracle") if k in g_what.nodes[b.what_id]})]
+        meta = [m for b in bindings if b.what_id in g_what and set(b.how_targets).issubset(ps) and (not ({"constraint", "oracle"} <= g_what.nodes[b.what_id].keys()) or (skel.path and skel.path[-1] in b.how_targets)) and (m := {k: g_what.nodes[b.what_id][k] for k in ("conditions", "constraint", "oracle", "factors", "derived_from") if k in g_what.nodes[b.what_id]})]
         if meta: skel.answer_set["what_meta"] = meta
     return skeletons
 

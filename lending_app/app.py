@@ -1137,11 +1137,15 @@ class LendingAppHandler(BaseHTTPRequestHandler):
                 self.end_headers()
                 self.wfile.write(b"Forbidden: Checker role required to authorize drawdown")
                 return
-            content_length = int(self.headers.get("Content-Length", 0))
-            post_data = self.rfile.read(content_length).decode("utf-8") if content_length > 0 else ""
-            params = urllib.parse.parse_qs(post_data)
-            action = params.get("action", ["approve"])[0].strip().lower()
-            reason = params.get("reason", [""])[0].strip()
+            params, is_json = self._parse_body()
+            action = params.get("action", "approve").strip().lower()
+            reason = params.get("reason", "").strip()
+            if action not in ("approve", "reject"):
+                self._reject_or_redirect(is_json, "/dashboard?error=invalid_action", f"Invalid action: {action}")
+                return
+            if action == "reject" and not reason:
+                self._reject_or_redirect(is_json, "/dashboard?error=missing_reason", "Rejection reason is required")
+                return
             approved = action != "reject"
             self.model.authorize_drawdown(approved=approved, role="CHECKER", reason=reason)
             self.send_response(303)
@@ -1156,19 +1160,23 @@ class LendingAppHandler(BaseHTTPRequestHandler):
                 self.end_headers()
                 self.wfile.write(b"Forbidden: Maker role required to propose collateral")
                 return
-            content_length = int(self.headers.get("Content-Length", 0))
-            post_data = self.rfile.read(content_length).decode("utf-8") if content_length > 0 else ""
-            params = urllib.parse.parse_qs(post_data)
+            params, is_json = self._parse_body()
 
-            asset_id = params.get("asset_id", [""])[0].strip()
-            asset_class_str = params.get("asset_class", [""])[0].strip()
-            currency = params.get("currency", ["USD"])[0].strip()
-            market_value_str = params.get("market_value", ["0"])[0].strip().replace(",", "").replace("$", "")
-            credit_rating = params.get("credit_rating", [""])[0].strip() or None
-            maturity_years_str = params.get("maturity_years", [""])[0].strip() or None
+            asset_id = params.get("asset_id", "").strip()
+            asset_class_str = params.get("asset_class", "").strip()
+            currency = params.get("currency", "USD").strip()
+            market_value_str = params.get("market_value", "0").strip().replace(",", "").replace("$", "")
+            credit_rating = params.get("credit_rating", "").strip() or None
+            maturity_years_str = params.get("maturity_years", "").strip() or None
 
             is_direct_pledge = parsed.path == "/collateral/create"
             was_breach = not self.model.evaluate_gate().is_satisfied
+            loc_prefix = "/?" if is_direct_pledge else "/dashboard?"
+
+            if not asset_id:
+                reason = "Missing required asset_id"
+                self._reject_or_redirect(is_json, f"{loc_prefix}error=ineligible&reason={quote(reason)}", reason)
+                return
 
             try:
                 asset_class = (
@@ -1178,23 +1186,31 @@ class LendingAppHandler(BaseHTTPRequestHandler):
                 )
             except (KeyError, ValueError):
                 reason = f"Invalid asset class: {asset_class_str}"
-                loc_prefix = "/?" if is_direct_pledge else "/dashboard?"
-                self.send_response(303)
-                self.send_header("Location", f"{loc_prefix}error=ineligible&reason={quote(reason)}")
-                self.end_headers()
+                self._reject_or_redirect(is_json, f"{loc_prefix}error=ineligible&reason={quote(reason)}", reason)
+                return
+
+            if currency not in ("USD", "EUR"):
+                reason = f"Unsupported currency: {currency}"
+                self._reject_or_redirect(is_json, f"{loc_prefix}error=ineligible&reason={quote(reason)}", reason)
                 return
 
             try:
                 market_value = Decimal(market_value_str)
+                if market_value < 1:
+                    raise ValueError("must be >= 1")
             except Exception:
                 reason = f"Invalid market value: {market_value_str}"
-                loc_prefix = "/?" if is_direct_pledge else "/dashboard?"
-                self.send_response(303)
-                self.send_header("Location", f"{loc_prefix}error=ineligible&reason={quote(reason)}")
-                self.end_headers()
+                self._reject_or_redirect(is_json, f"{loc_prefix}error=ineligible&reason={quote(reason)}", reason)
                 return
 
-            maturity_years = Decimal(maturity_years_str) if maturity_years_str else None
+            try:
+                maturity_years = Decimal(maturity_years_str) if maturity_years_str else None
+                if maturity_years is not None and maturity_years < Decimal("0.5"):
+                    raise ValueError("must be >= 0.5")
+            except Exception:
+                reason = f"Invalid maturity years: {maturity_years_str}"
+                self._reject_or_redirect(is_json, f"{loc_prefix}error=ineligible&reason={quote(reason)}", reason)
+                return
 
             asset = CollateralAsset(
                 asset_id=asset_id,
@@ -1211,10 +1227,7 @@ class LendingAppHandler(BaseHTTPRequestHandler):
                 success, reason = self.model.propose_collateral(asset)
 
             if not success:
-                loc_prefix = "/?" if is_direct_pledge else "/dashboard?"
-                self.send_response(303)
-                self.send_header("Location", f"{loc_prefix}error=ineligible&reason={quote(reason)}")
-                self.end_headers()
+                self._reject_or_redirect(is_json, f"{loc_prefix}error=ineligible&reason={quote(reason)}", reason)
                 return
 
             if is_direct_pledge:
@@ -1239,12 +1252,19 @@ class LendingAppHandler(BaseHTTPRequestHandler):
                 self.wfile.write(b"Forbidden: Checker role required to authorize collateral")
                 return
 
-            content_length = int(self.headers.get("Content-Length", 0))
-            post_data = self.rfile.read(content_length).decode("utf-8") if content_length > 0 else ""
-            params = urllib.parse.parse_qs(post_data)
+            params, is_json = self._parse_body()
 
-            asset_id = params.get("asset_id", [""])[0].strip()
-            action = params.get("action", ["approve"])[0].strip().lower()
+            asset_id = params.get("asset_id", "").strip()
+            action = params.get("action", "approve").strip().lower()
+            if not asset_id:
+                self._reject_or_redirect(is_json, "/dashboard?error=invalid_asset_id", "Missing required asset_id")
+                return
+            if action not in ("approve", "reject"):
+                self._reject_or_redirect(is_json, "/dashboard?error=invalid_action", f"Invalid action: {action}")
+                return
+            if action == "reject" and not reason:
+                self._reject_or_redirect(is_json, "/dashboard?error=missing_reason", "Rejection reason is required")
+                return
             approved = action != "reject"
 
             was_breach = not self.model.evaluate_gate().is_satisfied
@@ -1268,9 +1288,11 @@ class LendingAppHandler(BaseHTTPRequestHandler):
                 self.end_headers()
                 self.wfile.write(b"Forbidden: Maker role required to cancel collateral proposal")
                 return
-            content_length = int(self.headers.get("Content-Length", 0))
-            post_data = self.rfile.read(content_length).decode("utf-8") if content_length > 0 else ""
-            asset_id = urllib.parse.parse_qs(post_data).get("asset_id", [""])[0].strip()
+            params, is_json = self._parse_body()
+            asset_id = params.get("asset_id", "").strip()
+            if not asset_id:
+                self._reject_or_redirect(is_json, "/dashboard?error=invalid_asset_id", "Missing required asset_id")
+                return
             self.model.cancel_collateral(asset_id)
             self.send_response(303)
             self.send_header("Location", "/dashboard?status=collateral_cancelled")
@@ -1301,11 +1323,16 @@ class LendingAppHandler(BaseHTTPRequestHandler):
                 self.end_headers()
                 self.wfile.write(b"Forbidden: Checker role required to authorize collateral release")
                 return
-            content_length = int(self.headers.get("Content-Length", 0))
-            post_data = self.rfile.read(content_length).decode("utf-8") if content_length > 0 else ""
-            params = urllib.parse.parse_qs(post_data)
-            asset_id = params.get("asset_id", [""])[0].strip()
-            approved = params.get("action", ["approve"])[0].strip().lower() != "reject"
+            params, is_json = self._parse_body()
+            asset_id = params.get("asset_id", "").strip()
+            action = params.get("action", "approve").strip().lower()
+            if "asset_id" in params and not asset_id:
+                self._send_json({"error": "Missing required asset_id"}, status=422)
+                return
+            if action not in ("approve", "reject"):
+                self._send_json({"error": f"Invalid action: {action}"}, status=422)
+                return
+            approved = action != "reject"
             ok, reason = self.model.authorize_release_collateral(asset_id=asset_id, approved=approved, role="CHECKER")
             if not ok:
                 self._send_json({"error": reason}, status=409)
@@ -1316,18 +1343,21 @@ class LendingAppHandler(BaseHTTPRequestHandler):
             return
 
         elif parsed.path == "/loan/repay":
-            content_length = int(self.headers.get("Content-Length", 0))
-            post_data = self.rfile.read(content_length).decode("utf-8") if content_length > 0 else ""
-            amt_str = urllib.parse.parse_qs(post_data).get("amount", ["0"])[0].strip().replace(",", "").replace("$", "")
+            params, is_json = self._parse_body()
+            amt_str = params.get("amount", "0").strip().replace(",", "").replace("$", "")
             was_breach = not self.model.evaluate_gate().is_satisfied
             try:
-                ok, reason = self.model.repay_principal(Decimal(amt_str), role=role or "MAKER")
+                amt = Decimal(amt_str)
+                if amt < 1:
+                    raise ValueError("amount must be >= 1")
+                ok, reason = self.model.repay_principal(amt, role=role or "MAKER")
             except Exception:
                 ok, reason = False, f"Invalid repayment amount: {amt_str}"
             referer = self.headers.get("Referer", "")
             base = "/dashboard" if "/dashboard" in referer else "/"
             if not ok:
-                loc = f"{base}?error=ineligible&reason={quote(reason)}"
+                self._reject_or_redirect(is_json, f"{base}?error=ineligible&reason={quote(reason)}", reason)
+                return
             elif was_breach and self.model.evaluate_gate().is_satisfied:
                 loc = f"{base}?status=cured"
             else:
@@ -1359,11 +1389,16 @@ class LendingAppHandler(BaseHTTPRequestHandler):
             if role not in ("MAKER", "CHECKER"):
                 self._send_json({"error": "Authentication required"}, status=403)
                 return
-            length = int(self.headers.get("Content-Length", "0") or 0)
-            body = self.rfile.read(length).decode("utf-8") if length > 0 else ""
-            params = urllib.parse.parse_qs(body)
-            oracle_ok = params.get("oracle_ok", ["false"])[0].lower() == "true"
-            cure_amt = Decimal(params.get("cure_amount", ["0"])[0])
+            params, _ = self._parse_body()
+            oracle_raw = params.get("oracle_ok", "false").strip().lower()
+            if oracle_raw not in ("true", "false"):
+                self._send_json({"error": f"Invalid boolean oracle_ok: {oracle_raw}"}, status=422)
+                return
+            oracle_ok = oracle_raw == "true"
+            cure_amt = Decimal(params.get("cure_amount", "0"))
+            if cure_amt < 0:
+                self._send_json({"error": "cure_amount must be >= 0"}, status=422)
+                return
             ok, msg = self.model.retry_margin_valuation(oracle_ok=oracle_ok, cure_amount=cure_amt, role=role)
             status = 200 if ok or self.model.margin_region_state in ("MARGIN_CALL_PENDING", "ESCALATED_RISK_REVIEW") else 409
             self._send_json({"ok": ok, "message": msg, "margin_region_state": self.model.margin_region_state, "valuation_retries": self.model.valuation_retries}, status=status)
@@ -1372,6 +1407,11 @@ class LendingAppHandler(BaseHTTPRequestHandler):
         elif parsed.path == "/collateral/valuation/escalate/resolve":
             if role != "CHECKER":
                 self._send_json({"error": "Forbidden: CHECKER role required"}, status=403)
+                return
+            params, _ = self._parse_body()
+            action = params.get("action", "approve").strip().lower()
+            if action not in ("approve", "reject"):
+                self._send_json({"error": f"Invalid action: {action}"}, status=422)
                 return
             ok, msg = self.model.resolve_escalated_margin(role=role)
             self._send_json({"ok": ok, "message": msg, "margin_region_state": self.model.margin_region_state}, status=200 if ok else 409)
@@ -1383,15 +1423,25 @@ class LendingAppHandler(BaseHTTPRequestHandler):
             data = json.loads(raw)
             app_id = str(data.get("application_id", "CORP-LOAN")).strip()
             notional = Decimal(str(data.get("requested_amount", "2000000.00")))
+            max_ltv = Decimal(str(data.get("max_ltv_covenant", "0.75")))
+            if not app_id or notional < 1 or not (0 < max_ltv <= 1):
+                self._send_json({"error": "Invalid facility onboarding parameters"}, status=422)
+                return
             asset = None
             if data.get("asset_id"):
+                try:
+                    ac = AssetClass(str(data.get("asset_class", "SOVEREIGN_BOND")))
+                    mv, mat = Decimal(str(data.get("market_value", "1000000.00"))), Decimal(str(data.get("maturity_years", "10")))
+                except Exception:
+                    self._send_json({"error": "Invalid asset parameters"}, status=422)
+                    return
+                if mv < 1 or mat < Decimal("0.5"):
+                    self._send_json({"error": "market_value must be > 0 and maturity_years >= 0.5"}, status=422)
+                    return
                 asset = CollateralAsset(
-                    asset_id=str(data["asset_id"]),
-                    asset_class=AssetClass(str(data.get("asset_class", "SOVEREIGN_BOND"))),
-                    currency=str(data.get("currency", "USD")),
-                    market_value=Decimal(str(data.get("market_value", "1000000.00"))),
-                    credit_rating=str(data.get("credit_rating", "AA")),
-                    maturity_years=Decimal(str(data.get("maturity_years", "10"))),
+                    asset_id=str(data["asset_id"]), asset_class=ac,
+                    currency=str(data.get("currency", "USD")), market_value=mv,
+                    credit_rating=str(data.get("credit_rating", "AA")), maturity_years=mat,
                 )
                 if not self.model.schedule.is_eligible(asset):
                     self._send_json({"error": f"CDM ineligible collateral: {asset.asset_id}"}, status=422)
@@ -1418,6 +1468,23 @@ class LendingAppHandler(BaseHTTPRequestHandler):
 
         else:
             self._send_html("<h1>404 Not Found</h1>", status=404)
+
+    def _parse_body(self) -> Tuple[Dict[str, str], bool]:
+        length = int(self.headers.get("Content-Length", "0") or 0)
+        raw = self.rfile.read(length).decode("utf-8") if length > 0 else ""
+        is_json = "application/json" in self.headers.get("Content-Type", "")
+        if is_json and raw:
+            data = json.loads(raw)
+            return ({k: str(v) for k, v in data.items()} if isinstance(data, dict) else {}), True
+        return {k: v[0] for k, v in urllib.parse.parse_qs(raw).items()}, False
+
+    def _reject_or_redirect(self, is_json: bool, loc: str, reason: str, status: int = 422) -> None:
+        if is_json:
+            self._send_json({"error": reason}, status=status)
+        else:
+            self.send_response(303)
+            self.send_header("Location", loc)
+            self.end_headers()
 
     def _send_html(self, content: str, status: int = 200) -> None:
         data = content.encode("utf-8")

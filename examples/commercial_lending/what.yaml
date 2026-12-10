@@ -1,4 +1,5 @@
 domain: "CommercialLendingWhat"
+plugins: ["symphony_svts.finance.fibo:register_finance_plugin"]
 
 nodes:
   - id: CorporateLoan
@@ -58,10 +59,201 @@ nodes:
   - id: Req_ValuationResolve
     type: Requirement
   - id: Rule_UiDrawdownAndCure
-    type: Rule
+    type: Requirement
 
   - id: Rule_ReleasePendingBlocked
     type: Rule
+
+  - id: Rule_CdmRatingMin
+    type: Rule
+    standard: FINOS_CDM
+    field: credit_rating
+    on_fail: {expect_status: 422}
+
+  - id: Rule_CdmCurrencyMin
+    type: Rule
+    standard: FINOS_CDM
+    field: currency
+    on_fail: {expect_status: 422}
+
+  - id: Rule_CdmAssetClassMin
+    type: Rule
+    standard: FINOS_CDM
+    field: asset_class
+    on_fail: {expect_status: 422}
+
+  - id: Rule_OnboardRequestedAmountMin
+    type: Rule
+    standard: BIAN
+    field: requested_amount
+    op: ">="
+    on_fail: {expect_status: 422}
+
+  - id: Rule_OnboardMarketValueMin
+    type: Rule
+    standard: FINOS_CDM
+    field: market_value
+    op: ">="
+    on_fail: {expect_status: 422}
+
+  - id: Rule_OnboardMaturityMin
+    type: Rule
+    standard: FINOS_CDM
+    field: maturity_years
+    op: ">="
+    on_fail: {expect_status: 422}
+
+  - id: Rule_OnboardMaxLtvRange
+    type: Rule
+    standard: FINOS_CDM
+    field: max_ltv_covenant
+    op: "<="
+    on_fail: {expect_status: 422}
+
+  - id: Rule_OnboardAppIdRequired
+    type: Rule
+    standard: BIAN
+    field: application_id
+    on_fail: {expect_status: 422}
+
+  - id: Rule_DrawdownAuthActionEnum
+    type: Rule
+    field: action
+    op: "in"
+    allowed: ["approve", "reject"]
+    invalid: "invalid_op"
+    on_fail: {expect_status: 422}
+
+  - id: Rule_CollateralAuthActionEnum
+    type: Rule
+    field: action
+    op: "in"
+    allowed: ["approve", "reject"]
+    invalid: "invalid_op"
+    on_fail: {expect_status: 422}
+
+  - id: Rule_CollateralProposeAssetClass
+    type: Rule
+    standard: FINOS_CDM
+    field: asset_class
+    on_fail: {expect_status: 422}
+
+  - id: Rule_CollateralProposeCurrency
+    type: Rule
+    standard: FINOS_CDM
+    field: currency
+    on_fail: {expect_status: 422}
+
+  - id: Rule_CollateralProposeMarketValueMin
+    type: Rule
+    standard: FINOS_CDM
+    field: market_value
+    op: ">="
+    on_fail: {expect_status: 422}
+
+  - id: Rule_CollateralProposeRatingMin
+    type: Rule
+    standard: FINOS_CDM
+    field: credit_rating
+    on_fail: {expect_status: 422}
+
+  - id: Rule_RepayAmountMin
+    type: Rule
+    field: amount
+    op: ">="
+    param: requested_amount_min
+    on_fail: {expect_status: 422}
+
+  - id: Rule_ValuationCureAmountMin
+    type: Rule
+    standard: FINOS_CDM
+    field: cure_amount
+    op: ">="
+    on_fail: {expect_status: 422}
+
+  - id: Rule_ReleaseAuthActionEnum
+    type: Rule
+    field: action
+    op: "in"
+    allowed: ["approve", "reject"]
+    invalid: "invalid_op"
+    on_fail: {expect_status: 422}
+
+  - id: Rule_UiCollateralMaturityMin
+    type: Rule
+    field: maturity_years
+    op: ">="
+    param: maturity_years_min
+    on_fail: {expect_alert: "Collateral Ineligible"}
+
+  - id: Rule_UiCollateralCurrency
+    type: Rule
+    field: currency
+    op: "in"
+    allowed: ["USD", "EUR"]
+    invalid: "GBP"
+    on_fail: {expect_alert: "Collateral Ineligible"}
+
+  - id: Rule_UiCollateralMarketValueMin
+    type: Rule
+    field: market_value
+    op: ">="
+    param: market_value_min
+    on_fail: {expect_alert: "Collateral Ineligible"}
+
+  - id: Rule_UiCollateralRatingMin
+    type: Rule
+    field: credit_rating
+    op: "in"
+    allowed: ["AAA", "AA+", "AA", "AA-", "A+", "A", "A-", "BBB+", "BBB"]
+    invalid: "CCC"
+    on_fail: {expect_alert: "Collateral Ineligible"}
+
+  - id: Rule_CollateralProposeAssetIdRequired
+    type: Rule
+    field: asset_id
+    op: "non_empty"
+    on_fail: {expect_status: 422}
+
+  - id: Rule_ValuationOracleOkBool
+    type: Rule
+    field: oracle_ok
+    op: "bool"
+    on_fail: {expect_status: 422}
+
+  - id: Rule_UiCollateralAssetIdRequired
+    type: Rule
+    field: asset_id
+    op: "non_empty"
+    on_fail: {expect_alert: "Collateral Ineligible"}
+
+  - id: Rule_CollateralProposeMaturityMin
+    type: Rule
+    standard: FINOS_CDM
+    field: maturity_years
+    op: ">="
+    on_fail: {expect_status: 422}
+
+  - id: Rule_ValuationResolveActionEnum
+    type: Rule
+    field: action
+    op: "in"
+    allowed: ["approve", "reject"]
+    invalid: "invalid_op"
+    on_fail: {expect_status: 422}
+
+  - id: Rule_DrawdownRejectReasonRequired
+    type: Rule
+    field: reason
+    op: "non_empty"
+    on_fail: {expect_status: 422}
+
+  - id: Rule_UiRepayAmountMin
+    type: Rule
+    field: amount
+    op: ">="
+    param: requested_amount_min
+    on_fail: {expect_alert: "Collateral Ineligible"}
 
 edges:
   - source: CorporateLoan
@@ -70,6 +262,15 @@ edges:
   - source: LoanDisbursementGate
     target: DisbursedLoanActive
     relation: REQUIRES
+  - source: Rule_DrawdownRejected
+    target: Req_DrawdownDualControl
+    relation: CONTRASTS_WITH
+  - source: Rule_CollateralRejectIneligible
+    target: Req_CollateralCreateValid
+    relation: CONTRASTS_WITH
+  - source: Rule_BlockedReleaseOnLtvBreach
+    target: Req_ReleaseDualControl
+    relation: CONTRASTS_WITH
 
 bindings:
   - what_id: CorporateLoan
@@ -289,3 +490,199 @@ bindings:
     policy: any_how
     invariant:
       expect_status: 422
+
+  - what_id: Rule_CdmRatingMin
+    how_targets: ["Role_Maker", "How_ApiBianFacilityOnboard"]
+    channel: api
+    policy: any_how
+    invariant:
+      expect_status: 200
+
+  - what_id: Rule_CdmCurrencyMin
+    how_targets: ["Role_Maker", "How_ApiBianFacilityOnboard"]
+    channel: api
+    policy: any_how
+    invariant:
+      expect_status: 200
+
+  - what_id: Rule_CdmAssetClassMin
+    how_targets: ["Role_Maker", "How_ApiBianFacilityOnboard"]
+    channel: api
+    policy: any_how
+    invariant:
+      expect_status: 200
+
+  - what_id: Rule_OnboardRequestedAmountMin
+    how_targets: ["Role_Maker", "How_ApiBianFacilityOnboard"]
+    channel: api
+    policy: any_how
+    invariant:
+      expect_status: 200
+
+  - what_id: Rule_OnboardMarketValueMin
+    how_targets: ["Role_Maker", "How_ApiBianFacilityOnboard"]
+    channel: api
+    policy: any_how
+    invariant:
+      expect_status: 200
+
+  - what_id: Rule_OnboardMaturityMin
+    how_targets: ["Role_Maker", "How_ApiBianFacilityOnboard"]
+    channel: api
+    policy: any_how
+    invariant:
+      expect_status: 200
+
+  - what_id: Rule_OnboardMaxLtvRange
+    how_targets: ["Role_Maker", "How_ApiBianFacilityOnboard"]
+    channel: api
+    policy: any_how
+    invariant:
+      expect_status: 200
+
+  - what_id: Rule_OnboardAppIdRequired
+    how_targets: ["Role_Maker", "How_ApiBianFacilityOnboard"]
+    channel: api
+    policy: any_how
+    invariant:
+      expect_status: 200
+
+  - what_id: Rule_DrawdownAuthActionEnum
+    how_targets: ["Role_Maker", "How_ApiDrawdownPropose", "How_ApiDrawdownAuthorize"]
+    channel: api
+    policy: any_how
+    invariant:
+      expect_status: 200
+
+  - what_id: Rule_CollateralAuthActionEnum
+    how_targets: ["Role_Maker", "How_ApiCollateralPropose", "How_ApiCollateralAuthorize"]
+    channel: api
+    policy: any_how
+    invariant:
+      expect_status: 200
+
+  - what_id: Rule_CollateralProposeAssetClass
+    how_targets: ["Role_Maker", "How_ApiCollateralPropose"]
+    channel: api
+    policy: any_how
+    invariant:
+      expect_status: 200
+
+  - what_id: Rule_CollateralProposeCurrency
+    how_targets: ["Role_Maker", "How_ApiCollateralPropose"]
+    channel: api
+    policy: any_how
+    invariant:
+      expect_status: 200
+
+  - what_id: Rule_CollateralProposeMarketValueMin
+    how_targets: ["Role_Maker", "How_ApiCollateralPropose"]
+    channel: api
+    policy: any_how
+    invariant:
+      expect_status: 200
+
+  - what_id: Rule_CollateralProposeRatingMin
+    how_targets: ["Role_Maker", "How_ApiCollateralPropose"]
+    channel: api
+    policy: any_how
+    invariant:
+      expect_status: 200
+
+  - what_id: Rule_RepayAmountMin
+    how_targets: ["How_ApiDrawdown", "How_ApiShock", "How_ApiRepay"]
+    channel: api
+    policy: any_how
+    invariant:
+      expect_status: 200
+
+  - what_id: Rule_ValuationCureAmountMin
+    how_targets: ["How_ApiShock", "How_ApiValuationRetry"]
+    channel: api
+    policy: any_how
+    invariant:
+      expect_status: 200
+
+  - what_id: Rule_ReleaseAuthActionEnum
+    how_targets: ["Role_Maker", "How_ApiCollateralCreate", "How_ApiReleasePropose", "How_ApiReleaseAuthorize"]
+    channel: api
+    policy: any_how
+    invariant:
+      expect_status: 200
+
+  - what_id: Rule_UiCollateralMaturityMin
+    how_targets: ["Role_Maker", "How_UiCollateralPropose"]
+    channel: ui
+    policy: any_how
+    invariant:
+      expect_text: "Awaiting Checker Authorization"
+
+  - what_id: Rule_UiCollateralCurrency
+    how_targets: ["Role_Maker", "How_UiCollateralPropose"]
+    channel: ui
+    policy: any_how
+    invariant:
+      expect_text: "Awaiting Checker Authorization"
+
+  - what_id: Rule_UiCollateralMarketValueMin
+    how_targets: ["Role_Maker", "How_UiCollateralPropose"]
+    channel: ui
+    policy: any_how
+    invariant:
+      expect_text: "Awaiting Checker Authorization"
+
+  - what_id: Rule_UiCollateralRatingMin
+    how_targets: ["Role_Maker", "How_UiCollateralPropose"]
+    channel: ui
+    policy: any_how
+    invariant:
+      expect_text: "Awaiting Checker Authorization"
+
+  - what_id: Rule_CollateralProposeAssetIdRequired
+    how_targets: ["Role_Maker", "How_ApiCollateralPropose"]
+    channel: api
+    policy: any_how
+    invariant:
+      expect_status: 200
+
+  - what_id: Rule_ValuationOracleOkBool
+    how_targets: ["How_ApiShock", "How_ApiValuationRetry"]
+    channel: api
+    policy: any_how
+    invariant:
+      expect_status: 200
+
+  - what_id: Rule_UiCollateralAssetIdRequired
+    how_targets: ["Role_Maker", "How_UiCollateralPropose"]
+    channel: ui
+    policy: any_how
+    invariant:
+      expect_text: "Awaiting Checker Authorization"
+
+  - what_id: Rule_CollateralProposeMaturityMin
+    how_targets: ["Role_Maker", "How_ApiCollateralPropose"]
+    channel: api
+    policy: any_how
+    invariant:
+      expect_status: 200
+
+  - what_id: Rule_ValuationResolveActionEnum
+    how_targets: ["How_ApiShock", "How_ApiValuationRetry", "How_ApiValuationRetrySecond", "How_ApiValuationResolve"]
+    channel: api
+    policy: any_how
+    invariant:
+      expect_status: 200
+
+  - what_id: Rule_DrawdownRejectReasonRequired
+    how_targets: ["Role_Maker", "How_ApiDrawdownPropose", "How_ApiDrawdownReject"]
+    channel: api
+    policy: any_how
+    invariant:
+      expect_status: 200
+
+  - what_id: Rule_UiRepayAmountMin
+    how_targets: ["How_ApiDrawdown", "How_UiRepay"]
+    channel: ui
+    policy: any_how
+    invariant:
+      expect_text: "Active Role"

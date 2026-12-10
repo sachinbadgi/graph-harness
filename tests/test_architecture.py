@@ -1756,6 +1756,325 @@ def test_ayurveda_and_reverse_isolation():
         )
 
 
+def test_rule_intent_infers_boundary_cases_under_default_coverage(tmp_path):
+    """Rule(field, op, on_fail) resolves DomainSpec.params and emits negative boundary cases under default coverage."""
+    from symphony_svts.codegen import compile_spec, expand_skeleton_cases
+
+    spec_file = tmp_path / "spec.yaml"
+    spec_file.write_text(
+        "domain: InferTest\n"
+        "params:\n  subtotal_min: 100.0\n"
+        "nodes:\n"
+        "  - {id: Rule_Min, type: Rule, field: subtotal, op: '>=', on_fail: {expect_status: 400}}\n"
+        "  - {id: How_Cart, type: ApiEndpointState, endpoint: /cart, method: get, expect_status: 200}\n"
+        "  - {id: How_Checkout, type: ApiEndpointState, endpoint: /checkout, method: post, expect_status: 200}\n"
+        "edges:\n"
+        "  - {source: How_Cart, target: How_Checkout, relation: TRANSITIONS_TO}\n"
+        "bindings:\n"
+        "  - {what_id: Rule_Min, how_targets: [How_Cart, How_Checkout], channel: api, policy: any_how, invariant: {expect_status: 200}}\n",
+        encoding="utf-8",
+    )
+    _, skels, _ = compile_spec(str(spec_file), coverage="edge")
+    cases = [c for s in skels for c in expand_skeleton_cases(s, coverage="edge")]
+    assert any(c.get("expect_ok") is False and c.get("boundary_value") == 99.99 and c.get("inputs") == {"subtotal": 99.99} and c.get("case_invariant") == {"expect_status": 400} for c in cases)
+
+
+def test_strict_lint_enforces_rule_intent_and_boundary_coverage_counts_inferred(tmp_path):
+    """strict_completeness=True flags opaque Rule nodes; field+op+on_fail passes and gets 1.0 boundary_coverage."""
+    from symphony_svts.tooling.lint import lint_spec_directory
+    from symphony_svts.tooling.report import compute_dual_coverage
+    from symphony_svts.schema import load_spec
+
+    (tmp_path / "how.yaml").write_text(
+        "domain: H\n"
+        "lifecycle: {states: [INIT], transitions: {}}\n"
+        "nodes:\n"
+        "  - {id: How_Cart, type: ApiEndpointState, endpoint: /cart, method: get, expect_status: 200}\n"
+        "edges: []\n",
+        encoding="utf-8",
+    )
+    what_p = tmp_path / "what.yaml"
+    what_p.write_text(
+        "domain: W\n"
+        "nodes:\n"
+        "  - {id: Rule_Opaque, type: Rule}\n"
+        "edges: []\n"
+        "bindings:\n"
+        "  - {what_id: Rule_Opaque, how_targets: [How_Cart], channel: api, policy: any_how, invariant: {expect_status: 200}}\n",
+        encoding="utf-8",
+    )
+    errs = lint_spec_directory(str(tmp_path), strict_completeness=True)
+    assert any("Rule completeness gap" in e and "Rule_Opaque" in e for e in errs)
+
+    what_p.write_text(
+        "domain: W\n"
+        "nodes:\n"
+        "  - {id: Rule_Typed, type: Rule, field: subtotal, op: '>=', on_fail: {expect_status: 400}}\n"
+        "edges: []\n"
+        "bindings:\n"
+        "  - {what_id: Rule_Typed, how_targets: [How_Cart], channel: api, policy: any_how, invariant: {expect_status: 200}}\n",
+        encoding="utf-8",
+    )
+    assert lint_spec_directory(str(tmp_path), strict_completeness=True) == []
+    cov = compute_dual_coverage(load_spec(str(tmp_path)), [])
+    assert cov["boundary_coverage"] == 1.0
+
+
+def test_headless_api_vs_e2e_channel_routing():
+    """ApiEndpointState boundary checks emit headless API tests; ScreenState/ViewState emit browser E2E tests."""
+    from symphony_svts.codegen import render_skeleton_test
+    from symphony_svts.solver import TopologyPattern, TopologySkeleton
+
+    api_skel = TopologySkeleton(
+        TopologyPattern.ONE_P, "ApiBoundary", ["How_ApiCheckout"], set(),
+        {"target": "How_ApiCheckout", "invariant": {"expect_status": 400}},
+        [{"id": "How_ApiCheckout", "type": "ApiEndpointState", "endpoint": "/api/checkout", "method": "post", "expect_status": 200}],
+    )
+    api_code = render_skeleton_test(api_skel, case_vars={"case_invariant": {"expect_status": 400}, "inputs": {"subtotal": 99.99}})
+    assert "playwright.request.new_context" in api_code and "page.goto" not in api_code and "assert response.status == 400" in api_code
+
+    ui_skel = TopologySkeleton(
+        TopologyPattern.ONE_P, "UiFlow", ["How_CartView"], set(),
+        {"target": "How_CartView", "invariant": {"expect_text": "Checkout"}},
+        [{"id": "How_CartView", "type": "ViewState", "route": "/cart"}],
+    )
+    ui_code = render_skeleton_test(ui_skel)
+    assert "def test_svts_1p_UiFlow(page: Page):" in ui_code and "page.goto" in ui_code
+
+
+def test_strict_lint_catches_dual_path_rules(tmp_path):
+    """strict_completeness=True catches legacy constraint nodes and redundant manual 4xx bindings."""
+    from symphony_svts.tooling.lint import lint_spec_directory
+
+    (tmp_path / "how.yaml").write_text(
+        "domain: H\nlifecycle: {states: [INIT], transitions: {}}\n"
+        "nodes: [{id: How_Ep, type: ApiEndpointState, endpoint: /ep, method: post, expect_status: 200}]\nedges: []\n",
+        encoding="utf-8",
+    )
+    (tmp_path / "what.yaml").write_text(
+        "domain: W\nnodes:\n"
+        "  - {id: Rule_Legacy, type: Rule, constraint: {field: x, min: 1.0}}\n"
+        "  - {id: Rule_Dup, type: Rule, field: y, op: '>=', on_fail: {expect_status: 400}}\n"
+        "edges: []\nbindings:\n"
+        "  - {what_id: Rule_Legacy, how_targets: [How_Ep], channel: api, policy: any_how, invariant: {expect_status: 400}}\n"
+        "  - {what_id: Rule_Dup, how_targets: [How_Ep], channel: api, policy: any_how, invariant: {expect_status: 400}}\n",
+        encoding="utf-8",
+    )
+    errs = lint_spec_directory(str(tmp_path), strict_completeness=True)
+    assert any("Dual-path Rule gap: 'Rule_Legacy'" in e for e in errs)
+    assert any("Dual-path Rule gap: 'Rule_Dup'" in e for e in errs)
+    for spec_dir in ("examples/shopping", "examples/commercial_lending", "examples/corporate_credit"):
+        spec_errs = lint_spec_directory(spec_dir, strict_completeness=True)
+        assert not any("Dual-path Rule gap" in e for e in spec_errs), f"{spec_dir}: {spec_errs}"
+    assert lint_spec_directory("examples/shopping", strict_completeness=True) == []
+    assert lint_spec_directory("examples/commercial_lending", strict_completeness=True) == []
+
+
+def test_viewstate_form_matches_input_by_field_name():
+    """Core gap: UI form.fields[] must resolve case_vars inputs by field['name'] as well as field['label']."""
+    from symphony_svts.behavior import default_viewstate_handler
+
+    node = {"id": "How_Form", "type": "ViewState", "route": "/form", "form": {"fields": [{"label": "Credit Rating", "name": "credit_rating", "value": "AAA"}]}}
+    code = default_viewstate_handler(node, {"case_vars": {"inputs": {"credit_rating": "CCC"}}})
+    assert '"CCC"' in code
+
+
+def test_expand_skeleton_cases_wires_pairwise_factors():
+    """Core gap: expand_skeleton_cases() must expand node/what_meta factors via synthesize_pairwise_cases()."""
+    from symphony_svts.codegen import expand_skeleton_cases
+    from symphony_svts.solver import TopologyPattern, TopologySkeleton
+
+    skel = TopologySkeleton(
+        TopologyPattern.ONE_P, "PairwiseForm", ["How_Form"], set(),
+        {"target": "How_Form", "what_meta": [{"id": "Rule_PW", "factors": {"role": ["MAKER", "CHECKER"], "currency": ["USD", "EUR"]}}]},
+        [{"id": "How_Form", "type": "ViewState", "route": "/form"}],
+    )
+    cases = expand_skeleton_cases(skel, coverage="edge")
+    combos = {(c["inputs"]["role"], c["inputs"]["currency"]) for c in cases if "inputs" in c and "role" in c["inputs"]}
+    assert combos == {("MAKER", "USD"), ("MAKER", "EUR"), ("CHECKER", "USD"), ("CHECKER", "EUR")}
+
+
+def test_ui_boundary_rule_emits_alert_assertion_with_field_name(tmp_path):
+    """UI ViewState form bound to Rule(field, op, on_fail: {expect_alert}) emits alert assertion."""
+    from symphony_svts.codegen import compile_spec, expand_skeleton_cases, render_skeleton_test
+
+    spec_file = tmp_path / "ui_bound.yaml"
+    spec_file.write_text(
+        "domain: UiBound\n"
+        "nodes:\n"
+        "  - {id: Rule_UiRating, type: Rule, field: credit_rating, op: in, allowed: [AAA], invalid: CCC, on_fail: {expect_alert: Ineligible}}\n"
+        "  - {id: How_Home, type: ScreenState, route: /}\n"
+        "  - {id: How_Form, type: ViewState, route: /form, form: {fields: [{label: Credit Rating, name: credit_rating, value: AAA}], submit_button: Submit}}\n"
+        "edges:\n"
+        "  - {source: How_Home, target: How_Form, relation: TRANSITIONS_TO}\n"
+        "bindings:\n"
+        "  - {what_id: Rule_UiRating, how_targets: [How_Home, How_Form], channel: ui, policy: any_how, invariant: {expect_text: Accepted}}\n",
+        encoding="utf-8",
+    )
+    _, skels, _ = compile_spec(str(spec_file), coverage="edge")
+    neg = [c for s in skels for c in expand_skeleton_cases(s, coverage="edge") if c.get("expect_ok") is False]
+    assert neg and neg[0]["case_invariant"] == {"expect_alert": "Ineligible"}
+    code = render_skeleton_test(skels[0], case_vars=neg[0])
+    assert '.fill("CCC")' in code and 'get_by_role("alert")' in code and '"Ineligible"' in code
+
+
+def test_derived_from_rule_synthesizes_upstream_step_inputs(tmp_path):
+    """Rule with derived_from maps server-derived field failure back to upstream step inputs."""
+    from symphony_svts.codegen import compile_spec, expand_skeleton_cases
+
+    spec_file = tmp_path / "derived.yaml"
+    spec_file.write_text(
+        "domain: DerivedTest\n"
+        "nodes:\n"
+        "  - {id: Rule_Sub, type: Rule, field: subtotal, op: '>=', derived_from: {How_CartAdd: {product_id: hub-02}}, on_fail: {expect_status: 400}}\n"
+        "  - {id: How_CartAdd, type: ApiEndpointState, endpoint: /cart/add, method: post, expect_status: 200}\n"
+        "  - {id: How_Checkout, type: ApiEndpointState, endpoint: /checkout, method: post, expect_status: 200}\n"
+        "edges:\n"
+        "  - {source: How_CartAdd, target: How_Checkout, relation: TRANSITIONS_TO}\n"
+        "bindings:\n"
+        "  - {what_id: Rule_Sub, how_targets: [How_CartAdd, How_Checkout], channel: api, policy: any_how, invariant: {expect_status: 200}}\n",
+        encoding="utf-8",
+    )
+    _, skels, _ = compile_spec(str(spec_file), coverage="edge")
+    neg = [c for s in skels for c in expand_skeleton_cases(s, coverage="edge") if c.get("expect_ok") is False]
+    assert any(c.get("inputs", {}).get("How_CartAdd") == {"product_id": "hub-02"} and c.get("case_invariant") == {"expect_status": 400} for c in neg)
+
+
+def test_scaffold_reads_mbui_controls_and_standard_constraints():
+    """scaffold_from_openapi + scaffold_what_from_how consume mbui_controls.yaml and extract_standard_constraints."""
+    from symphony_svts.tooling.scaffold import scaffold_from_openapi, scaffold_what_from_how
+
+    oa = {
+        "paths": {
+            "/collateral": {
+                "post": {
+                    "requestBody": {"content": {"application/json": {"schema": {"properties": {"credit_rating": {"type": "string", "enum": ["AAA", "BBB"]}, "maturity_years": {"type": "number"}, "asset_id": {"type": "string"}}}}}},
+                    "responses": {"200": {"description": "OK"}},
+                }
+            }
+        }
+    }
+    how = scaffold_from_openapi(oa, standards_dir="standards", include_ui=True)
+    ui_forms = [n for n in how.nodes if n.get("type") == "ViewState" and "form" in n]
+    assert ui_forms and {f["name"]: f["type"] for f in ui_forms[0]["form"]["fields"]} == {"credit_rating": "select", "maturity_years": "number", "asset_id": "text"}
+    what = scaffold_what_from_how(how, standards_dir="standards")
+    assert any(n.get("type") == "Rule" and n.get("field") == "credit_rating" for n in what.nodes)
+
+
+def test_design_pattern_check_uses_treesitter_for_non_python(tmp_path):
+    """DesignPatternCheck routes .js/.java files through Tree-sitter indexer instead of Python ast.parse()."""
+    from symphony_svts.schema import DomainSpec
+    from symphony_svts.tooling.lint import validate_code_how
+
+    (tmp_path / "Collateral.js").write_text("class CollateralService { validate() {} }\n", encoding="utf-8")
+    ok_spec = DomainSpec(domain="JS", nodes=[{"id": "DP1", "type": "DesignPatternCheck", "file": "Collateral.js", "required_classes": ["CollateralService"]}], edges=[])
+    bad_spec = DomainSpec(domain="JS", nodes=[{"id": "DP2", "type": "DesignPatternCheck", "file": "Collateral.js", "required_classes": ["MissingClass"]}], edges=[])
+    assert validate_code_how(ok_spec, repo_root=str(tmp_path)) == []
+    assert any("MissingClass" in e for e in validate_code_how(bad_spec, repo_root=str(tmp_path)))
+
+
+def test_type_registry_spec_hooks_enriches_domain_spec(tmp_path):
+    """Core TypeRegistry.spec_hooks lets plugins enrich DomainSpec in compile_spec() without Core importing domains."""
+    from symphony_svts.dual_graph import TypeRegistry
+    from symphony_svts.codegen import compile_spec
+
+    treg = TypeRegistry()
+    assert hasattr(treg, "spec_hooks")
+    (tmp_path / "spec.yaml").write_text(
+        "domain: HookTest\nnodes:\n  - {id: R1, type: Rule, field: credit_rating, on_fail: {expect_status: 422}}\n"
+        "  - {id: H1, type: ApiEndpointState, endpoint: /a, method: get, expect_status: 200}\n"
+        "  - {id: H2, type: ApiEndpointState, endpoint: /b, method: post, expect_status: 200}\n"
+        "edges:\n  - {source: H1, target: H2, relation: TRANSITIONS_TO}\n"
+        "bindings:\n  - {what_id: R1, how_targets: [H1, H2], channel: api, policy: any_how, invariant: {expect_status: 200}}\n",
+        encoding="utf-8",
+    )
+    treg.spec_hooks.append(lambda s: [n.update({"op": "in", "allowed": ["AAA"], "invalid": "CCC"}) for n in s.nodes if n.get("id") == "R1"])
+    spec, _, _ = compile_spec(str(tmp_path / "spec.yaml"), type_reg=treg)
+    assert any(n.get("id") == "R1" and n.get("allowed") == ["AAA"] for n in spec.nodes)
+
+
+def test_spec_hooks_params_override_normalize_rules(tmp_path):
+    """Plugin spec_hooks setting spec.params must resolve Rule constraint thresholds (not freeze fallback 0.0)."""
+    from symphony_svts.dual_graph import TypeRegistry
+    from symphony_svts.codegen import compile_spec
+
+    treg = TypeRegistry()
+    (tmp_path / "spec.yaml").write_text(
+        "domain: HookParamTest\nnodes:\n  - {id: R1, type: Rule, field: max_ltv_covenant, op: '<=', on_fail: {expect_status: 422}}\n"
+        "  - {id: H1, type: ApiEndpointState, endpoint: /a, method: post, expect_status: 200}\n"
+        "edges: []\n"
+        "bindings:\n  - {what_id: R1, how_targets: [H1], channel: api, policy: any_how, invariant: {expect_status: 200}}\n",
+        encoding="utf-8",
+    )
+    treg.spec_hooks.append(lambda s: s.params.update({"max_ltv_covenant_max": 1.0}))
+    spec, _, _ = compile_spec(str(tmp_path / "spec.yaml"), type_reg=treg)
+    r1 = next(n for n in spec.nodes if n.get("id") == "R1")
+    assert r1["constraint"]["max"] == 1.0, f"Expected plugin param 1.0, got {r1['constraint']}"
+
+
+def test_lending_openapi_and_spec_completeness():
+    """examples/commercial_lending must pass strict completeness linting and declare requestBody schemas on /Facility/Onboard."""
+    import json
+    from pathlib import Path
+    from symphony_svts.tooling.lint import lint_spec_directory
+
+    assert lint_spec_directory("examples/commercial_lending", strict_completeness=True) == []
+    oa = json.loads(Path("examples/commercial_lending/openapi.json").read_text(encoding="utf-8"))
+    onboard_props = oa["paths"]["/CommercialLoan/CollateralAdministration/CR-001/Facility/Onboard"]["post"]["requestBody"]["content"]["application/json"]["schema"]["properties"]
+    assert {"credit_rating", "currency", "asset_class", "requested_amount", "market_value", "maturity_years", "max_ltv_covenant"} <= set(onboard_props)
+
+
+def test_rule_what_meta_only_attaches_to_terminal_step(tmp_path):
+    """Negative Rule(constraint, oracle) bindings must only attach to skeletons ending at the Rule target, never intermediate steps."""
+    from symphony_svts.codegen import compile_spec
+
+    (tmp_path / "spec.yaml").write_text(
+        "domain: TerminalRuleTest\nnodes:\n"
+        "  - {id: U, type: Role, role: USER}\n"
+        "  - {id: R1, type: Rule, field: amt, op: '>=', on_fail: {expect_status: 422}}\n"
+        "  - {id: Req2, type: Requirement}\n"
+        "  - {id: H1, type: ApiEndpointState, endpoint: /step1, method: post, expect_status: 200}\n"
+        "  - {id: H2, type: ApiEndpointState, endpoint: /step2, method: post, expect_status: 200}\n"
+        "edges:\n  - {source: U, target: H1, relation: CALLS_API}\n  - {source: H1, target: H2, relation: CALLS_API}\n"
+        "bindings:\n"
+        "  - {what_id: R1, how_targets: [H1], channel: api, policy: any_how, invariant: {expect_status: 200}}\n"
+        "  - {what_id: Req2, how_targets: [H1, H2], channel: api, policy: any_how, invariant: {expect_status: 200}}\n",
+        encoding="utf-8",
+    )
+    _, skels, _ = compile_spec(str(tmp_path / "spec.yaml"))
+    h2_skels = [s for s in skels if s.path and s.path[-1] == "H2"]
+    assert h2_skels and all("what_meta" not in s.answer_set for s in h2_skels)
+    assert any(s.path and s.path[-1] == "H1" and "what_meta" in s.answer_set for s in skels)
+
+
+def test_string_date_bool_rule_operators(tmp_path):
+    """Core L2 normalize_rules + generate_rule_anchored_negatives must synthesize negatives for non_empty, iso_date, and bool."""
+    from symphony_svts.codegen import compile_spec, expand_skeleton_cases
+
+    (tmp_path / "spec.yaml").write_text(
+        "domain: FieldTypes\nnodes:\n"
+        "  - {id: R_str, type: Rule, field: asset_id, op: non_empty, on_fail: {expect_status: 422}}\n"
+        "  - {id: R_date, type: Rule, field: maturity_date, op: iso_date, on_fail: {expect_status: 422}}\n"
+        "  - {id: R_bool, type: Rule, field: oracle_ok, op: bool, on_fail: {expect_status: 422}}\n"
+        "  - {id: U, type: Role, role: USER}\n"
+        "  - {id: H1, type: ApiEndpointState, endpoint: /item, method: post, expect_status: 200}\n"
+        "edges:\n  - {source: U, target: H1, relation: CALLS_API}\n"
+        "bindings:\n"
+        "  - {what_id: R_str, how_targets: [U, H1], channel: api, policy: any_how, invariant: {expect_status: 200}}\n"
+        "  - {what_id: R_date, how_targets: [U, H1], channel: api, policy: any_how, invariant: {expect_status: 200}}\n"
+        "  - {what_id: R_bool, how_targets: [U, H1], channel: api, policy: any_how, invariant: {expect_status: 200}}\n",
+        encoding="utf-8",
+    )
+    _, skels, _ = compile_spec(str(tmp_path / "spec.yaml"))
+    cases = [c for s in skels for c in expand_skeleton_cases(s)]
+    neg_inputs = [c.get("inputs") for c in cases if not c.get("expect_ok")]
+    assert {"asset_id": ""} in neg_inputs
+    assert {"maturity_date": "not-a-date"} in neg_inputs
+    assert {"oracle_ok": "invalid_bool"} in neg_inputs
+
+
+
+
 
 
 

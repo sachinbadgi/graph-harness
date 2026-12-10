@@ -99,3 +99,54 @@ def test_build_dual_kg_preserves_financial_what_node_types():
     g_what, g_how = build_dual_kg(spec)
     assert set(g_what.nodes) == {"CR1", "CE1", "RD1", "ER1"}
     assert set(g_how.nodes) == set()
+
+
+def test_fibo_isolated_from_core_layers_and_extracts_restrictions():
+    """FIBO adapter stays isolated from Core L2/L3 and extracts owl:Restriction cardinality/property rules."""
+    (
+        archrule("fibo_no_core_layer2_or_3")
+        .match("symphony_svts.finance.fibo")
+        .should_not_import("symphony_svts.schema", "symphony_svts.dual_graph", "symphony_svts.codegen", "symphony_svts.plugin", "symphony_svts.runtime", "symphony_svts.tooling.*")
+        .check("symphony_svts")
+    )
+    from symphony_svts.finance.fibo import load_fibo_directory
+
+    idx = load_fibo_directory("standards/fibo")
+    assert "CollateralizedLoan" in idx.restrictions
+    assert any(r["on_property"] == "isCollateralizedBy" and r.get("some_values_from") == "Collateral" for r in idx.restrictions["CollateralizedLoan"])
+    assert any(r.get("min_cardinality") is not None for rs in idx.restrictions.values() for r in rs)
+
+
+def test_extract_standard_constraints_isolated_and_populates_cdm_fibo_basel():
+    """Domain-layer standards extractor returns FIBO restrictions and Basel/CDM field bounds without touching Core."""
+    from symphony_svts.finance.fibo import extract_standard_constraints
+
+    cons = extract_standard_constraints("standards")
+    assert "CollateralizedLoan" in cons["fibo_restrictions"]
+    assert cons["fields"]["credit_rating"]["min_rating"] in ("AA-", "BBB-")
+    assert cons["fields"]["maturity_years"]["type"] == "number"
+
+
+def test_register_finance_plugin_enriches_cdm_rules_and_stays_isolated():
+    """register_finance_plugin registers a spec_hook populating FINOS_CDM Rule allowed/invalid from standards/."""
+    from symphony_svts.dual_graph import TypeRegistry
+    from symphony_svts.finance.fibo import register_finance_plugin
+    from symphony_svts.schema import DomainSpec
+
+    treg = TypeRegistry()
+    register_finance_plugin(None, treg)
+    assert len(treg.spec_hooks) == 1
+    spec = DomainSpec(
+        domain="FinPlugTest",
+        nodes=[
+            {"id": "R_Rate", "type": "Rule", "standard": "FINOS_CDM", "field": "credit_rating", "on_fail": {"expect_status": 422}},
+            {"id": "R_Curr", "type": "Rule", "standard": "FINOS_CDM", "field": "currency", "on_fail": {"expect_status": 422}},
+        ],
+        edges=[],
+    )
+    for hook in treg.spec_hooks:
+        hook(spec)
+    r_rate = next(n for n in spec.nodes if n["id"] == "R_Rate")
+    r_curr = next(n for n in spec.nodes if n["id"] == "R_Curr")
+    assert r_rate.get("invalid") == "CCC" and "BBB" in (r_rate.get("allowed") or [])
+    assert r_curr.get("invalid") == "JPY" and "USD" in (r_curr.get("allowed") or [])

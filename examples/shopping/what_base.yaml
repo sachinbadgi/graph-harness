@@ -10,7 +10,7 @@ nodes:
   - id: Req_PlaceOrder
     type: Requirement
   - id: Rule_FreeShipping
-    type: Rule
+    type: Requirement
   - id: Gate_AdminRbac
     type: ConvergenceGate
 

@@ -6,37 +6,71 @@
     "/api/state": {"get": {"responses": {"200": {"description": "OK"}}}},
     "/drawdown": {"post": {"responses": {"200": {"description": "OK"}}}},
     "/shock": {"post": {"responses": {"200": {"description": "OK"}}}},
-    "/loan/repay": {"post": {"responses": {"200": {"description": "OK"}}}},
+    "/loan/repay": {
+      "post": {
+        "requestBody": {"content": {"application/json": {"schema": {"type": "object", "properties": {"amount": {"type": "number"}}}}}},
+        "responses": {"200": {"description": "OK"}, "422": {"description": "Invalid repayment amount"}}
+      }
+    },
     "/loan/drawdown/propose": {
       "post": {"responses": {"200": {"description": "OK"}, "403": {"description": "Forbidden"}}}
     },
     "/loan/drawdown/authorize": {
-      "post": {"responses": {"200": {"description": "OK"}, "403": {"description": "Forbidden"}}}
+      "post": {
+        "requestBody": {"content": {"application/json": {"schema": {"type": "object", "properties": {"action": {"type": "string", "enum": ["approve", "reject"]}, "reason": {"type": "string"}}}}}},
+        "responses": {"200": {"description": "OK"}, "403": {"description": "Forbidden"}, "422": {"description": "Invalid action"}}
+      }
     },
     "/loan/drawdown/cancel": {
       "post": {"responses": {"200": {"description": "OK"}, "403": {"description": "Forbidden"}}}
     },
     "/collateral/create": {
-      "post": {"responses": {"200": {"description": "OK"}}}
+      "post": {
+        "requestBody": {"content": {"application/json": {"schema": {"type": "object", "properties": {"asset_id": {"type": "string"}, "asset_class": {"type": "string", "enum": ["SOVEREIGN_BOND", "INVESTMENT_GRADE_CORP", "CASH_USD"]}, "currency": {"type": "string", "enum": ["USD", "EUR"]}, "market_value": {"type": "number"}, "credit_rating": {"type": "string", "enum": ["AAA", "AA+", "AA", "AA-", "A+", "A", "A-", "BBB+", "BBB"]}, "maturity_years": {"type": "number"}}}}}},
+        "responses": {"200": {"description": "OK"}, "422": {"description": "Ineligible collateral"}}
+      }
     },
     "/collateral/propose": {
-      "post": {"responses": {"200": {"description": "OK"}, "403": {"description": "Forbidden"}}}
+      "post": {
+        "requestBody": {"content": {"application/json": {"schema": {"type": "object", "properties": {"asset_id": {"type": "string"}, "asset_class": {"type": "string", "enum": ["SOVEREIGN_BOND", "INVESTMENT_GRADE_CORP", "CASH_USD"]}, "currency": {"type": "string", "enum": ["USD", "EUR"]}, "market_value": {"type": "number"}, "credit_rating": {"type": "string", "enum": ["AAA", "AA+", "AA", "AA-", "A+", "A", "A-", "BBB+", "BBB"]}, "maturity_years": {"type": "number"}}}}}},
+        "responses": {"200": {"description": "OK"}, "403": {"description": "Forbidden"}, "422": {"description": "Ineligible collateral"}}
+      }
     },
     "/collateral/authorize": {
-      "post": {"responses": {"200": {"description": "OK"}, "403": {"description": "Forbidden"}}}
+      "post": {
+        "requestBody": {"content": {"application/json": {"schema": {"type": "object", "properties": {"asset_id": {"type": "string"}, "action": {"type": "string", "enum": ["approve", "reject"]}}}}}},
+        "responses": {"200": {"description": "OK"}, "403": {"description": "Forbidden"}, "422": {"description": "Invalid action"}}
+      }
     },
     "/collateral/cancel": {
-      "post": {"responses": {"200": {"description": "OK"}, "403": {"description": "Forbidden"}}}
+      "post": {
+        "requestBody": {"content": {"application/json": {"schema": {"type": "object", "properties": {"asset_id": {"type": "string"}}}}}},
+        "responses": {"200": {"description": "OK"}, "403": {"description": "Forbidden"}}
+      }
     },
     "/collateral/release/propose": {
-      "post": {"responses": {"200": {"description": "OK"}, "403": {"description": "Forbidden"}}}
+      "post": {
+        "requestBody": {"content": {"application/json": {"schema": {"type": "object", "properties": {"asset_id": {"type": "string"}}}}}},
+        "responses": {"200": {"description": "OK"}, "403": {"description": "Forbidden"}}
+      }
     },
     "/collateral/release/authorize": {
-      "post": {"responses": {"200": {"description": "OK"}, "403": {"description": "Forbidden"}, "409": {"description": "Conflict"}}}
+      "post": {
+        "requestBody": {"content": {"application/json": {"schema": {"type": "object", "properties": {"asset_id": {"type": "string"}, "action": {"type": "string", "enum": ["approve", "reject"]}}}}}},
+        "responses": {"200": {"description": "OK"}, "403": {"description": "Forbidden"}, "409": {"description": "Conflict"}, "422": {"description": "Invalid action"}}
+      }
     },
-    "/collateral/valuation/retry": {"post": {"responses": {"200": {"description": "OK"}}}},
+    "/collateral/valuation/retry": {
+      "post": {
+        "requestBody": {"content": {"application/json": {"schema": {"type": "object", "properties": {"oracle_ok": {"type": "boolean"}, "cure_amount": {"type": "number"}}}}}},
+        "responses": {"200": {"description": "OK"}, "422": {"description": "Invalid cure_amount"}}
+      }
+    },
     "/collateral/valuation/escalate/resolve": {
-      "post": {"responses": {"200": {"description": "OK"}, "403": {"description": "Forbidden"}}}
+      "post": {
+        "requestBody": {"content": {"application/json": {"schema": {"type": "object", "properties": {"action": {"type": "string", "enum": ["approve", "reject"]}}}}}},
+        "responses": {"200": {"description": "OK"}, "403": {"description": "Forbidden"}}
+      }
     },
     "/CommercialLoan/CollateralAdministration/CR-001/Collateral/Create": {
       "post": {"responses": {"200": {"description": "OK"}}}
@@ -52,6 +86,24 @@
     },
     "/CommercialLoan/CollateralAdministration/CR-001/Facility/Onboard": {
       "post": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "currency": {"type": "string", "enum": ["USD", "EUR"]},
+                  "credit_rating": {"type": "string", "enum": ["AAA", "AA+", "AA", "AA-", "A+", "A", "A-", "BBB+", "BBB"]},
+                  "asset_class": {"type": "string", "enum": ["SOVEREIGN_BOND", "INVESTMENT_GRADE_CORP", "CASH_USD"]},
+                  "requested_amount": {"type": "number"},
+                  "market_value": {"type": "number"},
+                  "maturity_years": {"type": "number"},
+                  "max_ltv_covenant": {"type": "number"}
+                }
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "OK",

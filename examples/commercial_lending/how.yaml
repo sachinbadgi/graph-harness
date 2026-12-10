@@ -228,6 +228,33 @@ nodes:
     aria_snapshot: |
       - heading "Commercial Lending & Collateral Cockpit"
 
+  - id: How_UiCollateralPropose
+    type: ViewState
+    actor: MAKER
+    route: "/dashboard"
+    form:
+      fields:
+        - {name: asset_class, label: "Asset Type", type: select, value: "SOVEREIGN_BOND"}
+        - {name: asset_id, label: "Asset Identifier", type: text, value: "UST-UI-01"}
+        - {name: market_value, label: "Market Value ($)", type: text, value: "300000.00"}
+        - {name: currency, label: "Currency", type: select, value: "USD"}
+        - {name: credit_rating, label: "Credit Rating (Optional)", type: text, value: "AAA"}
+        - {name: maturity_years, label: "Maturity (Years, Optional)", type: text, value: "5.0"}
+      submit_button: "Submit Collateral Proposal"
+    aria_snapshot: |
+      - heading "Commercial Lending & Collateral Cockpit"
+
+  - id: How_UiRepay
+    type: ViewState
+    actor: MAKER
+    route: "/dashboard"
+    form:
+      fields:
+        - {name: amount, label: "Principal Repayment ($)", type: text, value: "250000.00"}
+      submit_button: "Repay Principal"
+    aria_snapshot: |
+      - heading "Commercial Lending & Collateral Cockpit"
+
   - id: How_ApiReleaseAuthorize_PENDING_APPROVAL_Blocked
     type: ApiEndpointState
     actor: "CHECKER"
@@ -660,3 +687,19 @@ edges:
     relation: BLOCKED_BY
     invariant:
       expect_status: 409
+
+  - source: Role_Maker
+    target: How_UiCollateralPropose
+    edge_type: UiActionEdge
+    relation: TRANSITIONS_TO
+    observable_delta:
+      role: status
+      contains: "Active Role"
+
+  - source: How_ApiDrawdown
+    target: How_UiRepay
+    edge_type: UiActionEdge
+    relation: TRANSITIONS_TO
+    observable_delta:
+      role: status
+      contains: "Active Role"
