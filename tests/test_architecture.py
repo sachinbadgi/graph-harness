@@ -356,6 +356,10 @@ def test_lean_glue_code_budget():
         )
         assert tooling_lines < 435, f"Tooling budget exceeded! Expected < 435 LOC, found {tooling_lines}."
 
+    for sub, cap in (("ayurveda", 2100), ("reverse", 680)):
+        loc = sum(1 for p in (src_dir / sub).glob("*.py") for l in p.read_text(encoding="utf-8").splitlines() if l.strip() and not l.strip().startswith("#"))
+        assert loc < cap, f"{sub} budget exceeded! Expected < {cap} LOC, found {loc}."
+
 
 # ─────────────────────────────────────────────────────────────────────────────
 # 5. CORE OBJECTIVE & LAYER RESPONSIBILITY TESTS

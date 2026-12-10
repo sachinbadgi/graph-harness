@@ -89,8 +89,9 @@ def validate_code_how(spec: DomainSpec, repo_root: str = ".", trusted_prefixes: 
     """Validates ArchModule, TechStackGuard, DesignPatternCheck, StructuralBudget, and custom adapters."""
     root, errs = Path(repo_root).resolve(), []
     if str(root) not in sys.path: sys.path.insert(0, str(root))
-    for n in spec.nodes:
-        nid, nt = n["id"], n.get("type")
+    bound = {t: b.invariant for b in spec.bindings if b.channel == "code" and b.invariant for t in b.how_targets}
+    for raw_n in spec.nodes:
+        n = {**raw_n, **bound.get(raw_n["id"], {})}; nid, nt = n["id"], n.get("type")
         if n.get("adapter"):
             mod, fn = n["adapter"].split(":", 1)
             if mod.split(".")[0] in {"os", "subprocess", "sys", "builtins", "shutil", "socket"} or (trusted_prefixes and not mod.startswith(trusted_prefixes)): raise ValueError(f"Untrusted adapter module {mod!r}")

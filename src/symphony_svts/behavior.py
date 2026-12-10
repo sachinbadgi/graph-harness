@@ -134,8 +134,7 @@ def default_viewstate_handler(node: Dict[str, Any], context: Dict[str, Any]) -> 
     if node.get("expect_alert"):
         lines.append(f'expect({p}.get_by_role("alert")).to_contain_text({json.dumps(node["expect_alert"])})')
     if node.get("aria_snapshot"):
-        snap = node["aria_snapshot"].strip()
-        lines.append(f'expect({p}.locator("body")).to_match_aria_snapshot("""\n{snap}\n""")')
+        lines.append(f'expect({p}.locator("body")).to_match_aria_snapshot({json.dumps(node["aria_snapshot"].strip())})')
     elif node.get("expect_url"):
         lines.append(f'expect({p}).to_have_url({json.dumps(node["expect_url"])})')
     for var, sel in node.get("capture_text", {}).items():
@@ -231,6 +230,7 @@ NODE_HANDLERS["ApiEndpointState"] = default_endpoint_handler
 @register_node_handler("BatchJobState")
 def default_batch_handler(node: Dict[str, Any], context: Dict[str, Any]) -> str:
     cmd = node.get("command") or ["true"]
+    assert isinstance(cmd, list) and all(isinstance(x, str) for x in cmd), "BatchJobState command must be list[str]"
     return f"import subprocess\nsubprocess.run({repr(cmd)}, check=True)"
 
 

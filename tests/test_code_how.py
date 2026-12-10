@@ -152,3 +152,16 @@ def test_code_how_imports_edges_and_plugin_registry(tmp_path: Path, monkeypatch)
     bad_spec = DomainSpec(domain="Bad", nodes=[{"id": "A1", "type": "AdapterCheck", "adapter": "os:system"}], edges=[])
     with pytest.raises(ValueError, match="Untrusted adapter"):
         validate_code_how(bad_spec, repo_root=str(tmp_path))
+
+    # What-bound CodeHow rule: pure structural CodeHow node + rule in What binding invariant
+    pure_spec = DomainSpec(
+        domain="PureCodeHow",
+        nodes=[
+            {"id": "Rule_NoDbFromUi", "type": "Rule"},
+            {"id": "Arch_ui", "type": "ArchModule", "module": "ui", "file": "ui.py"},
+            {"id": "Arch_db", "type": "ArchModule", "module": "db", "file": "db.py"},
+        ],
+        edges=[{"source": "Arch_ui", "target": "Arch_db", "relation": "IMPORTS"}],
+        bindings=[{"what_id": "Rule_NoDbFromUi", "how_targets": ["Arch_ui"], "channel": "code", "invariant": {"should_not_import": ["db"]}}],
+    )
+    assert any("forbidden IMPORTS edge" in e for e in validate_code_how(pure_spec, repo_root=str(tmp_path)))
