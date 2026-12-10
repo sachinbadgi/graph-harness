@@ -37,7 +37,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     if args.cmd == "coverage":
         spec, skels, _ = compile_spec(args.spec, coverage=args.coverage, **({"extra_plugins": tuple(args.registry)} if args.registry else {}))
         cov = compute_dual_coverage(spec, skels, openapi=(json.loads(Path(args.openapi).read_text(encoding="utf-8")) if args.openapi else None), spec_dir=args.spec, repo_root=args.repo_root)
-        if args.report_dir: write_svts_report(spec, skels, out_dir=args.report_dir)
+        if args.report_dir: write_svts_report(spec, skels, out_dir=args.report_dir, cov=cov)
         print(json.dumps(cov, indent=2))
         if cov["todo_items"]: print("\n=== Product Owner TODOs ===\n" + "\n".join(f"- [ ] {t}" for t in cov["todo_items"]), file=sys.stderr)
         return 0

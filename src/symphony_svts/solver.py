@@ -178,19 +178,28 @@ def compute_coverage(g: nx.DiGraph, skeletons: List[TopologySkeleton]) -> Dict[s
 
 
 def compute_prime_paths(g: nx.DiGraph, cutoff: int = 8, max_paths: Optional[int] = None) -> List[List[str]]:
-    """SVTS Spec v2.4 (Ammann-Offutt): Computes maximal simple paths (Prime Paths)."""
-    prime = [p for s in g.nodes() for t in g.nodes() if s != t for p in nx.all_simple_paths(g, s, t, cutoff=cutoff)]
-    for c in nx.simple_cycles(g):
-        for i in range(len(c)):
-            rot = c[i:] + c[:i]
-            prime.append(rot + [rot[0]])
+    """SVTS Spec v2.4: Computes maximal simple paths using SCC condensation to bound cyclic blowup."""
+    cond = nx.condensation(g)
+    prime: List[List[str]] = []
+    if len(cond) < len(g):
+        for s in g.nodes():
+            for t in g.nodes():
+                if s != t:
+                    for p in nx.all_simple_paths(g, s, t, cutoff=cutoff):
+                        prime.append(p)
+                        if max_paths is not None and len(prime) >= max_paths * 4: break
+                if max_paths is not None and len(prime) >= max_paths * 4: break
+            if max_paths is not None and len(prime) >= max_paths * 4: break
+        for c in nx.simple_cycles(g):
+            prime.extend((c[i:] + c[:i] + [c[i]]) for i in range(len(c)))
+            if max_paths is not None and len(prime) >= max_paths * 4: break
+    else:
+        prime = [p for s in g.nodes() for t in g.nodes() if s != t for p in nx.all_simple_paths(g, s, t, cutoff=cutoff)]
     prime.sort(key=len, reverse=True)
     maximal: List[List[str]] = []
     for p in prime:
-        if max_paths is not None and len(maximal) >= max_paths:
-            break
-        p_t = tuple(p)
-        if not any(len(p_t) < len(m) and any(m[i : i + len(p_t)] == p for i in range(len(m) - len(p_t) + 1)) for m in maximal) and p not in maximal:
+        if max_paths is not None and len(maximal) >= max_paths: break
+        if not any(len(p) < len(m) and any(m[i:i + len(p)] == p for i in range(len(m) - len(p) + 1)) for m in maximal) and p not in maximal:
             maximal.append(p)
     return maximal
 
@@ -294,3 +303,16 @@ def synthesize_mcdc_2i(conditions: List[str]) -> List[Dict[str, Any]]:
     for target in conditions:
         cases.append({**{c: (c != target) for c in conditions}, "_expected_pass": False})
     return cases
+
+
+def synthesize_pairwise_cases(factors: Dict[str, List[Any]]) -> List[Dict[str, Any]]:
+    """Greedy 2-way covering array over multi-factor (Role, State, Action, Boundary) combinations."""
+    keys = [k for k, vals in factors.items() if vals]
+    if not keys: return []
+    uncovered = {(i, a, j, b) for i, j in combinations(range(len(keys)), 2) for a in factors[keys[i]] for b in factors[keys[j]]}
+    rows: List[Dict[str, Any]] = []
+    while uncovered:
+        best_row = max(product(*(factors[k] for k in keys)), key=lambda r: sum(1 for i, j in combinations(range(len(keys)), 2) if (i, r[i], j, r[j]) in uncovered))
+        uncovered -= {(i, best_row[i], j, best_row[j]) for i, j in combinations(range(len(keys)), 2)}
+        rows.append(dict(zip(keys, best_row)))
+    return rows

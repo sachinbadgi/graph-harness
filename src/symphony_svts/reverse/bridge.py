@@ -2,6 +2,7 @@
 
 from pathlib import Path
 from typing import Any, Dict, Optional
+import networkx as nx
 
 from symphony_svts.dual_graph import CODE_HOW_TYPES
 from symphony_svts.reverse.emitter import emit_how_specs
@@ -17,9 +18,13 @@ def detect_ast_drift(spec: DomainSpec, repo_root: str | Path) -> Dict[str, Any]:
     idx = index_repository(repo_root)
     covered = {aid for n in spec.nodes for aid in ([n["ast_id"]] if n.get("ast_id") else []) + list(n.get("covered_ast_ids") or [])}
     uncovered = idx.uncovered_units(covered)
+    cg = nx.DiGraph()
+    for e in spec.edges:
+        if "IMPORTS" in (e.get("relation"), e.get("edge_type")): cg.add_edge(e["source"], e["target"], label=e.get("relation", "IMPORTS"))
     return {
         "ast_node_coverage": idx.coverage_ratio(covered),
         "semantic_ast_units": len(idx.semantic_units()),
+        "code_how_wl_hash": nx.weisfeiler_lehman_graph_hash(cg, edge_attr="label") if cg.number_of_edges() else None,
         "uncovered_ast_units": [
             {"ast_id": u.ast_id, "file": u.file, "kind": u.kind, "start_line": u.start_line, "end_line": u.end_line}
             for u in uncovered

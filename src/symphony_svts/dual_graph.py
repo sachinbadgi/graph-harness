@@ -94,16 +94,12 @@ def minimize_dual_tests(
     for skel in selected:
         obligations -= _matches(skel)[1]
 
-    while obligations and remaining:
-        scored = [
-            (len(gain) / max(g_how.edge_subgraph(s.edges).size(weight="cost"), 1.0), s, matched, gain)
-            for s in remaining
-            for matched, keys in (_matches(s),)
-            if (gain := keys & obligations)
-        ]
+    cached = [(s, *_matches(s), max(g_how.edge_subgraph(s.edges).size(weight="cost"), 1.0)) for s in remaining]
+    while obligations and cached:
+        scored = [(len(gain) / cost, s, matched, gain, idx) for idx, (s, matched, keys, cost) in enumerate(cached) if (gain := keys & obligations)]
         if not scored:
             break
-        _, best, matched, gain = max(scored, key=lambda x: x[0])
+        _, best, matched, gain, best_idx = max(scored, key=lambda x: x[0])
         gain_matched = [b for b in matched if _ob_keys(b, coverage) & gain]
         invs = [b.invariant for b in gain_matched if b.invariant and not b.inputs]
         if invs:
@@ -111,7 +107,7 @@ def minimize_dual_tests(
         what_cases = [{"inputs": b.inputs, "invariant": b.invariant} for b in gain_matched if b.inputs]
         if what_cases:
             best.answer_set["what_cases"] = what_cases
-        selected.append(best); obligations -= gain; remaining.remove(best)
+        selected.append(best); obligations -= gain; cached.pop(best_idx)
     return selected
 
 

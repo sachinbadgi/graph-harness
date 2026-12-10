@@ -382,6 +382,26 @@ def test_sample_topologies_prioritizes_security_barriers_under_max_skeletons():
     assert all(s.topology == TopologyPattern.PI for s in skels)
 
 
+def test_dominator_guards_and_pairwise_covering_arrays():
+    """verify_dominator_guards proves chokepoints; synthesize_pairwise_cases covers all 2-way pairs."""
+    from symphony_svts.graph import verify_dominator_guards
+    from symphony_svts.solver import synthesize_pairwise_cases
+
+    g = build_kg(
+        [{"id": "Entry"}, {"id": "Auth"}, {"id": "Secret"}, {"id": "Bypass"}],
+        [{"source": "Entry", "target": "Auth"}, {"source": "Auth", "target": "Secret"}],
+    )
+    assert verify_dominator_guards(g, "Entry", ["Auth"], ["Secret"])["is_guarded"]
+    g.add_edge("Entry", "Bypass")
+    g.add_edge("Bypass", "Secret")
+    res = verify_dominator_guards(g, "Entry", ["Auth"], ["Secret"])
+    assert not res["is_guarded"] and res["unguarded"] == ["Secret"]
+
+    rows = synthesize_pairwise_cases({"role": ["ADMIN", "USER"], "state": ["DRAFT", "OPEN"], "amt": [0, 100]})
+    pairs = {(r["role"], r["state"]) for r in rows}
+    assert len(pairs) == 4 and len(rows) <= 4
+
+
 # ─────────────────────────────────────────────────────────────────────────────
 # 5. CORE OBJECTIVE & LAYER RESPONSIBILITY TESTS
 # ─────────────────────────────────────────────────────────────────────────────

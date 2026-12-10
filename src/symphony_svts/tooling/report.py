@@ -11,7 +11,7 @@ from symphony_svts.dual_graph import _ob_keys, build_dual_kg, find_unbound_whats
 from symphony_svts.graph import build_kg, diagnose_failure
 from symphony_svts.reverse.bridge import eval_code_coverage
 from symphony_svts.schema import DomainSpec, read_yaml
-from symphony_svts.solver import TopologySkeleton, verify_state_observability
+from symphony_svts.solver import TopologySkeleton, verify_state_observability, verify_trajectory_sod
 from symphony_svts.tooling.drift import detect_openapi_drift, detect_schema_boundary_gaps
 
 
@@ -84,6 +84,14 @@ def compute_dual_coverage(spec: DomainSpec, skeletons: List[TopologySkeleton], o
     skel_nodes = {n["id"] for s in skeletons for n in s.step_nodes}
     lc_cov = {(st, act) for st, act in lc_pairs if (st, act) in skel_409 or f"{act}_{st}_Blocked" in skel_nodes or (len(lc.get("states") or []) <= 2 and ((None, act) in skel_409 or f"{act}Premature" in skel_nodes))}
     ui_cov, ui_tot, _ = _ui_depth_stats(spec)
+    ap_kw = (spec.sod_config or {}).get("approval_keywords", ("Approv", "Disburs"))
+    ap_skels = [s for s in skeletons if any(any(k in n for k in ap_kw) for n in s.path)]
+    sod_ok = sum(1 for s in ap_skels if verify_trajectory_sod(s.path, g_how, **(spec.sod_config or {}))["is_sod_compliant"])
+    con_whats = [n["id"] for n in spec.nodes if n.get("type") in ("Rule", "Requirement") and (n.get("constraint") or n.get("constraints"))]
+    b_cases = {b.what_id: {bool((b.invariant or {}).get("expect_status", 200) < 400)} for b in spec.bindings if b.what_id in con_whats}
+    b_cov = sum(1 for w in con_whats if len(b_cases.get(w, set())) >= 2)
+    ext_nodes = [n["id"] for n in spec.nodes if n.get("type") == "ExternalService" and n.get("expect_resilience")]
+    ext_cov = sum(1 for eid in ext_nodes if any(eid in s.path and ((s.answer_set.get("invariant") or {}).get("expect_status", 200) >= 500 or any((c.get("invariant") or {}).get("expect_status", 200) >= 500 for c in s.answer_set.get("what_cases", []))) for s in skeletons))
     res: Dict[str, Any] = {
         "what_nodes": g_what.number_of_nodes(), "unbound_whats": find_unbound_whats(g_what, spec.bindings), "unbound_hows": sorted(n for n, d in g_how.nodes(data=True) if d.get("type") != "Role" and n not in {t for b in spec.bindings for t in b.how_targets}),
         "binding_satisfaction": (n_b - len(unsat)) / n_b if n_b else 1.0, "unsatisfied_bindings": unsat,
@@ -95,33 +103,28 @@ def compute_dual_coverage(spec: DomainSpec, skeletons: List[TopologySkeleton], o
         "rbac_matrix_coverage": len(rbac_cov) / n_r if n_r else 1.0, "rbac_gaps": sorted(rbac_pairs - rbac_cov),
         "auth_matrix_coverage": len(auth_cov) / len(auth_pairs) if auth_pairs else 1.0, "auth_gaps": sorted(auth_pairs - auth_cov),
         "state_matrix_coverage": len(lc_cov) / len(lc_pairs) if lc_pairs else 1.0, "state_gaps": sorted(lc_pairs - lc_cov),
+        "sod_matrix_coverage": sod_ok / len(ap_skels) if (spec.sod_config and ap_skels) else 1.0,
+        "boundary_coverage": b_cov / len(con_whats) if con_whats else 1.0,
+        "resilience_coverage": ext_cov / len(ext_nodes) if ext_nodes else 1.0,
         "todo_items": collect_po_todos(spec, spec_dir=spec_dir),
     }
     if openapi is not None:
-        sg = detect_schema_boundary_gaps(spec, openapi)
-        res["schema_boundary_gaps"] = sg
-        tot = sg["total_contract_checks"]
-        res["api_contract_depth_coverage"] = sg["covered_contract_checks"] / tot if tot else 1.0
+        sg = detect_schema_boundary_gaps(spec, openapi); tot = sg["total_contract_checks"]
+        res["schema_boundary_gaps"], res["api_contract_depth_coverage"] = sg, (sg["covered_contract_checks"] / tot if tot else 1.0)
     if repo_root is not None: res.update(eval_code_coverage(spec, repo_root))
     return res
 
 
-def write_svts_report(spec: DomainSpec, skeletons: List[TopologySkeleton], failed_nodes: Optional[List[str]] = None, out_dir: str = "build/reports") -> Dict[str, Path]:
+def write_svts_report(spec: DomainSpec, skeletons: List[TopologySkeleton], failed_nodes: Optional[List[str]] = None, out_dir: str = "build/reports", cov: Optional[Dict[str, Any]] = None) -> Dict[str, Path]:
     """Writes svts-report.json and svts-report.html with Story/Binding <-> Edge <-> Test traceability."""
     diags: Dict[str, Any] = {}
     if failed_nodes:
         g = build_kg(spec.nodes, spec.edges, allow_cycles=True)
-        roots = [n for n in g if g.in_degree(n) == 0]
-        if roots:
-            diags = {fn: diagnose_failure(g, fn, roots[0]) for fn in failed_nodes if fn in g}
-    cov = compute_dual_coverage(spec, skeletons)
-    rows = [
-        {"test": f"test_svts_{s.topology.value}_{s.name}", "topology": s.topology.value, "path": s.path, "edges": [list(e) for e in s.edges]}
-        for s in skeletons
-    ]
+        if (roots := [n for n in g if g.in_degree(n) == 0]): diags = {fn: diagnose_failure(g, fn, roots[0]) for fn in failed_nodes if fn in g}
+    cov = cov or compute_dual_coverage(spec, skeletons)
+    rows = [{"test": f"test_svts_{s.topology.value}_{s.name}", "topology": s.topology.value, "path": s.path, "edges": [list(e) for e in s.edges]} for s in skeletons]
     payload = {"domain": spec.domain, "bindings": len(spec.bindings), "coverage": cov, "tests": rows, "diagnostics": diags}
-    out = Path(out_dir)
-    out.mkdir(parents=True, exist_ok=True)
+    out = Path(out_dir); out.mkdir(parents=True, exist_ok=True)
     json_path, html_path = out / "svts-report.json", out / "svts-report.html"
     json_path.write_text(json.dumps(payload, indent=2), encoding="utf-8")
     summary = f"<p>Binding Satisfaction: {cov['binding_satisfaction']:.1%} | How Node Coverage: {cov['how_node_coverage']:.1%} | How Edge Coverage: {cov['how_edge_coverage']:.1%} | RBAC Matrix: {cov['rbac_matrix_coverage']:.1%}</p>"
