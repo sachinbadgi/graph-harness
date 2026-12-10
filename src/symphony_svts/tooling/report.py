@@ -88,8 +88,7 @@ def compute_dual_coverage(spec: DomainSpec, skeletons: List[TopologySkeleton], o
     ap_skels = [s for s in skeletons if any(any(k in n for k in ap_kw) for n in s.path)]
     sod_ok = sum(1 for s in ap_skels if verify_trajectory_sod(s.path, g_how, **(spec.sod_config or {}))["is_sod_compliant"])
     con_whats = [n["id"] for n in spec.nodes if n.get("type") in ("Rule", "Requirement") and (n.get("constraint") or n.get("constraints"))]
-    b_cases = {b.what_id: {bool((b.invariant or {}).get("expect_status", 200) < 400)} for b in spec.bindings if b.what_id in con_whats}
-    b_cov = sum(1 for w in con_whats if len(b_cases.get(w, set())) >= 2)
+    b_cov = sum(1 for w in con_whats if len({bool((b.invariant or {}).get("expect_status", 200) < 400) for b in spec.bindings if b.what_id == w}) >= 2)
     ext_nodes = [n["id"] for n in spec.nodes if n.get("type") == "ExternalService" and n.get("expect_resilience")]
     ext_cov = sum(1 for eid in ext_nodes if any(eid in s.path and ((s.answer_set.get("invariant") or {}).get("expect_status", 200) >= 500 or any((c.get("invariant") or {}).get("expect_status", 200) >= 500 for c in s.answer_set.get("what_cases", []))) for s in skeletons))
     res: Dict[str, Any] = {
