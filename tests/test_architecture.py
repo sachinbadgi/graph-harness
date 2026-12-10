@@ -361,6 +361,27 @@ def test_lean_glue_code_budget():
         assert loc < cap, f"{sub} budget exceeded! Expected < {cap} LOC, found {loc}."
 
 
+def test_sample_topologies_prioritizes_security_barriers_under_max_skeletons():
+    """Tight max_skeletons budgets must never starve PI or RBAC 403 security barriers."""
+    g = build_kg(
+        [
+            {"id": "R_Admin", "type": "Role", "role": "ADMIN"},
+            {"id": "R_Guest", "type": "Role", "role": "GUEST"},
+            {"id": "R_User", "type": "Role", "role": "USER"},
+            {"id": "S1", "type": "ViewState"},
+            {"id": "Ep_Admin", "type": "ApiEndpointState", "endpoint": "/admin", "allowed_roles": ["ADMIN"]},
+        ],
+        [
+            {"source": "R_Admin", "target": "S1"},
+            {"source": "S1", "target": "Ep_Admin"},
+            {"source": "R_Guest", "target": "Ep_Admin", "relation": "BLOCKED_BY"},
+        ],
+    )
+    skels = sample_topologies(g, max_skeletons=2)
+    assert len(skels) == 2
+    assert all(s.topology == TopologyPattern.PI for s in skels)
+
+
 # ─────────────────────────────────────────────────────────────────────────────
 # 5. CORE OBJECTIVE & LAYER RESPONSIBILITY TESTS
 # ─────────────────────────────────────────────────────────────────────────────

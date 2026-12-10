@@ -31,7 +31,7 @@ class TopologySkeleton:
 
 
 def sample_topologies(g: nx.DiGraph, role_type: str = "Role", max_skeletons: Optional[int] = None) -> List[TopologySkeleton]:
-    """Samples all 6 canonical topology patterns from the requirements graph."""
+    """Samples all 6 canonical topology patterns, prioritizing PI/RBAC security barriers before max_skeletons truncation."""
     skeletons: List[TopologySkeleton] = []
 
     def steps(nodes: List[str]) -> List[Dict[str, Any]]:
@@ -40,7 +40,17 @@ def sample_topologies(g: nx.DiGraph, role_type: str = "Role", max_skeletons: Opt
     def step_edges(nodes: List[str]) -> List[Dict[str, Any]]:
         return [{"source": u, "target": v, **g.get_edge_data(u, v, default={})} for u, v in zip(nodes, nodes[1:])]
 
-    # 1. 1p: Atomic projection
+    # 1. pi & RBAC 403 security barriers first (never starved by max_skeletons)
+    for u, v in g.edges():
+        data = g.get_edge_data(u, v, default={})
+        rel = data.get("relation", "")
+        if data.get("negation") or "invariant" in data or rel.startswith(("BLOCKED", "DENIED")):
+            skeletons.append(TopologySkeleton(TopologyPattern.PI, f"pi_{u}_{v}", [u, v], {(u, v)}, {"target": v, "blocked": True, **data}, steps([u, v]), step_edges([u, v])))
+    skeletons.extend(synthesize_rbac_barriers(g, role_type=role_type))
+    if max_skeletons is not None and len(skeletons) >= max_skeletons:
+        return skeletons[:max_skeletons]
+
+    # 2. 1p: Atomic projection
     for u, v in g.edges():
         data = g.get_edge_data(u, v, default={})
         skeletons.append(TopologySkeleton(
@@ -95,16 +105,6 @@ def sample_topologies(g: nx.DiGraph, role_type: str = "Role", max_skeletons: Opt
                         {"target": succ, **g.nodes[succ]}, steps([p1, p2, target, succ]), edges_ip
                     ))
 
-    # 4. pi: Security barriers / negation / invariant constraints
-    for u, v in g.edges():
-        data = g.get_edge_data(u, v, default={})
-        rel = data.get("relation", "")
-        if data.get("negation") or "invariant" in data or rel.startswith("BLOCKED") or rel.startswith("DENIED"):
-            skeletons.append(TopologySkeleton(
-                TopologyPattern.PI, f"pi_{u}_{v}", [u, v], {(u, v)},
-                {"target": v, "blocked": True, **data}, steps([u, v]), step_edges([u, v])
-            ))
-
     # 5. Extended Role-to-terminal journeys (> 3p)
     for r, t in product([n for n in g if g.nodes[n].get("type") == role_type], [n for n in g if g.nodes[n].get("is_terminal")]):
         for path in nx.all_simple_paths(g, r, t, cutoff=6) if r != t else []:
@@ -113,7 +113,6 @@ def sample_topologies(g: nx.DiGraph, role_type: str = "Role", max_skeletons: Opt
             if len(path) > 4:
                 skeletons.append(TopologySkeleton(TopologyPattern.THREE_P, f"{r}_to_{t}", path, {(path[i], path[i+1]) for i in range(len(path)-1)}, {"target": t, **g.nodes[t]}, steps(path), step_edges(path)))
 
-    skeletons.extend(synthesize_rbac_barriers(g, role_type=role_type))
     return skeletons[:max_skeletons] if max_skeletons is not None else skeletons
 
 
