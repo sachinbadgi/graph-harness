@@ -150,3 +150,24 @@ def test_register_finance_plugin_enriches_cdm_rules_and_stays_isolated():
     r_curr = next(n for n in spec.nodes if n["id"] == "R_Curr")
     assert r_rate.get("invalid") == "CCC" and "BBB" in (r_rate.get("allowed") or [])
     assert r_curr.get("invalid") == "JPY" and "USD" in (r_curr.get("allowed") or [])
+
+
+def test_dispatcher_supports_pluggable_standard_registry():
+    """External standards (e.g. ISO_20022) must register via STANDARD_REGISTRY/register_standard without editing finance/."""
+    from symphony_svts.finance.dispatcher import (
+        STANDARD_REGISTRY,
+        FinancialStandardDispatcher,
+        StandardType,
+        register_standard,
+    )
+
+    assert {"BIAN", "ACTUS", "FINOS_CDM", "FIBO"}.issubset(STANDARD_REGISTRY.keys())
+    try:
+        register_standard("ISO_20022", lambda n: n.get("msg_type", "").startswith("pacs."))
+        dispatcher = FinancialStandardDispatcher()
+        assert dispatcher.route_node({"id": "P1", "msg_type": "pacs.008"}) == "ISO_20022"
+        assert dispatcher.route_node({"id": "P2", "standard": "ISO_20022"}) == "ISO_20022"
+        assert dispatcher.route_node({"id": "B1", "type": "ServiceDomain"}) == StandardType.BIAN
+    finally:
+        STANDARD_REGISTRY.pop("ISO_20022", None)
+

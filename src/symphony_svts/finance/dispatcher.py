@@ -7,7 +7,7 @@ and FINOS CDM, and composing 2i convergent intersection gates between debt and c
 from dataclasses import dataclass
 from decimal import Decimal, ROUND_HALF_UP
 from enum import Enum
-from typing import Any, Dict, List, Optional, Union
+from typing import Any, Callable, Dict, List, Optional, Union
 
 from symphony_svts.finance._constants import CENT, PERCENT_4DEC
 from symphony_svts.finance.actus import ActusContractState, ClmState
@@ -39,46 +39,35 @@ class ConvergenceGateResult:
     collateral_shortfall: Decimal
 
 
+StandardMatcher = Callable[[Dict[str, Any]], bool]
+STANDARD_REGISTRY: Dict[str, StandardMatcher] = {}
+
+
+def register_standard(name: str, matcher: StandardMatcher) -> None:
+    """Register a financial standard matcher under ``name``."""
+    STANDARD_REGISTRY[name.upper()] = matcher
+
+
+register_standard("FIBO", lambda n: bool(n.get("standard_ref")))
+register_standard("ACTUS", lambda n: str(n.get("type", "")).lower() in {"debtcontract", "loancontract", "contractevent", "contractstate"} or "contract_type" in n)
+register_standard("FINOS_CDM", lambda n: str(n.get("type", "")).lower() in {"collateralportfolio", "collateralasset", "eligibilityrule", "referencedata"} or "assets" in n or "haircut" in n)
+register_standard("BIAN", lambda n: str(n.get("type", "")).lower() in {"servicedomain", "controlrecord"})
+
+
 class FinancialStandardDispatcher:
     """Deterministically identifies the standard governing a node or operation."""
 
-    _EXPLICIT_STANDARDS: Dict[str, StandardType] = {
-        "FIBO": StandardType.FIBO,
-        "ACTUS": StandardType.ACTUS,
-        "FINOS_CDM": StandardType.FINOS_CDM,
-        "CDM": StandardType.FINOS_CDM,
-        "BIAN": StandardType.BIAN,
-    }
-    _NODE_TYPE_STANDARDS: Dict[str, StandardType] = {
-        "debtcontract": StandardType.ACTUS,
-        "loancontract": StandardType.ACTUS,
-        "contractevent": StandardType.ACTUS,
-        "contractstate": StandardType.ACTUS,
-        "collateralportfolio": StandardType.FINOS_CDM,
-        "collateralasset": StandardType.FINOS_CDM,
-        "eligibilityrule": StandardType.FINOS_CDM,
-        "referencedata": StandardType.FINOS_CDM,
-        "servicedomain": StandardType.BIAN,
-        "controlrecord": StandardType.BIAN,
-    }
-
-    def route_node(self, node: Dict[str, Any], strict: bool = False) -> StandardType:
+    def route_node(self, node: Dict[str, Any], strict: bool = False) -> Union[StandardType, str]:
         """Route a specification node to its governing standard."""
         explicit = str(node.get("standard", "")).upper()
-        if explicit in self._EXPLICIT_STANDARDS:
-            return self._EXPLICIT_STANDARDS[explicit]
-        if node.get("standard_ref"):
-            return StandardType.FIBO
-
-        node_type = str(node.get("type", "")).lower()
-        if node_type in self._NODE_TYPE_STANDARDS:
-            return self._NODE_TYPE_STANDARDS[node_type]
-        if "contract_type" in node:
-            return StandardType.ACTUS
-        if "assets" in node or "haircut" in node:
-            return StandardType.FINOS_CDM
+        explicit = "FINOS_CDM" if explicit == "CDM" else explicit
+        if explicit in STANDARD_REGISTRY:
+            return StandardType(explicit) if explicit in StandardType.__members__ else explicit
+        for name, matcher in STANDARD_REGISTRY.items():
+            if matcher(node):
+                return StandardType(name) if name in StandardType.__members__ else name
         if strict:
-            raise ValueError(f"Unknown node standard for type={node_type!r}")
+            raise ValueError(f"Unknown node standard for type={str(node.get('type', '')).lower()!r}")
         return StandardType.BIAN
 
 

@@ -16,7 +16,7 @@ def test_behavior_codegen_renders_aria_snapshot():
     code = get_node_behavior(node)
     assert 'page.goto("/")' in code
     assert 'expect(page.locator("body")).to_match_aria_snapshot' in code
-    assert '- heading "Catalog" [level=1]' in code
+    assert '- heading \\"Catalog\\" [level=1]' in code
 
 
 def test_behavior_codegen_renders_api_request():

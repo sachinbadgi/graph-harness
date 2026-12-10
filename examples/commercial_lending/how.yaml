@@ -123,6 +123,20 @@ nodes:
       credit_rating: "AAA"
     expect_status: 200
 
+  - id: How_ApiCollateralCreateJson
+    type: ApiEndpointState
+    endpoint: "/collateral/create"
+    method: "post"
+    headers:
+      Content-Type: "application/json"
+    data:
+      asset_id: "UST-10Y-02"
+      asset_class: "SOVEREIGN_BOND"
+      currency: "USD"
+      market_value: 1000000.0
+      credit_rating: "AAA"
+    expect_status: 200
+
   - id: How_ApiStateAfterCollateral
     type: ApiEndpointState
     endpoint: "/api/state"
@@ -350,6 +364,11 @@ nodes:
 edges:
   - source: Role_Maker
     target: How_ApiBianFacilityOnboard
+    edge_type: ApiCallEdge
+    relation: CALLS_API
+
+  - source: Role_Maker
+    target: How_ApiCollateralCreateJson
     edge_type: ApiCallEdge
     relation: CALLS_API
 

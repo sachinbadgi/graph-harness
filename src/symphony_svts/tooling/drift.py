@@ -7,10 +7,9 @@ from symphony_svts.schema import DomainSpec, detect_openapi_drift
 
 
 def _resolve_schema(schema: Dict[str, Any], openapi: Dict[str, Any]) -> Dict[str, Any]:
-    ref = schema.get("$ref")
-    if isinstance(ref, str) and ref.startswith("#/"):
+    if isinstance(schema.get("$ref"), str) and schema["$ref"].startswith("#/"):
         cur: Any = openapi
-        for part in ref[2:].split("/"):
+        for part in schema["$ref"][2:].split("/"):
             cur = cur.get(part, {}) if isinstance(cur, dict) else {}
         return cur if isinstance(cur, dict) else {}
     return schema
@@ -34,26 +33,28 @@ def detect_schema_boundary_gaps(spec: DomainSpec, openapi: Dict[str, Any]) -> Di
                     neg_payloads.setdefault(key, []).append(n.get("data") or {})
     for src in [*spec.edges, *[b.model_dump() for b in spec.bindings]]:
         inv = src.get("invariant") or {}
-        st = inv.get("expect_status")
+        w = nodes_by_id.get(src.get("what_id"), {}) if "what_id" in src else {}
+        fail_st = (w.get("on_fail") or {}).get("expect_status") if w.get("type") == "Rule" else None
         ap = inv.get("assert_payload") if isinstance(inv.get("assert_payload"), dict) else {}
-        if st is None and not ap:
-            continue
         for tid in ([src.get("target")] if "target" in src else src.get("how_targets", [])):
             t = nodes_by_id.get(tid, {})
-            if t.get("endpoint"):
-                key = (t["endpoint"], t.get("method", "get").lower())
-                if ap:
-                    asserted_fields.setdefault(key, set()).update(k.split(".")[0] for k in ap)
+            if not t.get("endpoint"):
+                continue
+            key = (t["endpoint"], t.get("method", "get").lower())
+            if ap:
+                asserted_fields.setdefault(key, set()).update(k.split(".")[0] for k in ap)
+            for st in (inv.get("expect_status"), fail_st):
                 if st is not None:
                     ep_statuses.setdefault(key, set()).add(int(st))
                     if int(st) in (400, 422):
                         neg_payloads.setdefault(key, []).append(t.get("data") or {})
+            if int(fail_st or 0) in (400, 422) and w.get("field"):
+                op, c = w.get("op"), w.get("constraint")
+                num_c = float(c) if isinstance(c, (int, float)) else None
+                bad = w["invalid"] if "invalid" in w else ("__invalid__" if op in ("in", "not_in") else ((num_c - 0.01 if num_c is not None else -0.01) if op in (">=", ">") else ((num_c + 0.01 if num_c is not None else 999999.0) if op in ("<=", "<") else "")))
+                neg_payloads.setdefault(key, []).append({w["field"]: bad})
     ui_nodes = [n for n in spec.nodes if n.get("type") in ("ScreenState", "ViewState", "ModalState")]
-    ui_labels = {
-        "".join(ch for ch in str(txt).lower() if ch.isalnum())
-        for n in ui_nodes
-        for txt in [*(n.get("aria_snapshot") or "").splitlines(), *(f.get("label", "") for f in (n.get("form") or {}).get("fields", []))]
-    }
+    ui_labels = {"".join(ch for ch in str(txt).lower() if ch.isalnum()) for n in ui_nodes for txt in [*(n.get("aria_snapshot") or "").splitlines(), *(v for f in (n.get("form") or {}).get("fields", []) for v in (f.get("label", ""), f.get("name", "")))]}
     missing_codes, missing_bounds, missing_ui, missing_resp = [], [], [], []
     total_checks = 0
     for path, methods in (openapi.get("paths") or {}).items():
@@ -74,8 +75,7 @@ def detect_schema_boundary_gaps(spec: DomainSpec, openapi: Dict[str, Any]) -> Di
                         total_checks += 1
                         if rprop not in af:
                             missing_resp.append({"endpoint": path, "method": key[1], "field": rprop, "rule": "response_field"})
-            raw_s = ((op.get("requestBody") or {}).get("content") or {}).get("application/json", {}).get("schema") or {}
-            sch = _resolve_schema(raw_s, openapi)
+            sch = _resolve_schema(((op.get("requestBody") or {}).get("content") or {}).get("application/json", {}).get("schema") or {}, openapi)
             for req_f in sch.get("required") or []:
                 total_checks += 1
                 if not any(d.get(req_f) in (None, "") for d in negs):

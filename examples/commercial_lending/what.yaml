@@ -512,6 +512,27 @@ bindings:
     invariant:
       expect_status: 200
 
+  - what_id: Rule_CdmRatingMin
+    how_targets: ["Role_Maker", "How_ApiCollateralCreateJson"]
+    channel: api
+    policy: all_variants
+    invariant:
+      expect_status: 200
+
+  - what_id: Rule_CdmCurrencyMin
+    how_targets: ["Role_Maker", "How_ApiCollateralCreateJson"]
+    channel: api
+    policy: all_variants
+    invariant:
+      expect_status: 200
+
+  - what_id: Rule_CdmAssetClassMin
+    how_targets: ["Role_Maker", "How_ApiCollateralCreateJson"]
+    channel: api
+    policy: all_variants
+    invariant:
+      expect_status: 200
+
   - what_id: Rule_OnboardRequestedAmountMin
     how_targets: ["Role_Maker", "How_ApiBianFacilityOnboard"]
     channel: api

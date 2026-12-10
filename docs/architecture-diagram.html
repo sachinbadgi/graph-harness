@@ -490,16 +490,16 @@
           </ul>
           <div class="budget-grid">
             <div class="budget-item">
-              <div class="budget-top"><span>Core LOC (<code>symphony_svts/*.py</code>)</span><span>1145 / 1150</span></div>
-              <div class="bar-bg"><div class="bar-fill" style="width: 99.5%; background: var(--emerald);"></div></div>
+              <div class="budget-top"><span>Core LOC (<code>symphony_svts/*.py</code>)</span><span>1147 / 1150</span></div>
+              <div class="bar-bg"><div class="bar-fill" style="width: 99.7%; background: var(--emerald);"></div></div>
             </div>
             <div class="budget-item">
-              <div class="budget-top"><span>Finance LOC (<code>finance/*.py</code>)</span><span>978 / 985</span></div>
-              <div class="bar-bg"><div class="bar-fill" style="width: 99.3%; background: var(--violet);"></div></div>
+              <div class="budget-top"><span>Finance LOC (<code>finance/*.py</code>)</span><span>969 / 985</span></div>
+              <div class="bar-bg"><div class="bar-fill" style="width: 98.4%; background: var(--violet);"></div></div>
             </div>
             <div class="budget-item">
-              <div class="budget-top"><span>Tooling LOC (<code>tooling/*.py</code>)</span><span>434 / 435</span></div>
-              <div class="bar-bg"><div class="bar-fill" style="width: 99.8%; background: var(--amber);"></div></div>
+              <div class="budget-top"><span>Tooling LOC (<code>tooling/*.py</code>)</span><span>433 / 435</span></div>
+              <div class="bar-bg"><div class="bar-fill" style="width: 99.5%; background: var(--amber);"></div></div>
             </div>
           </div>
         </aside>
@@ -677,9 +677,9 @@
               <div class="ab-title" style="color: var(--emerald);">9. Implemented: Domain Plugin <code>spec_hooks</code> + OpenAPI <code>requestBody</code> Alignment</div>
               <div class="ab-mono"><strong>Core L2 (<code>dual_graph.py</code>, <code>codegen.py</code>, <code>schema.py</code>):</strong> <code>TypeRegistry.spec_hooks</code> invokes registered domain hooks in <code>compile_spec()</code> and re-runs <code>normalize_rules()</code>—keeping Core 100% finance-agnostic.<br/><strong>Finance Domain (<code>fibo.py</code>):</strong> <code>register_finance_plugin</code> populates <code>FINOS_CDM</code> <code>Rule</code>s (<code>allowed</code>/<code>invalid</code>) from <code>standards/</code> with zero manual enum lists in <code>what.yaml</code>; <code>openapi.json</code> declares matching <code>requestBody</code> schemas.</div>
             </div>
-            <div class="ab-card-inner" style="border-color: rgba(245, 158, 11, 0.7); background: rgba(245, 158, 11, 0.06);">
-              <div class="ab-title" style="color: #fbbf24;">10. Remaining Gaps to Reach Max Assertions (~182&ndash;194) &amp; Fix 5 Live Failures</div>
-              <div class="ab-mono"><strong>Bug 1 &mdash; <code>normalize_rules()</code> Ordering (Core L2 <code>schema.py</code>/<code>codegen.py</code>):</strong> <code>load_spec()</code> freezes numeric <code>constraint</code> at fallback <code>0.0</code> before <code>TypeRegistry.spec_hooks</code> sets <code>spec.params</code> (causing <code>Rule_OnboardMaxLtvRange</code> to emit <code>0.01</code> instead of <code>1.01</code>).<br/><strong>Bug 2 &mdash; Set-Cover Path Pinning (4 <code>lending_app</code> E2E failures):</strong> <code>Rule_ValuationCureAmountMin</code> shifted <code>minimize_dual_tests()</code> onto un-initialized paths (<code>How_ApiState</code>, <code>How_UiDrawdownAuthorize</code>, <code>How_UiDrawdownCancel</code>, <code>How_ApiReleaseAuthorize</code>).<br/><strong>Gap 3 &mdash; Remaining 10 Data Endpoints (L3 <code>scaffold.py</code>/<code>cli.py</code> + Target App + Config):</strong> Auto-synthesize <code>Rule(field, op, on_fail)</code> from <code>openapi.json</code> <code>requestBody</code> schemas in L3, add <code>400</code>/<code>422</code> validation on remaining endpoints in <code>lending_app/app.py</code>, and add <code>requestBody</code> schemas + UI <code>form.fields[]</code>/<code>expect_alert</code> bindings (~25&ndash;31 files / +50&ndash;62 assertions).</div>
+            <div class="ab-card-inner" style="border-color: rgba(52, 211, 153, 0.7); background: rgba(52, 211, 153, 0.06);">
+              <div class="ab-title" style="color: var(--emerald);">10. Implemented: Lending Contract Depth (37/37 = 1.0), Pluggable <code>STANDARD_REGISTRY</code> &amp; Live E2E (82/82)</div>
+              <div class="ab-mono"><strong>Bug 1 &amp; 2 Resolved:</strong> <code>Rule_OnboardMaxLtvRange</code> emits <code>1.01</code> and <code>lending_app</code> live E2E passes <code>82/82</code> (219 assertions).<br/><strong>L3 Tooling (<code>drift.py</code>) + Lending Spec:</strong> <code>detect_schema_boundary_gaps()</code> inspects <code>Rule</code> <code>on_fail</code> &amp; negative payloads (plus <code>form.fields[].name</code> UI parity), and <code>what.yaml</code> binds <code>Rule_Cdm*</code> (<code>all_variants</code>) to <code>How_ApiCollateralCreateJson</code> &mdash; bringing <code>api_contract_depth_coverage</code> from <code>0.5135</code> to <code>1.0</code> (<code>37/37</code>, <code>todo_items: []</code>, +4 live <code>422</code> tests).<br/><strong>Finance Domain (<code>dispatcher.py</code>):</strong> Replaced closed <code>StandardType</code> branching with pluggable <code>STANDARD_REGISTRY</code> + <code>register_standard()</code> (reducing <code>finance/</code> to <code>969/985</code> LOC).</div>
             </div>
           </div>
         </section>

@@ -2073,6 +2073,23 @@ def test_string_date_bool_rule_operators(tmp_path):
     assert {"oracle_ok": "invalid_bool"} in neg_inputs
 
 
+def test_commercial_lending_contract_depth_is_complete():
+    """examples/commercial_lending must have 1.0 api_contract_depth_coverage, zero todo_items, and live 422 cases for /collateral/create."""
+    import json
+    from pathlib import Path
+    from symphony_svts.codegen import compile_spec, expand_skeleton_cases
+    from symphony_svts.tooling.report import compute_dual_coverage
+
+    spec, skeletons, _ = compile_spec("examples/commercial_lending")
+    openapi_doc = json.loads(Path("examples/commercial_lending/openapi.json").read_text(encoding="utf-8"))
+    cov = compute_dual_coverage(spec, skeletons, openapi=openapi_doc, spec_dir="examples/commercial_lending")
+    assert cov["todo_items"] == []
+    assert cov["api_contract_depth_coverage"] == 1.0
+    create_neg = [c for s in skeletons if s.path and s.path[-1] == "How_ApiCollateralCreateJson" for c in expand_skeleton_cases(s) if c.get("expect_status") == 422]
+    assert len(create_neg) >= 3
+
+
+
 
 
 
