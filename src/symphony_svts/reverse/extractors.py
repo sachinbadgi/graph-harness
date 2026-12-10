@@ -43,6 +43,7 @@ class ExtractedModule(BaseModel):
     source_ref: str
     classes: List[str] = Field(default_factory=list)
     calls: List[str] = Field(default_factory=list)
+    imports: List[str] = Field(default_factory=list)
     covered_ast_ids: List[str] = Field(default_factory=list)
 
 
@@ -247,6 +248,26 @@ def _extract_python_functions(root_node: Node, src: bytes, rel_path: str, mod_na
     return fns
 
 
+_IMPORT_RE = re.compile(r"^\s*(?:from\s+([\w.]+)\s+import\s+([\w.,\s*]+)|import\s+([\w.,\s]+))")
+
+
+def _extract_imports(root_node: Node, src: bytes, lang: str) -> List[str]:
+    imps: Set[str] = set()
+    for ch in root_node.children:
+        if ch.type in ("import_statement", "import_from_statement", "import_declaration"):
+            txt = _text(ch, src).rstrip(";")
+            if lang == "java":
+                imps.add(txt.replace("import", "").replace("static", "").strip())
+            elif (m := _IMPORT_RE.match(txt)):
+                if m.group(1):
+                    base = m.group(1).strip()
+                    imps.add(base)
+                    imps.update(f"{base}.{p.strip().split()[0]}" for p in m.group(2).split(",") if p.strip() and p.strip() != "*")
+                elif m.group(3):
+                    imps.update(p.strip().split()[0] for p in m.group(3).split(",") if p.strip())
+    return sorted(imps)
+
+
 def extract_code_ir(repo_root: str | Path) -> CodeIR:
     """Indexes a Python/Java repository and extracts normalized routes, roles, errors, and modules."""
     idx = index_repository(repo_root)
@@ -292,6 +313,7 @@ def extract_code_ir(repo_root: str | Path) -> CodeIR:
             source_ref=f"{rel_path}:1-{mod_unit.end_line if mod_unit else 1}",
             classes=sorted({u.name for u in f_units if u.kind == "class"}),
             calls=sorted({u.name for u in f_units if u.kind == "call" and u.name.isidentifier()}),
+            imports=_extract_imports(tree.root_node, src, lang),
             covered_ast_ids=[u.ast_id for u in f_units if u.kind != "ignored"],
         ))
     return CodeIR(index=idx, routes=routes, modules=modules, functions=functions, views=views)

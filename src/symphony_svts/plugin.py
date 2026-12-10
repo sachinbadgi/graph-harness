@@ -3,11 +3,10 @@
 from pathlib import Path
 from typing import Any, List
 import pytest
-import yaml
 
 from symphony_svts.codegen import TOPOLOGY_MARKERS, compile_spec, expand_skeleton_cases, generate_tests
 from symphony_svts.runtime import ExecutionTraceLogger
-from symphony_svts.schema import DomainSpec, detect_openapi_drift
+from symphony_svts.schema import DomainSpec, detect_openapi_drift, read_yaml
 from symphony_svts.solver import TopologySkeleton
 
 
@@ -15,21 +14,15 @@ def ensure_storage_states(spec: DomainSpec, playwright: Any, browser_type: Any =
     """Logs in once per Role/AuthSessionState missing its storage_state file."""
     created: List[Path] = []
     for n in spec.nodes:
-        if n.get("type") not in ("Role", "AuthSessionState"):
-            continue
         ss = n.get("storage_state")
-        if ss and n.get("login_url") and n.get("login_button") and not Path(ss).exists():
+        if n.get("type") in ("Role", "AuthSessionState") and ss and n.get("login_url") and n.get("login_button") and not Path(ss).exists():
             Path(ss).parent.mkdir(parents=True, exist_ok=True)
             browser = (browser_type or playwright.chromium).launch()
             try:
-                ctx = browser.new_context(base_url=spec.base_url)
-                page = ctx.new_page()
-                page.goto(n["login_url"])
-                page.get_by_role("button", name=n["login_button"]).click()
-                ctx.storage_state(path=ss)
-                created.append(Path(ss))
-            finally:
-                browser.close()
+                ctx = browser.new_context(base_url=spec.base_url); page = ctx.new_page()
+                page.goto(n["login_url"]); page.get_by_role("button", name=n["login_button"]).click()
+                ctx.storage_state(path=ss); created.append(Path(ss))
+            finally: browser.close()
     return created
 
 
@@ -42,7 +35,7 @@ def _svts_storage_states(request: Any) -> None:
 
 def filter_skeletons_by_story(skeletons: List[TopologySkeleton], story_path: str) -> List[TopologySkeleton]:
     """Filters synthesized skeletons to those covering edges introduced in a story YAML."""
-    raw = yaml.safe_load(Path(story_path).read_text(encoding="utf-8")) or {}
+    raw = read_yaml(story_path)
     story_edges = {(e["source"], e["target"]) for e in raw.get("edges", []) if "source" in e and "target" in e}
     return [s for s in skeletons if s.edges & story_edges]
 
@@ -58,6 +51,7 @@ def pytest_addoption(parser: Any) -> None:
     parser.addoption("--check-drift", action="store", default=None, help="Path to OpenAPI JSON/YAML to check endpoint drift")
     parser.addoption("--out", action="store", default="tests/generated", help="Directory to save generated tests")
     parser.addoption("--trace-out", action="store", default=None, help="Path to write JSONL execution trace logs")
+    parser.addoption("--registry", action="append", default=[], help="Plugin module:func ref(s) to register handlers/types")
 
 
 @pytest.fixture(scope="session")
@@ -66,29 +60,21 @@ def svts_trace_logger(request: Any) -> ExecutionTraceLogger: return ExecutionTra
 
 def pytest_configure(config: Any) -> None:
     """Invoked when pytest starts: compiles spec in-memory or emits test files if requested."""
-    for m in TOPOLOGY_MARKERS.values():
-        config.addinivalue_line("markers", f"{m}: SVTS topology marker")
-    spec_path = config.getoption("--spec")
-    if not spec_path:
-        return
-    strict = bool(config.getoption("--strict-spec"))
-    coverage = config.getoption("--coverage")
-    openapi_path = config.getoption("--check-drift")
+    for m in TOPOLOGY_MARKERS.values(): config.addinivalue_line("markers", f"{m}: SVTS topology marker")
+    if not (spec_path := config.getoption("--spec")): return
+    strict, coverage, openapi_path = bool(config.getoption("--strict-spec")), config.getoption("--coverage"), config.getoption("--check-drift")
     if openapi_path:
         import json
         spec_obj, _, _ = compile_spec(spec_path, strict=False, coverage=coverage)
         drift = detect_openapi_drift(spec_obj, json.loads(Path(openapi_path).read_text(encoding="utf-8")))
-        if drift["has_drift"] and strict:
-            raise ValueError(f"OpenAPI drift detected: {drift}")
+        if drift["has_drift"] and strict: raise ValueError(f"OpenAPI drift detected: {drift}")
+    extra_plugins = tuple(config.getoption("--registry") or ())
     if config.getoption("--generate-only") or config.getoption("--emit-tests"):
-        generate_tests(spec_path, output_dir=config.getoption("--out"), strict=strict, coverage=coverage)
-        if config.getoption("--generate-only"):
-            config.option.collectonly = True
+        generate_tests(spec_path, output_dir=config.getoption("--out"), strict=strict, coverage=coverage, extra_plugins=extra_plugins)
+        if config.getoption("--generate-only"): config.option.collectonly = True
     else:
-        spec, skeletons, roles = compile_spec(spec_path, strict=strict, coverage=coverage)
-        story_path = config.getoption("--story")
-        if story_path:
-            skeletons = filter_skeletons_by_story(skeletons, story_path)
+        spec, skeletons, roles = compile_spec(spec_path, strict=strict, coverage=coverage, extra_plugins=extra_plugins)
+        if (story_path := config.getoption("--story")): skeletons = filter_skeletons_by_story(skeletons, story_path)
         config._svts_compiled = (spec, skeletons, roles, coverage)
 
 

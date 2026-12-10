@@ -1,9 +1,9 @@
 """Deterministic Python library unit-test generator from CodeIR and What bindings."""
 
-import ast
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
+from symphony_svts.codegen import emit_pytest_module
 from symphony_svts.reverse.extractors import CodeIR
 from symphony_svts.schema import DomainSpec
 
@@ -82,9 +82,4 @@ def generate_unit_tests(
         "    for key in invariant.get('expect_keys', []):\n"
         "        assert key in res\n"
     )
-    ast.parse(code)
-    target_dir = Path(out_dir)
-    target_dir.mkdir(parents=True, exist_ok=True)
-    out_file = target_dir / "test_generated_units.py"
-    out_file.write_text(code, encoding="utf-8")
-    return out_file
+    return emit_pytest_module(out_dir, "test_generated_units.py", code)

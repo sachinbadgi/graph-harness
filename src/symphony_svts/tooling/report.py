@@ -10,7 +10,7 @@ import yaml
 from symphony_svts.dual_graph import _ob_keys, build_dual_kg, find_unbound_whats, match_binding
 from symphony_svts.graph import build_kg, diagnose_failure
 from symphony_svts.reverse.bridge import eval_code_coverage
-from symphony_svts.schema import DomainSpec
+from symphony_svts.schema import DomainSpec, read_yaml
 from symphony_svts.solver import TopologySkeleton, verify_state_observability
 from symphony_svts.tooling.drift import detect_openapi_drift, detect_schema_boundary_gaps
 
@@ -38,7 +38,7 @@ def collect_po_todos(spec: DomainSpec, spec_dir: Optional[str] = None) -> List[s
     if spec_dir and Path(spec_dir).is_dir():
         d = Path(spec_dir)
         for p in sorted([*d.glob("openapi.json"), *d.glob("bian_*.yml"), *d.glob("bian_*.yaml")]):
-            doc = json.loads(p.read_text(encoding="utf-8")) if p.suffix == ".json" else (yaml.safe_load(p.read_text(encoding="utf-8")) or {})
+            doc = json.loads(p.read_text(encoding="utf-8")) if p.suffix == ".json" else read_yaml(p)
             todos.extend(f"[Standard:{p.name}] Standard path {up!r} not in spec" for up in detect_openapi_drift(spec, doc)["undocumented_paths"])
             gaps = detect_schema_boundary_gaps(spec, doc)
             todos.extend(f"[Standard:{p.name}] {mg['method'].upper()} {mg['endpoint']} missing {mg['status']} guard" for mg in gaps["missing_error_codes"])

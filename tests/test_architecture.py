@@ -1700,6 +1700,17 @@ def test_ui_depth_coverage_tracks_inputs_and_assertions():
     assert any("Save" in t for t in cov["todo_items"])
 
 
+def test_ayurveda_and_reverse_isolation():
+    """Ayurveda domain and reverse subpackages must not depend on Layer 3 runtime, playwright, or sample apps."""
+    for name, mod in (("ayurveda_isolation", "symphony_svts.ayurveda.*"), ("reverse_isolation", "symphony_svts.reverse.*")):
+        (
+            archrule(name)
+            .match(mod)
+            .should_not_import("symphony_svts.plugin", "symphony_svts.runtime", "playwright.*", "lending_app.*", "shopping_app.*")
+            .check("symphony_svts")
+        )
+
+
 
 
 

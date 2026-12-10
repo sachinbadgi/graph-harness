@@ -3,9 +3,8 @@
 from pathlib import Path
 import re
 from typing import Any, Dict, List, Optional
-import yaml
 
-from symphony_svts.schema import DomainSpec
+from symphony_svts.schema import DomainSpec, write_spec_yaml
 
 
 def scaffold_from_openapi(
@@ -25,9 +24,7 @@ def scaffold_from_openapi(
             edges.append({"source": "How_Session", "target": nid, "edge_type": "ApiCallEdge"})
     spec = DomainSpec(domain=domain, nodes=nodes, edges=edges)
     if out_path:
-        target = Path(out_path)
-        target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_text(yaml.safe_dump(spec.model_dump(exclude_none=True), sort_keys=False), encoding="utf-8")
+        write_spec_yaml(spec, out_path)
     return spec
 
 
@@ -41,9 +38,7 @@ def scaffold_what_from_how(how_spec: DomainSpec, out_path: Optional[str] = None,
     bindings = [{"what_id": f"Req_{n['id']}", "how_targets": [n["id"]], "channel": "api" if n.get("type") in ("Endpoint", "ApiEndpointState") else "ui", "policy": "any_how"} for n in targets]
     spec = DomainSpec(domain=domain, nodes=nodes, edges=[], bindings=bindings)
     if out_path:
-        target = Path(out_path)
-        target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_text(yaml.safe_dump(spec.model_dump(exclude_none=True), sort_keys=False), encoding="utf-8")
+        write_spec_yaml(spec, out_path)
     return spec
 
 

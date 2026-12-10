@@ -102,3 +102,53 @@ def test_cli_code_check_on_shopping_app(tmp_path: Path, monkeypatch):
         encoding="utf-8",
     )
     assert cli_main(["code-check", str(spec_file), "--root", str(repo_root)]) == 0
+
+
+def test_code_how_imports_edges_and_plugin_registry(tmp_path: Path, monkeypatch):
+    """emit_how_specs emits IMPORTS edges, validate_code_how checks them, and plugins extend TypeRegistry."""
+    from symphony_svts.dual_graph import TypeRegistry, build_dual_kg, load_plugins
+    from symphony_svts.reverse import emit_how_specs, extract_code_ir
+
+    pkg = tmp_path / "demo_pkg"
+    pkg.mkdir()
+    (pkg / "__init__.py").write_text("", encoding="utf-8")
+    (pkg / "db.py").write_text("def query():\n    return 1\n", encoding="utf-8")
+    (pkg / "ui.py").write_text("from demo_pkg import db\n", encoding="utf-8")
+
+    ir = extract_code_ir(pkg)
+    _, code_how = emit_how_specs(ir, domain="Demo", out_dir=tmp_path / "specs")
+    assert any(e.get("relation") == "IMPORTS" for e in code_how.edges)
+
+    # Inject forbidden import rule on Arch_ui -> db
+    for n in code_how.nodes:
+        if n["id"] == "Arch_ui":
+            n["should_not_import"] = ["db"]
+    errs = validate_code_how(code_how, repo_root=str(tmp_path))
+    assert any("forbidden IMPORTS edge" in e for e in errs)
+
+    # Plugin hook extends TypeRegistry dynamically
+    plugin_mod = tmp_path / "custom_plug.py"
+    plugin_mod.write_text(
+        "def register(breg, treg):\n"
+        "    treg.what_types.add('CustomGoal')\n"
+        "    treg.how_types.add('CustomWidget')\n",
+        encoding="utf-8",
+    )
+    monkeypatch.syspath_prepend(str(tmp_path))
+    _, treg = load_plugins(["custom_plug:register"])
+    assert "CustomGoal" in treg.what_types and "CustomWidget" in treg.how_types
+    spec = DomainSpec(
+        domain="PlugTest",
+        nodes=[{"id": "G1", "type": "CustomGoal"}, {"id": "W1", "type": "CustomWidget"}],
+        edges=[],
+    )
+    g_what, g_how = build_dual_kg(spec, types=treg)
+    assert "G1" in g_what and "W1" in g_how
+
+    # Untrusted plugin/adapter allowlist enforcement
+    import pytest
+    with pytest.raises(ValueError, match="Untrusted plugin"):
+        load_plugins(["evil_mod:pwn"], trusted_prefixes=("symphony_svts.",))
+    bad_spec = DomainSpec(domain="Bad", nodes=[{"id": "A1", "type": "AdapterCheck", "adapter": "os:system"}], edges=[])
+    with pytest.raises(ValueError, match="Untrusted adapter"):
+        validate_code_how(bad_spec, repo_root=str(tmp_path))

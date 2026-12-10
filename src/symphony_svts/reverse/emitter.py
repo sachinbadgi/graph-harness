@@ -3,10 +3,9 @@
 from pathlib import Path
 import re
 from typing import Any, Dict, List, Optional, Tuple
-import yaml
 
 from symphony_svts.reverse.extractors import CodeIR
-from symphony_svts.schema import DomainSpec
+from symphony_svts.schema import DomainSpec, write_spec_yaml
 
 
 def _safe_id(text: str) -> str:
@@ -50,12 +49,18 @@ def emit_how_specs(
         how_edges.append({"source": "How_Session", "target": vid, "edge_type": "UiActionEdge"})
 
     code_nodes: List[Dict[str, Any]] = []
+    code_edges: List[Dict[str, Any]] = []
+    mod_ids = {mod.module_name: f"Arch_{_safe_id(mod.module_name)}" for mod in ir.modules}
     for mod in ir.modules:
-        mod_id = f"Arch_{_safe_id(mod.module_name)}"
+        mod_id = mod_ids[mod.module_name]
         code_nodes.append({
             "id": mod_id, "type": "ArchModule", "module": mod.module_name, "file": mod.file,
             "ast_id": mod.ast_id, "source_ref": mod.source_ref, "covered_ast_ids": mod.covered_ast_ids,
         })
+        for imp in mod.imports:
+            for target_mod, target_id in mod_ids.items():
+                if target_id != mod_id and (imp == target_mod or target_mod.endswith(f".{imp}") or imp.endswith(f".{target_mod}")):
+                    code_edges.append({"source": mod_id, "target": target_id, "relation": "IMPORTS", "edge_type": "IMPORTS"})
         if mod.classes:
             code_nodes.append({
                 "id": f"Pattern_{_safe_id(mod.module_name)}", "type": "DesignPatternCheck",
@@ -64,10 +69,9 @@ def emit_how_specs(
             })
 
     how_spec = DomainSpec(domain=domain, nodes=how_nodes, edges=how_edges)
-    code_how_spec = DomainSpec(domain=f"{domain}CodeHow", nodes=code_nodes, edges=[])
+    code_how_spec = DomainSpec(domain=f"{domain}CodeHow", nodes=code_nodes, edges=code_edges)
     if out_dir is not None:
         target = Path(out_dir)
-        target.mkdir(parents=True, exist_ok=True)
-        (target / "how.yaml").write_text(yaml.safe_dump(how_spec.model_dump(exclude_none=True), sort_keys=False), encoding="utf-8")
-        (target / "code_how.yaml").write_text(yaml.safe_dump(code_how_spec.model_dump(exclude_none=True), sort_keys=False), encoding="utf-8")
+        write_spec_yaml(how_spec, target / "how.yaml")
+        write_spec_yaml(code_how_spec, target / "code_how.yaml")
     return how_spec, code_how_spec

@@ -213,6 +213,75 @@
       font-size: 0.78rem;
       color: var(--indigo);
     }
+    .legend-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 16px;
+      font-size: 0.78rem;
+    }
+    .legend-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 5px 11px;
+      border-radius: 8px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+    }
+    .legend-pill.enforced { border: 1.5px solid var(--emerald); color: var(--emerald); }
+    .legend-pill.gap { border: 1.5px dashed var(--amber); color: var(--amber); }
+    .dot { width: 8px; height: 8px; border-radius: 999px; display: inline-block; }
+    .dot-emerald { background: var(--emerald); }
+    .dot-amber { background: var(--amber); }
+    .layer-box.enforced-box { border: 1.5px solid rgba(52, 211, 153, 0.65) !important; }
+    .layer-box.gap-box { border: 1.5px dashed rgba(251, 191, 36, 0.65) !important; }
+    .mod-card.enforced-card { border: 1.5px solid rgba(52, 211, 153, 0.55); }
+    .mod-card.gap-card { border: 1.5px dashed rgba(251, 191, 36, 0.65); }
+    .law-strip {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 10px;
+      padding-top: 8px;
+      border-top: 1px dashed rgba(52, 211, 153, 0.25);
+    }
+    .law-pill {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.68rem;
+      padding: 2px 7px;
+      border-radius: 5px;
+      background: rgba(52, 211, 153, 0.12);
+      color: var(--emerald);
+      border: 1px solid rgba(52, 211, 153, 0.35);
+    }
+    .gap-pill {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.68rem;
+      padding: 2px 7px;
+      border-radius: 5px;
+      background: rgba(251, 191, 36, 0.12);
+      color: var(--amber);
+      border: 1px dashed rgba(251, 191, 36, 0.45);
+    }
+    .fix-pill {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.68rem;
+      padding: 2px 7px;
+      border-radius: 5px;
+      background: rgba(56, 189, 248, 0.14);
+      color: var(--sky);
+      border: 1px solid rgba(56, 189, 248, 0.5);
+    }
+    .fix-box { border: 1.5px solid rgba(56, 189, 248, 0.65) !important; background: rgba(56, 189, 248, 0.04); }
+    .ab-grid-4 { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 10px; }
+    .ab-main { display: grid; grid-template-columns: 7fr 5fr; gap: 16px; align-items: start; }
+    @media (max-width: 980px) { .ab-main { grid-template-columns: 1fr; } }
+    .ab-sub-grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
+    .ab-card-inner { background: var(--surface-2); border: 1px solid rgba(52, 211, 153, 0.35); border-radius: 8px; padding: 10px; font-size: 0.78rem; }
+    .ab-card-inner .ab-title { font-weight: 700; color: var(--emerald); margin-bottom: 3px; }
+    .ab-card-inner .ab-mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.72rem; color: var(--muted); }
+    .ab-footer-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
   </style>
 </head>
 <body>
@@ -224,14 +293,33 @@
       </div>
       <div class="tabs" role="tablist">
         <button class="tab-btn active" data-view="layers">Layered Architecture</button>
+        <button class="tab-btn" data-view="boundaries">Architecture Boundaries</button>
         <button class="tab-btn" data-view="flow">Compilation Pipeline</button>
         <button class="tab-btn" data-view="patterns">Design Patterns &amp; Guardrails</button>
       </div>
     </header>
 
     <div id="view-layers" class="view-section active">
+      <div class="legend-bar">
+        <span class="legend-pill enforced"><span class="dot dot-emerald"></span>Deterministically Enforced (<code>pytest-archon</code> archrules / LOC budgets / purity)</span>
+        <span class="legend-pill gap"><span class="dot dot-amber"></span>Not Yet Enforced / <code>CodeHow</code> Opportunity</span>
+      </div>
       <div class="main-grid">
         <div class="diagram-stack">
+          <!-- Global Deterministic Laws -->
+          <section class="layer-box enforced-box">
+            <div class="layer-header">
+              <div class="layer-title"><span class="badge b-emerald">Global Laws</span> Cross-Cutting Invariants (All of <code>symphony_svts</code>)</div>
+              <span class="layer-rule">Enforced in <code>tests/test_architecture.py</code></span>
+            </div>
+            <div class="law-strip" style="margin-top: 0; padding-top: 0; border-top: none;">
+              <span class="law-pill">Zero-LLM: no_openai / no_anthropic / no_langchain / no_llama_index</span>
+              <span class="law-pill">archrule("domain_agnosticism")</span>
+              <span class="law-pill">test_lean_glue_code_budget</span>
+              <span class="law-pill">test_no_manual_sample_app_tests</span>
+            </div>
+          </section>
+
           <!-- Inputs -->
           <section class="layer-box" style="border-color: rgba(56,189,248,0.4);">
             <div class="layer-header">
@@ -239,17 +327,22 @@
               <span class="layer-rule">Strict What / How Separation</span>
             </div>
             <div class="cards">
-              <div class="mod-card" data-key="what_yaml">
+              <div class="mod-card enforced-card" data-key="what_yaml">
                 <div class="mod-name">what*.yaml (layer: what)</div>
                 <div class="mod-desc">Business intent: Requirements, Rules, ConvergenceGates, Bindings &amp; Invariants.</div>
                 <div class="mod-tags"><span class="tag">WHAT_TYPES</span><span class="tag">bindings[].invariant</span></div>
               </div>
-              <div class="mod-card" data-key="how_yaml">
+              <div class="mod-card enforced-card" data-key="how_yaml">
                 <div class="mod-name">how*.yaml (layer: how)</div>
-                <div class="mod-desc">Structural topology: Roles, Screens, API Endpoints, ExternalServices, Lifecycles.</div>
+                <div class="mod-desc">Structural runtime topology: Roles, Screens, API Endpoints, ExternalServices, Lifecycles.</div>
                 <div class="mod-tags"><span class="tag">HOW_TYPES</span><span class="tag">allowed_roles</span></div>
               </div>
-              <div class="mod-card" data-key="openapi">
+              <div class="mod-card gap-card" data-key="code_how_yaml">
+                <div class="mod-name">code_how.yaml (channel: code)</div>
+                <div class="mod-desc">Static AST checks (ArchModule, TechStackGuard, DesignPatternCheck, StructuralBudget).</div>
+                <div class="mod-tags"><span class="gap-pill">edges: []</span><span class="gap-pill">rules mixed on nodes</span></div>
+              </div>
+              <div class="mod-card enforced-card" data-key="openapi">
                 <div class="mod-name">openapi.json / standards/</div>
                 <div class="mod-desc">Contract baselines for scaffolding, drift detection, and FIBO/CDM/BIAN checks.</div>
                 <div class="mod-tags"><span class="tag">scaffold</span><span class="tag">drift</span></div>
@@ -260,94 +353,121 @@
           <div class="arrow-row"><span class="arrow-pill">↓ Parsed by Layer 2 Schema &amp; Projected into Layer 1 Graphs</span></div>
 
           <!-- Layer 3 -->
-          <section class="layer-box" style="border-color: rgba(251,191,36,0.4);">
+          <section class="layer-box enforced-box">
             <div class="layer-header">
-              <div class="layer-title"><span class="badge b-amber">Layer 3</span> Execution, Pytest Plugin &amp; Developer Tooling</div>
+              <div class="layer-title"><span class="badge b-amber">Layer 3</span> Execution, Pytest Plugin, Tooling &amp; Reverse</div>
               <span class="layer-rule">Imports Layer 2 &amp; Layer 1 · Never imported by Core</span>
             </div>
             <div class="cards">
-              <div class="mod-card" data-key="plugin">
+              <div class="mod-card enforced-card" data-key="plugin">
                 <div class="mod-name">plugin.py &amp; runtime.py</div>
                 <div class="mod-desc">Pytest11 hooks (--spec, --story, --coverage), storage_state login, JSONL trace logger.</div>
                 <div class="mod-tags"><span class="tag">pytest_generate_tests</span><span class="tag">ExecutionTraceLogger</span></div>
               </div>
-              <div class="mod-card" data-key="tooling">
+              <div class="mod-card enforced-card" data-key="tooling">
                 <div class="mod-name">tooling/ (cli, lint, report, drift)</div>
                 <div class="mod-desc">Multi-story conflict linter, dual-graph 1.0 coverage gates, OpenAPI boundary checks.</div>
                 <div class="mod-tags"><span class="tag">lint_spec_directory</span><span class="tag">compute_dual_coverage</span></div>
               </div>
+              <div class="mod-card gap-card" data-key="reverse">
+                <div class="mod-name">reverse/ (CodeHow &amp; AST)</div>
+                <div class="mod-desc">Tree-sitter indexer, extractors, emitter, bridge &amp; Python unit_codegen.</div>
+                <div class="mod-tags"><span class="gap-pill">No archrule / LOC budget</span><span class="gap-pill">No solver loop</span></div>
+              </div>
+            </div>
+            <div class="law-strip">
+              <span class="law-pill">archrule("layer3_plugin_isolation") &ne;&rarr; finance.*</span>
+              <span class="law-pill">archrule("plugin_no_eager_playwright")</span>
+              <span class="law-pill">archrule("runtime_isolation")</span>
+              <span class="law-pill">archrule("tooling_isolation")</span>
             </div>
           </section>
 
           <div class="arrow-row"><span class="arrow-pill">↓ Layer 3 invokes Layer 2 Compiler (pytest-archon enforced)</span></div>
 
           <!-- Layer 2 -->
-          <section class="layer-box" style="border-color: rgba(129,140,248,0.45);">
+          <section class="layer-box enforced-box">
             <div class="layer-header">
               <div class="layer-title"><span class="badge b-indigo">Layer 2</span> Domain Schema, Behavior Registry &amp; Test Codegen</div>
               <span class="layer-rule">Internal DAG: schema → dual_graph / behavior → codegen</span>
             </div>
             <div class="cards">
-              <div class="mod-card" data-key="schema">
+              <div class="mod-card enforced-card" data-key="schema">
                 <div class="mod-name">schema.py</div>
                 <div class="mod-desc">Pydantic v2 DomainSpec, modular merge_specs, anchor {id} refs, table-driven validation.</div>
                 <div class="mod-tags"><span class="tag">extra="allow"</span><span class="tag">max_skeletons</span></div>
               </div>
-              <div class="mod-card" data-key="behavior">
+              <div class="mod-card enforced-card" data-key="behavior">
                 <div class="mod-name">behavior.py</div>
                 <div class="mod-desc">Forkable BehaviorRegistry, typed RenderContext, role-pinned _ensure_actor, Playwright emitters.</div>
                 <div class="mod-tags"><span class="tag">BehaviorRegistry</span><span class="tag">RenderContext</span></div>
               </div>
-              <div class="mod-card" data-key="codegen">
+              <div class="mod-card enforced-card" data-key="codegen">
                 <div class="mod-name">codegen.py</div>
                 <div class="mod-desc">StepIR builder, targeted multi-step invariants, AST-whitelisted rules, Jinja2 test emitter.</div>
                 <div class="mod-tags"><span class="tag">StepIR</span><span class="tag">validate_safe_expr</span></div>
               </div>
+            </div>
+            <div class="law-strip">
+              <span class="law-pill">archrule("layer2_no_layer3_dependency")</span>
+              <span class="law-pill">archrule("layer2_schema_dag")</span>
+              <span class="law-pill">archrule("layer2_dual_graph_behavior_dag")</span>
+              <span class="law-pill">archrule("schema_pure_semantics")</span>
+              <span class="law-pill">archrule("core_no_finance_dependency")</span>
             </div>
           </section>
 
           <div class="arrow-row"><span class="arrow-pill">↓ Layer 2 delegates Graph &amp; Topology Solving to Layer 1</span></div>
 
           <!-- Layer 1 -->
-          <section class="layer-box" style="border-color: rgba(52,211,153,0.45);">
+          <section class="layer-box enforced-box">
             <div class="layer-header">
               <div class="layer-title"><span class="badge b-emerald">Layer 1</span> Knowledge Graph, Dual-Graph &amp; SVTS Solver</div>
               <span class="layer-rule">Pure NetworkX · Zero upper-layer imports</span>
             </div>
             <div class="cards">
-              <div class="mod-card" data-key="graph">
+              <div class="mod-card enforced-card" data-key="graph">
                 <div class="mod-name">graph.py</div>
                 <div class="mod-desc">In-memory DiGraph builder, DAG cycle check, liveness reachability, min-cut fault isolation.</div>
                 <div class="mod-tags"><span class="tag">build_kg</span><span class="tag">diagnose_failure</span></div>
               </div>
-              <div class="mod-card" data-key="dual_graph">
+              <div class="mod-card enforced-card" data-key="dual_graph">
                 <div class="mod-name">dual_graph.py</div>
                 <div class="mod-desc">Zero-copy subgraph_view (G_what, G_how) and cost-weighted greedy set-cover minimization.</div>
-                <div class="mod-tags"><span class="tag">build_dual_kg</span><span class="tag">minimize_dual_tests</span></div>
+                <div class="mod-tags"><span class="tag">build_dual_kg</span><span class="tag">minimize_dual_tests</span><span class="gap-pill">skips channel="code"</span></div>
               </div>
-              <div class="mod-card" data-key="solver">
+              <div class="mod-card enforced-card" data-key="solver">
                 <div class="mod-name">solver.py</div>
                 <div class="mod-desc">6 EoG motifs (1p..pi), RBAC 403 synthesis, early-exit bounded DFS &amp; prime paths, SoD/Chow FSM.</div>
                 <div class="mod-tags"><span class="tag">sample_topologies</span><span class="tag">synthesize_rbac_barriers</span></div>
               </div>
             </div>
+            <div class="law-strip">
+              <span class="law-pill">archrule("layer1_isolation") &bull; only networkx.*</span>
+              <span class="law-pill">archrule("layer1_solver_isolation")</span>
+            </div>
           </section>
 
           <!-- Isolated Extensions -->
-          <section class="layer-box" style="border-color: rgba(192,132,252,0.4);">
+          <section class="layer-box enforced-box">
             <div class="layer-header">
-              <div class="layer-title"><span class="badge b-violet">Isolated Extension &amp; SUTs</span> Domain Adapters &amp; Sample Apps</div>
-              <span class="layer-rule">Core NEVER imports finance.* · Adapters mutually isolated</span>
+              <div class="layer-title"><span class="badge b-violet">Isolated Extensions &amp; SUTs</span> Domain Adapters &amp; Sample Apps</div>
+              <span class="layer-rule">Core NEVER imports Domain · Adapters mutually isolated</span>
             </div>
             <div class="cards">
-              <div class="mod-card" data-key="finance">
+              <div class="mod-card enforced-card" data-key="finance">
                 <div class="mod-name">finance/ (bian, actus, cdm, fibo, dispatcher)</div>
                 <div class="mod-desc">Pure financial math &amp; standards routing; consumed by lending_app &amp; lint.py (FIBO).</div>
-                <div class="mod-tags"><span class="tag">FinancialInvariantComposer</span><span class="tag">Decimal</span></div>
+                <div class="mod-tags"><span class="tag">bian/actus/cdm/fibo_isolation</span><span class="tag">finance_isolation</span></div>
               </div>
-              <div class="mod-card" data-key="apps">
+              <div class="mod-card gap-card" data-key="ayurveda">
+                <div class="mod-name">ayurveda/ (kg, sanskrit, dispatcher)</div>
+                <div class="mod-desc">Pluggable Ayurveda knowledge graph &amp; domain dispatcher extending WHAT_TYPES.</div>
+                <div class="mod-tags"><span class="gap-pill">No dedicated archrule suite</span></div>
+              </div>
+              <div class="mod-card enforced-card" data-key="apps">
                 <div class="mod-name">shopping_app/ &amp; lending_app/</div>
-                <div class="mod-desc">Zero-dependency HTTP apps verified live by generated Playwright E2E suites (27 + 46 tests).</div>
+                <div class="mod-desc">Zero-dependency HTTP apps verified live by generated Playwright E2E suites.</div>
                 <div class="mod-tags"><span class="tag">Live E2E CI</span><span class="tag">100% Coverage</span></div>
               </div>
             </div>
@@ -378,6 +498,166 @@
             </div>
           </div>
         </aside>
+      </div>
+    </div>
+
+    <!-- Architecture Boundaries View: Core (L1-L3) -> Optional Domain -> Application-Specific -->
+    <div id="view-boundaries" class="view-section">
+      <div class="legend-bar" style="justify-content: space-between; align-items: center;">
+        <div>
+          <strong style="font-size: 0.95rem;">Core &rarr; (Optional Domain) &rarr; Application Architecture</strong>
+          <div style="color: var(--muted); font-size: 0.78rem;">Apps can build <strong>directly on Core</strong> (e.g. <code>shopping_app</code>) OR <strong>on top of a Domain Layer</strong> (e.g. <code>lending_app &rarr; finance/ &rarr; Core</code>).</div>
+        </div>
+        <div style="display: flex; flex-wrap: wrap; gap: 8px;">
+          <span class="legend-pill enforced"><span class="dot dot-emerald"></span>Deterministically Enforced</span>
+          <span class="legend-pill gap"><span class="dot dot-amber"></span>Current Gap / Leak</span>
+          <span class="legend-pill" style="border: 1.5px solid var(--sky); color: var(--sky);"><span class="dot" style="background: var(--sky);"></span>Target Platform Improvement</span>
+        </div>
+      </div>
+
+      <div class="diagram-stack">
+        <!-- TIER 3: APPLICATION-SPECIFIC LAYER -->
+        <section class="layer-box" style="border: 1.5px solid rgba(56, 189, 248, 0.65);">
+          <div class="layer-header">
+            <div class="layer-title"><span class="badge b-sky">Application Layer</span> App-Specific Code, Specs &amp; Generated Tests</div>
+            <span class="layer-rule">Two valid composition paths: Direct-on-Core vs. Domain-backed</span>
+          </div>
+          <div class="ab-main" style="grid-template-columns: 1fr 1fr;">
+            <div class="mod-card enforced-card">
+              <div class="layer-header" style="margin-bottom: 6px;">
+                <div class="mod-name" style="margin-bottom: 0;">Path A: <code>shopping_app/</code> (Direct on Core)</div>
+                <span class="law-pill">No Domain Layer</span>
+              </div>
+              <div class="mod-desc"><strong>Code:</strong> <code>shopping_app/</code> (zero-dep HTTP)<br/><strong>Configs/Specs:</strong> <code>examples/shopping/</code> (<code>how.yaml</code>, <code>what_*.yaml</code>)<br/><strong>Tests:</strong> <code>tests/generated/</code> (27 Playwright E2E)</div>
+              <div class="law-strip"><span class="law-pill">test_no_manual_sample_app_tests</span><span class="law-pill">100% coverage</span></div>
+            </div>
+            <div class="mod-card enforced-card">
+              <div class="layer-header" style="margin-bottom: 6px;">
+                <div class="mod-name" style="margin-bottom: 0;">Path B: <code>lending_app/</code> (Built on Domain)</div>
+                <span class="law-pill">Uses Finance Domain</span>
+              </div>
+              <div class="mod-desc"><strong>Code:</strong> <code>lending_app/</code> (uses <code>finance/</code> math &amp; rules)<br/><strong>Configs/Specs:</strong> <code>examples/commercial_lending/</code> (<code>how.yaml</code>, <code>what.yaml</code>)<br/><strong>Tests:</strong> <code>tests/generated/</code> (38/46 Playwright E2E)</div>
+              <div class="law-strip"><span class="law-pill">test_no_manual_sample_app_tests</span><span class="law-pill">100% coverage</span></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Dual-path connector -->
+        <div class="ab-main" style="grid-template-columns: 1fr 1fr;">
+          <div class="arrow-row"><span class="arrow-pill">&darr; Path A: Directly uses Core Framework (bypasses Domain) &darr;</span></div>
+          <div class="arrow-row"><span class="arrow-pill">&darr; Path B: Uses Domain Layer below &darr;</span></div>
+        </div>
+
+        <!-- TIER 2: OPTIONAL DOMAIN LAYER -->
+        <div class="ab-main" style="grid-template-columns: 1fr 1fr; align-items: stretch;">
+          <section class="layer-box" style="border: 1.5px dashed rgba(56, 189, 248, 0.35); display: flex; align-items: center; justify-content: center; text-align: center;">
+            <div>
+              <div class="mod-name" style="color: var(--sky);">Core-Only App Lane (Domain Optional)</div>
+              <div class="mod-desc">Apps like <code>shopping_app/</code> only need Core <code>WHAT_TYPES</code> + <code>HOW_TYPES</code>—no Domain extension required.</div>
+            </div>
+          </section>
+
+          <section class="layer-box enforced-box">
+            <div class="layer-header" style="margin-bottom: 8px;">
+              <div class="layer-title"><span class="badge b-violet">Domain Layer (Optional)</span> Pluggable Domain Extensions</div>
+              <span class="layer-rule">Uses Core &bull; Core NEVER imports Domain</span>
+            </div>
+            <div class="cards" style="grid-template-columns: 1fr;">
+              <div class="mod-card enforced-card" style="padding: 10px;">
+                <div class="layer-header" style="margin-bottom: 4px;"><span class="mod-name" style="margin-bottom: 0;">Finance (<code>finance/</code> + <code>standards/fibo/</code>)</span><span class="law-pill">test_finance_architecture.py</span></div>
+                <div class="mod-desc"><code>bian</code>, <code>actus</code>, <code>cdm</code>, <code>fibo</code>, <code>dispatcher</code> + Finance <code>WHAT_TYPES</code> (<code>ControlRecord</code>, <code>ContractEvent</code>).</div>
+                <div class="law-strip"><span class="law-pill">bian/actus/cdm/fibo_isolation</span><span class="law-pill">finance_isolation</span><span class="law-pill">&lt; 650 LOC</span></div>
+              </div>
+              <div class="mod-card gap-card" style="padding: 10px;">
+                <div class="layer-header" style="margin-bottom: 4px;"><span class="mod-name" style="margin-bottom: 0;">Ayurveda (<code>ayurveda/</code>)</span><span class="gap-pill">Gap: No archrule suite</span></div>
+                <div class="mod-desc"><code>ayurjnanam</code>, <code>chikitsa</code>, <code>dravyaguna</code>, <code>kg</code>, <code>sanskrit</code>, <code>dispatcher</code> (<code>extra_what_types</code>).</div>
+                <div class="law-strip"><span class="fix-pill">Target: Add ayurveda_isolation archrule + entry_points plugin</span></div>
+              </div>
+            </div>
+          </section>
+        </div>
+
+        <div class="arrow-row"><span class="arrow-pill">&darr; Both Core-only Apps &amp; Domain Layers build on Core Framework below &darr;</span></div>
+
+        <!-- TIER 1: CORE FRAMEWORK (Broken into L3 -> L2 -> L1) -->
+        <section class="layer-box enforced-box">
+          <div class="layer-header">
+            <div class="layer-title"><span class="badge b-emerald">Core Framework</span> Domain-Agnostic Engine (Code + Configs + Scripts + Tests)</div>
+            <span class="layer-rule"><code>tests/test_architecture.py</code> &bull; Zero-LLM &bull; <code>domain_agnosticism</code> &bull; <code>&lt; 1090</code> Core LOC</span>
+          </div>
+
+          <div class="diagram-stack" style="gap: 10px;">
+            <!-- Core L3 -->
+            <div class="mod-card enforced-card">
+              <div class="layer-header" style="margin-bottom: 6px;">
+                <div class="mod-name" style="margin-bottom: 0;">Core · Layer 3: Execution Runtime, CLI Tooling &amp; Reverse-Eng</div>
+                <span class="law-pill">Uses Core L1 &amp; L2</span>
+              </div>
+              <div class="mod-desc"><strong>Code:</strong> <code>plugin.py</code>, <code>runtime.py</code>, <code>tooling/</code> (<code>cli</code>, <code>lint</code>, <code>report</code>, <code>scaffold</code>, <code>drift</code>), <code>reverse/</code> (<code>indexer</code>, <code>extractors</code>, <code>emitter</code>, <code>bridge</code>, <code>unit_codegen</code>)<br/><strong>Configs &amp; Artifacts:</strong> <code>pyproject.toml</code>, <code>ci.yml</code>, <code>build/reports/svts-report.*</code>, <code>build/generated_units/</code><br/><strong>Plugins &amp; App Config:</strong> <span class="law-pill">YAML adapter: mod:fn</span> in <code>validate_code_how</code> &bull; <span class="gap-pill">Problem:</span> <code>cli</code> / <code>pytest --spec</code> have no <code>--registry</code> or entry-point hook for Apps to load custom L2 handlers.</div>
+              <div class="law-strip"><span class="law-pill">layer3_plugin_isolation</span><span class="law-pill">runtime_isolation</span><span class="law-pill">tooling_isolation (&lt; 375 LOC)</span><span class="gap-pill">reverse: no archrule / code_how outside report.py</span><span class="fix-pill">Target: entry_points + --registry CLI/pytest + unified svts-report</span></div>
+            </div>
+
+            <div class="arrow-row"><span class="arrow-pill">&darr; Core L3 invokes Core L2 &darr;</span></div>
+
+            <!-- Core L2 -->
+            <div class="mod-card enforced-card">
+              <div class="layer-header" style="margin-bottom: 6px;">
+                <div class="mod-name" style="margin-bottom: 0;">Core · Layer 2: Schema, Dual-Graph, Behavior &amp; Codegen</div>
+                <span class="law-pill">Internal DAG: schema &rarr; dual_graph / behavior &rarr; codegen</span>
+              </div>
+              <div class="mod-desc"><strong>Code:</strong> <code>schema.py</code> (sole YAML reader), <code>dual_graph.py</code>, <code>behavior.py</code>, <code>codegen.py</code><br/><strong>Configs &amp; Artifacts:</strong> <code>schemas/spec-schema.json</code>, <code>CORE_WHAT_TYPES</code>, <code>HOW_TYPES</code>, <code>CODE_HOW_TYPES</code>, <code>StepIR</code> + Jinja2 templates<br/><strong>Plugins &amp; App Config:</strong> <span class="law-pill">BehaviorRegistry.fork()</span> &amp; <span class="law-pill">extra_what_types</span> exist in Python &bull; <span class="gap-pill">Problem:</span> Python-only (not YAML/CLI configurable by Apps); <code>HOW_TYPES</code>/<code>CODE_HOW_TYPES</code> hardcoded.</div>
+              <div class="law-strip"><span class="law-pill">layer2_no_layer3_dependency</span><span class="law-pill">layer2_schema_dag</span><span class="law-pill">layer2_dual_graph_behavior_dag</span><span class="law-pill">schema_pure_semantics</span><span class="gap-pill">dual_graph skips channel=code</span><span class="fix-pill">Target: Dynamic TypeRegistry + solve channel=code + pure CodeHow</span></div>
+            </div>
+
+            <div class="arrow-row"><span class="arrow-pill">&darr; Core L2 delegates to Core L1 &darr;</span></div>
+
+            <!-- Core L1 -->
+            <div class="mod-card enforced-card">
+              <div class="layer-header" style="margin-bottom: 6px;">
+                <div class="mod-name" style="margin-bottom: 0;">Core · Layer 1: Pure Graph Engine &amp; Solver</div>
+                <span class="law-pill">Pure NetworkX &bull; Never reads YAML</span>
+              </div>
+              <div class="mod-desc"><strong>Code:</strong> <code>graph.py</code> (DiGraph, cycle check, min-cut) &amp; <code>solver.py</code> (6 EoG motifs <code>1p..pi</code>, RBAC 403, SoD/Chow FSM)<br/><strong>Artifacts &amp; Tests:</strong> In-memory <code>nx.DiGraph</code>, <code>TopologyPattern</code>, <code>TopologySkeleton</code>, <code>test_architecture.py</code><br/><strong>Plugins &amp; App Config:</strong> <span class="gap-pill">No plugin hooks</span> — 6 motifs &amp; node-type strings hardcoded in <code>solver.py</code>; Apps can only set <code>max_skeletons</code> / <code>edge_costs</code>.</div>
+              <div class="law-strip"><span class="law-pill">layer1_isolation</span><span class="law-pill">layer1_solver_isolation</span><span class="law-pill">only networkx.* allowed</span><span class="fix-pill">Target: Parameterize node-type predicates &amp; pluggable motif/barrier hooks</span></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- TARGET PLATFORM IMPROVEMENTS SUMMARY -->
+        <section class="layer-box fix-box">
+          <div class="layer-header">
+            <div class="layer-title"><span class="badge b-sky">Platform &amp; App Architect Roadmap</span> Target Changes for Best-in-Class Extensibility</div>
+            <span class="layer-rule">Highlights what to change across Core L1&ndash;L3 &amp; Domains</span>
+          </div>
+          <div class="ab-grid-4">
+            <div class="ab-card-inner" style="border-color: rgba(56, 189, 248, 0.45);">
+              <div class="ab-title" style="color: var(--sky);">1. Pure Structural CodeHow</div>
+              <div class="ab-mono">Emit real IMPORTS/CALLS edges in <code>code_how.yaml</code>; move arch/budget rules to <code>What</code> + <code>bindings[]</code>; solve <code>channel="code"</code> in <code>dual_graph.py</code> &amp; gate in <code>svts-report.json</code>.</div>
+            </div>
+            <div class="ab-card-inner" style="border-color: rgba(56, 189, 248, 0.45);">
+              <div class="ab-title" style="color: var(--sky);">2. Config-Driven Plugins</div>
+              <div class="ab-mono">Add <code>symphony_svts.domains</code> entry points + YAML <code>plugins:</code> / <code>--registry</code> on <code>cli</code> &amp; <code>pytest --spec</code> so Apps/Domains configure L2 handlers without touching Core.</div>
+            </div>
+            <div class="ab-card-inner" style="border-color: rgba(56, 189, 248, 0.45);">
+              <div class="ab-title" style="color: var(--sky);">3. Dynamic Type Registries</div>
+              <div class="ab-mono">Replace hardcoded <code>HOW_TYPES</code>, <code>CODE_HOW_TYPES</code>, and L1 <code>solver.py</code> type strings with a <code>TypeRegistry</code> / capability protocol so Domains extend cleanly.</div>
+            </div>
+            <div class="ab-card-inner" style="border-color: rgba(56, 189, 248, 0.45);">
+              <div class="ab-title" style="color: var(--sky);">4. Uniform Isolation Gates</div>
+              <div class="ab-mono">Add <code>archrule</code> isolation + LOC budgets for <code>ayurveda/</code> and <code>reverse/</code>, and generate those rules from <code>What &harr; CodeHow</code> specs.</div>
+            </div>
+          </div>
+          <div class="ab-main" style="grid-template-columns: 1fr 1fr; margin-top: 10px;">
+            <div class="ab-card-inner" style="border-color: rgba(56, 189, 248, 0.45);">
+              <div class="ab-title" style="color: var(--sky);">5. Lean Tech Stack &amp; Extras</div>
+              <div class="ab-mono">Keep 12-pkg stack; move <code>pytest-playwright</code> &amp; <code>tree-sitter-*</code> to optional extras (<code>[ui]</code>, <code>[reverse]</code>); unify <code>tree-sitter &rarr; networkx</code> instead of duplicate <code>ast.parse</code>.</div>
+            </div>
+            <div class="ab-card-inner" style="border-color: rgba(56, 189, 248, 0.45);">
+              <div class="ab-title" style="color: var(--sky);">6. Directory Restructuring Verdict</div>
+              <div class="ab-mono">Keep Core L1&ndash;L3 flat (already <code>archrule</code>-guarded, 1,403 lines). Extract heavy Domains (<code>ayurveda/</code> 2,180 lines, <code>finance/</code> 1,161 lines) into optional plugin packages via <code>entry_points</code>.</div>
+            </div>
+          </div>
+        </section>
       </div>
     </div>
 
@@ -483,12 +763,21 @@
         ]
       },
       how_yaml: {
-        title: "how*.yaml — Structural Topology",
-        meta: "Layer: How · Assertion keys forbidden by linter",
+        title: "how*.yaml — Runtime Structural Topology",
+        meta: "Layer: TestHow · Assertion keys forbidden by linter",
         items: [
           "Defines HOW_TYPES: Role, ScreenState, ViewState, ModalState, ApiEndpointState, Endpoint, ExternalService.",
           "Declares allowed_roles for automatic 403 RBAC barrier synthesis and lifecycle states/transitions for 409 checks.",
           "Supports layer: what | how metadata and optional max_skeletons bounds."
+        ]
+      },
+      code_how_yaml: {
+        title: "code_how.yaml — Static Code Structure (Gap)",
+        meta: "Layer: CodeHow · Opportunity for What <-> CodeHow symmetry",
+        items: [
+          "Currently defines CODE_HOW_TYPES: ArchModule, TechStackGuard, DesignPatternCheck, StructuralBudget.",
+          "Gap: emitter.py outputs edges: [] and embeds rules directly on CodeHow nodes instead of What + bindings.",
+          "Target: Pure structural CodeHow (Module, Class, Function, IMPORTS, CALLS) with arch/budget rules in What."
         ]
       },
       openapi: {
@@ -511,11 +800,20 @@
       },
       tooling: {
         title: "tooling/ — CLI, Lint, Drift & Report",
-        meta: "Layer 3 · 418 / 435 LOC budget",
+        meta: "Layer 3 · Enforced: archrule('tooling_isolation') & < 375 LOC",
         items: [
           "lint.py: enforces What/How separation, conflict detection, dangling edges/bindings, and auth/lifecycle matrices.",
           "report.py: computes binding, node, edge, RBAC, auth, lifecycle, UI-depth, and OpenAPI contract coverage.",
           "Writes svts-report.json and svts-report.html with min-cut failure diagnostics."
+        ]
+      },
+      reverse: {
+        title: "reverse/ — AST Indexing & Unit Codegen (Gap)",
+        meta: "Layer 3 · No dedicated archrule or LOC budget yet",
+        items: [
+          "indexer.py & extractors.py parse Python, Java, JS, and HTML via tree-sitter into CodeIR.",
+          "bridge.py provides scaffold-code, ast-drift, and eval_code_coverage() separately from report.py.",
+          "unit_codegen.py generates Python unit tests directly from CodeIR rather than solved CodeHow paths."
         ]
       },
       schema: {
@@ -574,11 +872,20 @@
       },
       finance: {
         title: "finance/ — Isolated Standards Adapters",
-        meta: "Domain Extension · 981 / 985 LOC budget",
+        meta: "Domain Extension · Enforced: bian/actus/cdm/fibo_isolation & finance_isolation",
         items: [
           "Strictly isolated from core: test_core_must_not_depend_on_finance_subpackage forbids core imports.",
           "Adapters (bian, actus, cdm, fibo) are mutually isolated via pytest-archon rules.",
           "FinancialInvariantComposer evaluates 2i loan-vs-collateral LTV gates using Decimal arithmetic."
+        ]
+      },
+      ayurveda: {
+        title: "ayurveda/ — Domain Extension (Gap)",
+        meta: "Domain Extension · Lacks dedicated archrule isolation suite",
+        items: [
+          "Provides ayurjnanam, chikitsa, dravyaguna, kg, sanskrit, and dispatcher modules.",
+          "Extends WHAT_TYPES via extra_what_types in build_dual_kg() without core importing ayurveda.",
+          "Gap: Add ayurveda_isolation archrule and LOC budget to match finance/."
         ]
       },
       apps: {

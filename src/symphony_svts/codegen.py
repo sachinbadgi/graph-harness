@@ -12,7 +12,7 @@ import warnings
 from jinja2 import Template
 
 from symphony_svts.behavior import BehaviorRegistry, RenderContext, get_node_behavior, get_relation_behavior
-from symphony_svts.dual_graph import HOW_TYPES, build_dual_kg, find_unbound_whats, minimize_dual_tests, propagate_what_meta
+from symphony_svts.dual_graph import HOW_EDGE_COSTS, HOW_TYPES, WHAT_TYPES, TypeRegistry, build_dual_kg, find_unbound_whats, load_plugins, minimize_dual_tests, propagate_what_meta
 from symphony_svts.graph import build_kg, verify_liveness
 from symphony_svts.schema import DomainSpec, load_spec
 from symphony_svts.solver import TopologyPattern, TopologySkeleton, compute_prime_paths, minimize_tests, sample_topologies, synthesize_mcdc_2i, verify_state_observability
@@ -225,18 +225,20 @@ def _prime_skeletons(g: Any, existing: List[TopologySkeleton]) -> List[TopologyS
     return pi_and_rbac + primes
 
 
-def compile_spec(spec_path: str, strict: bool = False, coverage: str = "edge", max_skeletons: Optional[int] = None) -> Tuple[DomainSpec, List[TopologySkeleton], Dict[str, Any]]:
+def compile_spec(spec_path: str, strict: bool = False, coverage: str = "edge", max_skeletons: Optional[int] = None, registry: Optional[BehaviorRegistry] = None, extra_plugins: Tuple[str, ...] = ()) -> Tuple[DomainSpec, List[TopologySkeleton], Dict[str, Any]]:
     """Loads spec YAML or directory, validates via Pydantic, builds KG, and synthesizes topologies per coverage policy."""
     spec = load_spec(spec_path, strict=strict)
+    _, treg = load_plugins(spec.plugins, behavior_reg=registry, trusted_prefixes=("symphony_svts.",))
+    if extra_plugins: _, treg = load_plugins(extra_plugins, behavior_reg=registry, type_reg=treg)
     roles = {n.get("role") or n["id"]: n for n in spec.nodes if n.get("type") == "Role"}
     g = build_kg(spec.nodes, spec.edges, allow_cycles=True)
     obs = verify_state_observability(spec.nodes, spec.edges)
     terminals = [n["id"] for n in spec.nodes if n.get("is_terminal")]
     live = verify_liveness(g, terminals) if terminals else {"is_live": True}
-    issues = ([f"silent transitions: {obs['silent_transitions']}"] if obs["silent_transitions"] else []) + (
-        [f"liveness failure: {live}"] if not live["is_live"] else []
-    )
-    g_what, g_how = build_dual_kg(spec) if spec.bindings else (None, None)
+    issues = (([f"silent transitions: {obs['silent_transitions']}"] if obs["silent_transitions"] else [])
+              + ([f"liveness failure: {live}"] if not live["is_live"] else []))
+    custom_types = treg.what_types != WHAT_TYPES or treg.how_types != HOW_TYPES or treg.edge_costs != HOW_EDGE_COSTS
+    g_what, g_how = (build_dual_kg(spec, types=treg) if custom_types else build_dual_kg(spec)) if spec.bindings else (None, None)
     if spec.bindings and g_what is not None:
         unbound = find_unbound_whats(g_what, spec.bindings)
         if unbound:
@@ -255,16 +257,20 @@ def compile_spec(spec_path: str, strict: bool = False, coverage: str = "edge", m
     return spec, (_prime_skeletons(g, skels) if coverage in ("prime", "full") else minimize_tests(g, skels)), roles
 
 
-def generate_tests(spec_path: str, output_dir: str = "tests/", strict: bool = False, coverage: str = "edge", registry: Optional[BehaviorRegistry] = None, max_skeletons: Optional[int] = None) -> List[str]:
-    spec, skeletons, roles = compile_spec(spec_path, strict=strict, coverage=coverage, max_skeletons=max_skeletons)
-    out = Path(output_dir)
-    out.mkdir(parents=True, exist_ok=True)
+def emit_pytest_module(out_dir: str | Path, filename: str, code: str) -> Path:
+    """Validates Python AST, enforces path containment, and writes a generated pytest file."""
+    out = Path(out_dir).resolve(); out.mkdir(parents=True, exist_ok=True); target = (out / filename).resolve()
+    assert target.is_relative_to(out), f"Unsafe test path: {target}"
+    ast.parse(code); target.write_text(code, encoding="utf-8"); return target
+
+def generate_tests(spec_path: str, output_dir: str = "tests/", strict: bool = False, coverage: str = "edge", registry: Optional[BehaviorRegistry] = None, max_skeletons: Optional[int] = None, extra_plugins: Tuple[str, ...] = ()) -> List[str]:
+    reg = registry or BehaviorRegistry.default().fork()
+    spec, skeletons, roles = compile_spec(spec_path, strict=strict, coverage=coverage, max_skeletons=max_skeletons, registry=reg, extra_plugins=extra_plugins)
     generated = []
     for skel in skeletons:
         for idx, case in enumerate(expand_skeleton_cases(skel, coverage=coverage)):
-            cnt = case["count"]
+            cnt, safe_n = case["count"], re.sub(r"[^a-zA-Z0-9_.-]+", "_", skel.name).strip("._") or "test"
             suffix = f"_card_{cnt}" if cnt > 1 else (f"_v{idx}" if idx > 0 else "")
-            target = out / f"test_svts_{skel.topology.value}_{skel.name}{suffix}.py"
-            target.write_text(render_skeleton_test(skel, reset_endpoint=spec.reset_endpoint, count=cnt, expect_ok=case["expect_ok"], roles=roles, base_url=spec.base_url, case_vars=case, registry=registry), encoding="utf-8")
-            generated.append(str(target))
+            rendered = render_skeleton_test(skel, reset_endpoint=spec.reset_endpoint, count=cnt, expect_ok=case["expect_ok"], roles=roles, base_url=spec.base_url, case_vars=case, registry=reg)
+            generated.append(str(emit_pytest_module(output_dir, f"test_svts_{skel.topology.value}_{safe_n}{suffix}.py", rendered)))
     return generated

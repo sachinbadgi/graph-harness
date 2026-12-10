@@ -11,7 +11,7 @@ import yaml
 
 from symphony_svts.dual_graph import CODE_HOW_TYPES, HOW_TYPES, WHAT_TYPES
 from symphony_svts.finance.fibo import load_fibo_directory, validate_fibo_ref
-from symphony_svts.schema import DomainSpec, _CONFLICT_KEYS
+from symphony_svts.schema import DomainSpec, read_yaml, _CONFLICT_KEYS
 
 
 def _check_matrices(seen: Dict[str, Dict[str, Any]], edges: List[Any], bindings: List[Any], lifecycles: List[Dict[str, Any]], strict_completeness: bool = False) -> List[str]:
@@ -50,7 +50,7 @@ def lint_spec_directory(directory: str, pattern: str = "**/*.yaml", strict_compl
     fibo_dir = Path(__file__).resolve().parents[3] / "standards" / "fibo"
     fibo_idx = None
     for path in sorted(Path(directory).glob(pattern)):
-        raw = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+        raw = read_yaml(path)
         spec = DomainSpec(domain=raw.get("domain", path.stem), **{k: v for k, v in raw.items() if k != "domain"})
         edges.extend((path, e) for e in spec.edges)
         bindings.extend((path, b) for b in spec.bindings)
@@ -77,30 +77,35 @@ def lint_spec_directory(directory: str, pattern: str = "**/*.yaml", strict_compl
             if is_how and any(k in n for k in ("assert_payload", "expect_text", "expect_alert")):
                 errors.append(f"{path}: How node '{nid}' embeds What assertion key")
             if n.get("standard_ref") and str(n.get("standard", "FIBO")).upper() == "FIBO" and fibo_dir.is_dir():
-                if fibo_idx is None:
-                    fibo_idx = load_fibo_directory(fibo_dir)
-                if not validate_fibo_ref(str(n["standard_ref"]), fibo_idx):
-                    errors.append(f"{path}: Node '{nid}' has invalid FIBO standard_ref '{n['standard_ref']}'")
+                fibo_idx = fibo_idx or load_fibo_directory(fibo_dir)
+                if not validate_fibo_ref(str(n["standard_ref"]), fibo_idx): errors.append(f"{path}: Node '{nid}' has invalid FIBO standard_ref '{n['standard_ref']}'")
     errors.extend(f"{p}: Dangling edge {e.get('source')} -> {e.get('target')}" for p, e in edges if e.get("source") not in seen or e.get("target") not in seen)
     errors.extend(f"{p}: Dangling binding {b.what_id} -> {b.how_targets}" for p, b in bindings if b.what_id not in seen or any(t not in seen for t in b.how_targets))
     errors.extend(_check_matrices(seen, edges, bindings, lifecycles, strict_completeness=strict_completeness))
     return errors
 
 
-def validate_code_how(spec: DomainSpec, repo_root: str = ".") -> List[str]:
+def validate_code_how(spec: DomainSpec, repo_root: str = ".", trusted_prefixes: Optional[Tuple[str, ...]] = None) -> List[str]:
     """Validates ArchModule, TechStackGuard, DesignPatternCheck, StructuralBudget, and custom adapters."""
     root, errs = Path(repo_root).resolve(), []
     if str(root) not in sys.path: sys.path.insert(0, str(root))
     for n in spec.nodes:
         nid, nt = n["id"], n.get("type")
         if n.get("adapter"):
-            mod, fn = n["adapter"].split(":", 1); errs.extend(getattr(importlib.import_module(mod), fn)(n, root, spec))
+            mod, fn = n["adapter"].split(":", 1)
+            if mod.split(".")[0] in {"os", "subprocess", "sys", "builtins", "shutil", "socket"} or (trusted_prefixes and not mod.startswith(trusted_prefixes)): raise ValueError(f"Untrusted adapter module {mod!r}")
+            errs.extend(getattr(importlib.import_module(mod), fn)(n, root, spec))
         elif nt in ("ArchModule", "TechStackGuard") and (n.get("may_import") or n.get("should_not_import")):
-            r = archrule(nid).match(n["module"])
-            r = r.may_import(*n["may_import"]) if n.get("may_import") else r
-            r = r.should_not_import(*n["should_not_import"]) if n.get("should_not_import") else r
-            try: r.check(n.get("root_package") or n["module"].split(".")[0])
-            except AssertionError as exc: errs.append(f"{nid}: {exc}")
+            imp_edges = [e["target"] for e in spec.edges if e.get("source") == nid and "IMPORTS" in (e.get("relation"), e.get("edge_type"))]
+            if imp_edges:
+                nmap = {x["id"]: x.get("module", x["id"]) for x in spec.nodes}
+                errs.extend(f"{nid}: forbidden IMPORTS edge to {nmap.get(t, t)}" for t in imp_edges if any(nmap.get(t, t) == p.rstrip(".*") or nmap.get(t, t).startswith(p.rstrip("*")) for p in n.get("should_not_import", [])))
+            elif not n.get("file", "").endswith((".java", ".js", ".jsx", ".mjs")):
+                r = archrule(nid).match(n["module"])
+                r = r.may_import(*n["may_import"]) if n.get("may_import") else r
+                r = r.should_not_import(*n["should_not_import"]) if n.get("should_not_import") else r
+                try: r.check(n.get("root_package") or n["module"].split(".")[0])
+                except AssertionError as exc: errs.append(f"{nid}: {exc}")
         elif nt == "DesignPatternCheck":
             src = (root / n["file"]).read_text(encoding="utf-8"); tree = ast.parse(src); cls = [c for c in ast.walk(tree) if isinstance(c, ast.ClassDef)]
             calls = {c.func.attr if isinstance(c.func, ast.Attribute) else getattr(c.func, "id", "") for c in ast.walk(tree) if isinstance(c, ast.Call)}

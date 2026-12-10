@@ -19,9 +19,7 @@ _HTTP_METHODS = {"get", "post", "put", "patch", "delete", "head", "options"}
 def _flatten_properties(node: Dict[str, Any]) -> Dict[str, Any]:
     """Merge nested ``properties`` dict into top-level keys (top-level wins)."""
     props = node.get("properties")
-    if isinstance(props, dict):
-        return {**props, **{k: v for k, v in node.items() if k != "properties"}}
-    return node
+    return {**props, **{k: v for k, v in node.items() if k != "properties"}} if isinstance(props, dict) else node
 
 
 class NodeModel(BaseModel):
@@ -66,6 +64,7 @@ class DomainSpec(BaseModel):
     sod_config: Optional[Dict[str, Any]] = None
     lifecycle: Optional[Dict[str, Any]] = None
     max_skeletons: Optional[int] = None
+    plugins: List[str] = Field(default_factory=list)
 
     @field_validator("nodes", mode="before")
     @classmethod
@@ -99,35 +98,26 @@ def merge_specs(*specs: DomainSpec, domain: str = "Domain", strict: bool = False
     lifecycle: Optional[Dict[str, Any]] = None
     max_skeletons: Optional[int] = None
     edge_costs: Dict[str, float] = {}
+    plugins: List[str] = []
     for spec in specs:
-        if "base_url" in spec.model_fields_set and spec.base_url:
-            base_url = spec.base_url
-        reset_endpoint = spec.reset_endpoint or reset_endpoint
-        sod_config = spec.sod_config or sod_config
-        lifecycle = spec.lifecycle or lifecycle
-        if spec.max_skeletons is not None:
-            max_skeletons = spec.max_skeletons
-        if spec.edge_costs:
-            edge_costs.update(spec.edge_costs)
-        bindings.extend(spec.bindings)
+        if "base_url" in spec.model_fields_set and spec.base_url: base_url = spec.base_url
+        reset_endpoint, sod_config, lifecycle = spec.reset_endpoint or reset_endpoint, spec.sod_config or sod_config, spec.lifecycle or lifecycle
+        if spec.max_skeletons is not None: max_skeletons = spec.max_skeletons
+        if spec.edge_costs: edge_costs.update(spec.edge_costs)
+        plugins.extend(p for p in spec.plugins if p not in plugins); bindings.extend(spec.bindings)
         for n in spec.nodes:
-            nid = n["id"]
-            existing = nodes_by_id.get(nid)
-            if existing is None:
-                nodes_by_id[nid] = dict(n)
-            elif set(n.keys()) <= {"id", "properties"}:
-                continue  # Anchor-only reference preserves existing node attributes
+            nid, existing = n["id"], nodes_by_id.get(n["id"])
+            if existing is None: nodes_by_id[nid] = dict(n)
+            elif set(n.keys()) <= {"id", "properties"}: continue
             else:
-                for k in _CONFLICT_KEYS:
-                    if k in existing and k in n and existing[k] != n[k]:
-                        conflicts.append(f"Node '{nid}' conflict on '{k}': {existing[k]!r} vs {n[k]!r}")
+                conflicts.extend(f"Node '{nid}' conflict on '{k}': {existing[k]!r} vs {n[k]!r}" for k in _CONFLICT_KEYS if k in existing and k in n and existing[k] != n[k])
                 nodes_by_id[nid] = {**existing, **n}
         edges.extend(spec.edges)
-    if strict and conflicts:
-        raise ValueError("; ".join(conflicts))
+    if strict and conflicts: raise ValueError("; ".join(conflicts))
     return DomainSpec(
         domain=domain, base_url=base_url, reset_endpoint=reset_endpoint,
-        sod_config=sod_config, lifecycle=lifecycle, max_skeletons=max_skeletons, edge_costs=edge_costs or None,
+        sod_config=sod_config, lifecycle=lifecycle, max_skeletons=max_skeletons,
+        edge_costs=edge_costs or None, plugins=plugins,
         nodes=list(nodes_by_id.values()), edges=edges, bindings=bindings,
     )
 
@@ -135,22 +125,29 @@ def merge_specs(*specs: DomainSpec, domain: str = "Domain", strict: bool = False
 def validate_nodes(nodes: List[Dict[str, Any]]) -> None:
     """Checks that merged nodes satisfy REQUIRED_NODE_FIELDS for their type."""
     for n in nodes:
-        req = REQUIRED_NODE_FIELDS.get(n.get("type", ""))
-        if req and not n.get("deferred") and not any(n.get(k) for k in req):
+        if (req := REQUIRED_NODE_FIELDS.get(n.get("type", ""))) and not n.get("deferred") and not any(n.get(k) for k in req):
             raise ValueError(f"Node {n.get('id')!r} ({n.get('type')}) requires one of {req}")
 
+
+def read_yaml(path: str | Path) -> Dict[str, Any]:
+    """Loads a YAML file into a dict (empty dict if null/empty)."""
+    return yaml.safe_load(Path(path).read_text(encoding="utf-8")) or {}
+
+def write_spec_yaml(spec: "DomainSpec", path: str | Path) -> Path:
+    """Writes a DomainSpec to YAML with parent directory creation."""
+    t = Path(path); t.parent.mkdir(parents=True, exist_ok=True)
+    t.write_text(yaml.safe_dump(spec.model_dump(exclude_none=True), sort_keys=False), encoding="utf-8"); return t
 
 def load_spec(spec_path: str, domain: str = "Domain", strict: bool = False) -> DomainSpec:
     """Loads a single YAML spec file or merges a directory of YAML specs."""
     p = Path(spec_path)
-    spec = load_spec_directory(str(p), domain=domain, strict=strict) if p.is_dir() else DomainSpec(**(yaml.safe_load(p.read_text(encoding="utf-8")) or {}))
-    validate_nodes(spec.nodes)
-    return spec
+    spec = load_spec_directory(str(p), domain=domain, strict=strict) if p.is_dir() else DomainSpec(**read_yaml(p))
+    validate_nodes(spec.nodes); return spec
 
 
 def load_spec_directory(directory: str, domain: str = "Domain", pattern: str = "**/*.yaml", strict: bool = False) -> DomainSpec:
     """Aggregates modular YAML specification files from a directory (supports glob patterns)."""
-    specs = [DomainSpec(**{"domain": domain, **(yaml.safe_load(p.read_text(encoding="utf-8")) or {})}) for p in sorted(Path(directory).glob(pattern))]
+    specs = [DomainSpec(**{"domain": domain, **read_yaml(p)}) for p in sorted(Path(directory).glob(pattern))]
     return merge_specs(*specs, domain=domain, strict=strict)
 
 

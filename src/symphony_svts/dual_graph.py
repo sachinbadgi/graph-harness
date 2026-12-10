@@ -1,6 +1,9 @@
 """Typed Dual-Graph Engine: Zero-copy What/How views and cost-weighted set-cover."""
 
-from typing import Any, Dict, List, Optional, Set, Tuple
+from dataclasses import dataclass, field
+from importlib import import_module
+from importlib.metadata import entry_points
+from typing import Any, Dict, Iterable, List, Optional, Set, Tuple
 import networkx as nx
 
 from symphony_svts.graph import build_kg
@@ -14,21 +17,39 @@ CODE_HOW_TYPES: Set[str] = {"ArchModule", "TechStackGuard", "DesignPatternCheck"
 HOW_EDGE_COSTS: Dict[str, float] = {"ApiCallEdge": 1.0, "GuardEdge": 0.0, "EnvMutationEdge": 5.0, "UiActionEdge": 10.0}
 
 
-def build_dual_kg(spec: DomainSpec, extra_what_types: Optional[Set[str]] = None) -> Tuple[nx.DiGraph, nx.DiGraph]:
+@dataclass
+class TypeRegistry:
+    """Extensible What/TestHow/CodeHow node-type and edge-cost registry."""
+    what_types: Set[str] = field(default_factory=lambda: set(WHAT_TYPES))
+    how_types: Set[str] = field(default_factory=lambda: set(HOW_TYPES))
+    code_how_types: Set[str] = field(default_factory=lambda: set(CODE_HOW_TYPES))
+    edge_costs: Dict[str, float] = field(default_factory=lambda: dict(HOW_EDGE_COSTS))
+
+
+def load_plugins(refs: Iterable[str] = (), behavior_reg: Any = None, type_reg: Optional[TypeRegistry] = None, trusted_prefixes: Optional[Tuple[str, ...]] = None) -> Tuple[Any, TypeRegistry]:
+    """Loads domain/app plugins from entry_points('symphony_svts.domains') and 'mod:fn' refs."""
+    treg = type_reg or TypeRegistry()
+    for ep in entry_points(group="symphony_svts.domains"): ep.load()(behavior_reg, treg)
+    for ref in refs:
+        mod, fn = ref.split(":", 1)
+        if trusted_prefixes is not None and not mod.startswith(trusted_prefixes):
+            raise ValueError(f"Untrusted plugin module {mod!r}; allowed prefixes: {trusted_prefixes}")
+        getattr(import_module(mod), fn)(behavior_reg, treg)
+    return behavior_reg, treg
+
+
+def build_dual_kg(spec: DomainSpec, extra_what_types: Optional[Set[str]] = None, types: Optional[TypeRegistry] = None) -> Tuple[nx.DiGraph, nx.DiGraph]:
     """Builds master graph with typed edge costs and returns zero-copy (G_what, G_how) views."""
-    what_types = WHAT_TYPES | (extra_what_types or set())
-    costs = {**HOW_EDGE_COSTS, **(spec.edge_costs or {})}
+    treg = types or TypeRegistry()
+    what_types = treg.what_types | (extra_what_types or set())
+    costs = {**treg.edge_costs, **(spec.edge_costs or {})}
     g = build_kg(spec.nodes, spec.edges, allow_cycles=True)
     for u, v, data in g.edges(data=True):
         if "cost" not in data:
-            t_type = g.nodes[v].get("type", "")
-            base = costs.get(data.get("edge_type", ""), 1.0 if t_type in ("Endpoint", "ApiEndpointState") else 10.0)
+            base = costs.get(data.get("edge_type", ""), 1.0 if g.nodes[v].get("type", "") in ("Endpoint", "ApiEndpointState") else 10.0)
             actor_u, actor_v = g.nodes[u].get("actor"), g.nodes[v].get("actor")
             data["cost"] = base + (5.0 if actor_u and actor_v and actor_u != actor_v else 0.0)
-    return (
-        nx.subgraph_view(g, filter_node=lambda n: g.nodes[n].get("type") in what_types),
-        nx.subgraph_view(g, filter_node=lambda n: g.nodes[n].get("type") in HOW_TYPES),
-    )
+    return nx.subgraph_view(g, filter_node=lambda n: g.nodes[n].get("type") in what_types), nx.subgraph_view(g, filter_node=lambda n: g.nodes[n].get("type") in treg.how_types)
 
 
 def _skeleton_channel(skel: TopologySkeleton) -> str:
@@ -94,19 +115,13 @@ def minimize_dual_tests(
     return selected
 
 
-def propagate_what_meta(
-    g_what: nx.DiGraph, bindings: List[BindingModel], skeletons: List[TopologySkeleton]
-) -> List[TopologySkeleton]:
+def propagate_what_meta(g_what: nx.DiGraph, bindings: List[BindingModel], skeletons: List[TopologySkeleton]) -> List[TopologySkeleton]:
     """Attaches bound What conditions, constraints, and oracles onto matching How skeletons."""
     for skel in skeletons:
-        path_set = set(skel.path)
-        meta = [
-            {k: g_what.nodes[b.what_id][k] for k in ("conditions", "constraint", "oracle") if k in g_what.nodes[b.what_id]}
-            for b in bindings if b.what_id in g_what and set(b.how_targets).issubset(path_set)
-        ]
-        meta = [m for m in meta if m]
-        if meta:
-            skel.answer_set["what_meta"] = meta
+        ps = set(skel.path)
+        meta = [m for b in bindings if b.what_id in g_what and set(b.how_targets).issubset(ps)
+                and (m := {k: g_what.nodes[b.what_id][k] for k in ("conditions", "constraint", "oracle") if k in g_what.nodes[b.what_id]})]
+        if meta: skel.answer_set["what_meta"] = meta
     return skeletons
 
 
