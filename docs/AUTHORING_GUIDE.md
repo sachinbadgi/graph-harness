@@ -54,11 +54,11 @@ Only use `HOW_TYPES` in `how.yaml` (zero business rules, requirements, or busine
 
 ### `What` Graph (`what.yaml`) — Requirements, Rules & Bindings
 Only use `WHAT_TYPES` in `what.yaml`:
-- **`Requirement` / `Rule` / `ConvergenceGate` / `ServiceDomain` / `BusinessEntity` / `AlertBarrier` / `ContractState`**
+- **`Requirement` / `Rule` / `ConvergenceGate` / `ServiceDomain` / `BusinessEntity` / `AlertBarrier` / `ContractState`** (optional PO/BA dashboard fields: `title`, `description`, `story_id`, `feature`)
 - Optional rule & data metadata on `What` nodes:
   - `conditions: [cond_a, cond_b]` (MCDC synthesis, `coverage="full"`)
-  - `constraint: {min, max, boundary, epsilon}` + `oracle: {expect_status, expect_alert}` (negative boundary tests, `coverage="full"`)
-  - `mastery: external` (requires `seed_endpoint`, `external_service`, or `intercept_url`) and `dynamic_schema: {field: uuid|token|timestamp|email|string}` (auto-synthesizes non-colliding `inputs` for bound `How` nodes)
+  - `constraint: {min, max, boundary, epsilon}` + `oracle: {expect_status, expect_alert}` (negative boundary tests in `edge`; clamped positive boundaries + malformed `null`/`"   "`/`"__INVALID_NUM__"` negatives in `coverage="full"`)
+  - `mastery: external` (requires `seed_endpoint`, `external_service`, or `intercept_url`; `seed_endpoint` is auto-emitted as a pre-test POST call) and `dynamic_schema: {field: uuid|token|timestamp|email|string}` (auto-synthesizes non-colliding `inputs` for bound `How` nodes; `scaffold-what` infers `dynamic_schema` and `factors` from form fields)
 - **`bindings` (`BindingModel`)**:
   - `what_id`: ID of a `What` node
   - `how_targets`: List of `How` node IDs that must appear in the selected path
