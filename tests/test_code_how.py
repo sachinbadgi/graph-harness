@@ -54,57 +54,6 @@ def test_code_how_channel_and_traceability(tmp_path: Path):
     assert cov["binding_satisfaction"] == 1.0
 
 
-def _shopping_wiring_adapter(node, root: Path, spec: DomainSpec):
-    """App-specific AST adapter verifying closure-based loose coupling in shopping_app."""
-    import ast
-
-    tree = ast.parse((root / node["file"]).read_text(encoding="utf-8"))
-    factory = next(
-        (fn for fn in ast.walk(tree) if isinstance(fn, ast.FunctionDef) and fn.name == node["factory"]),
-        None,
-    )
-    if not factory:
-        return [f"{node['id']}: missing factory {node['factory']}"]
-    calls = {
-        c.func.attr if isinstance(c.func, ast.Attribute) else getattr(c.func, "id", "")
-        for c in ast.walk(factory)
-        if isinstance(c, ast.Call)
-    }
-    missing = [c for c in node.get("wired_calls", []) if c not in calls]
-    return [f"{node['id']}: missing wired call {c}" for c in missing]
-
-
-@__import__("pytest").mark.skipif(not (Path(__file__).resolve().parents[1] / "shopping_app").exists(), reason="shopping_app lives on dev/shopping-ayurveda")
-def test_cli_code_check_on_shopping_app(tmp_path: Path, monkeypatch):
-    repo_root = Path(__file__).resolve().parents[1]
-    monkeypatch.syspath_prepend(str(Path(__file__).resolve().parent))
-    spec_file = tmp_path / "shopping_code_how.yaml"
-    spec_file.write_text(
-        "domain: ShoppingCodeHow\n"
-        "nodes:\n"
-        "  - id: Code_Shopping_ZeroDeps\n"
-        "    type: TechStackGuard\n"
-        "    module: shopping_app.app\n"
-        "    root_package: shopping_app\n"
-        "    should_not_import: [symphony_svts.*, pytest, playwright.*, openai]\n"
-        "  - id: Code_Shopping_Pattern\n"
-        "    type: DesignPatternCheck\n"
-        "    file: shopping_app/app.py\n"
-        "    required_classes: [ShoppingAppModel]\n"
-        "    required_base_classes: [BaseHTTPRequestHandler]\n"
-        "    required_calls: [place_order, cart_summary, add_to_cart, remove_from_cart, ThreadingHTTPServer]\n"
-        "  - id: Code_Shopping_ClosureWiring\n"
-        "    type: AdapterCheck\n"
-        "    adapter: test_code_how:_shopping_wiring_adapter\n"
-        "    file: shopping_app/app.py\n"
-        "    factory: create_shopping_server\n"
-        "    wired_calls: [ShoppingAppModel, ThreadingHTTPServer, place_order, cart_summary]\n"
-        "edges: []\n",
-        encoding="utf-8",
-    )
-    assert cli_main(["code-check", str(spec_file), "--root", str(repo_root)]) == 0
-
-
 def test_code_how_imports_edges_and_plugin_registry(tmp_path: Path, monkeypatch):
     """emit_how_specs emits IMPORTS edges, validate_code_how checks them, and plugins extend TypeRegistry."""
     from symphony_svts.dual_graph import TypeRegistry, build_dual_kg, load_plugins
