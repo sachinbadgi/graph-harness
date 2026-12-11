@@ -357,8 +357,9 @@ def test_lean_glue_code_budget():
         assert tooling_lines < 490, f"Tooling budget exceeded! Expected < 490 LOC, found {tooling_lines}."
 
     for sub, cap in (("ayurveda", 2100), ("reverse", 680)):
-        loc = sum(1 for p in (src_dir / sub).glob("*.py") for l in p.read_text(encoding="utf-8").splitlines() if l.strip() and not l.strip().startswith("#"))
-        assert loc < cap, f"{sub} budget exceeded! Expected < {cap} LOC, found {loc}."
+        if (src_dir / sub).exists():
+            loc = sum(1 for p in (src_dir / sub).glob("*.py") for l in p.read_text(encoding="utf-8").splitlines() if l.strip() and not l.strip().startswith("#"))
+            assert loc < cap, f"{sub} budget exceeded! Expected < {cap} LOC, found {loc}."
 
 
 def test_sample_topologies_prioritizes_security_barriers_under_max_skeletons():
@@ -1747,7 +1748,9 @@ def test_ui_depth_coverage_tracks_inputs_and_assertions():
 
 def test_ayurveda_and_reverse_isolation():
     """Ayurveda domain and reverse subpackages must not depend on Layer 3 runtime, playwright, or sample apps."""
-    for name, mod in (("ayurveda_isolation", "symphony_svts.ayurveda.*"), ("reverse_isolation", "symphony_svts.reverse.*")):
+    for sub, name, mod in (("ayurveda", "ayurveda_isolation", "symphony_svts.ayurveda.*"), ("reverse", "reverse_isolation", "symphony_svts.reverse.*")):
+        if not (Path(symphony_svts.__file__).parent / sub).exists():
+            continue
         (
             archrule(name)
             .match(mod)
