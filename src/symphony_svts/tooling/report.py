@@ -1,6 +1,7 @@
 """Developer tooling: CI/CD JSON & HTML traceability report with min-cut diagnostics."""
 
-import html, json, re, yaml
+import json, re, yaml
+from jinja2 import Environment, FileSystemLoader
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
@@ -116,8 +117,8 @@ def write_svts_report(spec: DomainSpec, skeletons: List[TopologySkeleton], faile
     out = Path(out_dir); out.mkdir(parents=True, exist_ok=True)
     json_path, html_path = out / "svts-report.json", out / "svts-report.html"
     json_path.write_text(json.dumps(payload, indent=2), encoding="utf-8")
-    summary = f"<p>Binding Satisfaction: {cov['binding_satisfaction']:.1%} | How Node Coverage: {cov['how_node_coverage']:.1%} | How Edge Coverage: {cov['how_edge_coverage']:.1%} | RBAC Matrix: {cov['rbac_matrix_coverage']:.1%}</p>"
-    todo_html = "<h2>Product Owner Review TODOs</h2><ul>" + "".join(f"<li>{html.escape(t)}</li>" for t in cov.get("todo_items", [])) + "</ul>" if cov.get("todo_items") else ""
-    tr = "".join(f"<tr><td>{html.escape(r['test'])}</td><td>{r['topology']}</td><td>{' -> '.join(map(html.escape, r['path']))}</td></tr>" for r in rows)
-    html_path.write_text(f"<html><body><h1>{html.escape(spec.domain)}</h1>{summary}{todo_html}<table>{tr}</table></body></html>", encoding="utf-8")
+    g_what, _ = build_dual_kg(spec)
+    b_tests = {wid: sorted({f"test_svts_{s.topology.value}_{s.name}" for b in spec.bindings if b.what_id == wid for s in skeletons if match_binding(b, s)}) for wid in g_what.nodes()}
+    tpl = Environment(loader=FileSystemLoader(Path(__file__).parent), autoescape=True).get_template("report_template.html")
+    html_path.write_text(tpl.render(spec=spec, cov=cov, what_nodes=sorted(g_what.nodes(data=True)), b_tests=b_tests, tests=[{**r, "steps": s.step_nodes} for r, s in zip(rows, skeletons)], diagnostics=diags), encoding="utf-8")
     return {"json": json_path, "html": html_path}

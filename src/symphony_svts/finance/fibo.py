@@ -121,3 +121,18 @@ def register_finance_plugin(behavior_reg: Any, type_reg: Any) -> None:
                 alw, inv = defaults[n["field"]]; n.setdefault("op", "in"); n["allowed"] = alw; n.setdefault("invalid", inv)
                 if n["field"] == "credit_rating" and "credit_rating" in cons: n.setdefault("min_rating", cons["credit_rating"].get("min_rating"))
     type_reg.spec_hooks.append(_enrich)
+    fibo_dir = Path(__file__).resolve().parents[3] / "standards" / "fibo"
+    fibo_cache: Dict[str, Any] = {}
+
+    def _fibo_lint(node: Dict[str, Any], path: Path) -> Optional[str]:
+        if node.get("standard_ref") and str(node.get("standard", "FIBO")).upper() == "FIBO" and fibo_dir.is_dir():
+            idx = fibo_cache.setdefault("idx", load_fibo_directory(fibo_dir))
+            if not validate_fibo_ref(str(node["standard_ref"]), idx):
+                return f"{path}: Node '{node['id']}' has invalid FIBO standard_ref '{node['standard_ref']}'"
+        return None
+
+    def _fibo_scaffold(standards_dir: str, nodes: List[Dict[str, Any]]) -> None:
+        nodes.extend({"id": f"Rule_{fn}", "type": "Rule", "field": fn, "op": "in" if "min_rating" in fm else ">=", "on_fail": {"expect_status": 422}} for fn, fm in extract_standard_constraints(standards_dir).get("fields", {}).items() if "min_rating" in fm or fm.get("type") == "number")
+
+    type_reg.lint_hooks.append(_fibo_lint)
+    type_reg.scaffold_hooks.append(_fibo_scaffold)

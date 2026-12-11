@@ -5,8 +5,7 @@ from pathlib import Path
 from typing import Any, Dict, List
 from pytest_archon import archrule
 
-from symphony_svts.dual_graph import CODE_HOW_TYPES, HOW_TYPES, WHAT_TYPES
-from symphony_svts.finance.fibo import load_fibo_directory, validate_fibo_ref
+from symphony_svts.dual_graph import CODE_HOW_TYPES, HOW_TYPES, WHAT_TYPES, TypeRegistry, load_plugins
 from symphony_svts.schema import DomainSpec, read_yaml, _CONFLICT_KEYS
 
 
@@ -46,10 +45,17 @@ def _check_matrices(seen: Dict[str, Dict[str, Any]], edges: List[Any], bindings:
 def lint_spec_directory(directory: str, pattern: str = "**/*.yaml", strict_completeness: bool = False) -> List[str]:
     """Detects conflicting node definitions and matrix completeness gaps across modular story YAML files."""
     seen, sources, edges, bindings, lifecycles, errors = {}, {}, [], [], [], []
-    fibo_dir, fibo_idx = Path(__file__).resolve().parents[3] / "standards" / "fibo", None
+    treg, loaded_plugins = TypeRegistry(), set()
+    if (Path(__file__).resolve().parents[3] / "standards" / "fibo").is_dir():
+        load_plugins(("symphony_svts.finance.fibo:register_finance_plugin",), type_reg=treg, trusted_prefixes=("symphony_svts.",))
+        loaded_plugins.add("symphony_svts.finance.fibo:register_finance_plugin")
     for path in sorted(Path(directory).glob(pattern)):
         raw = read_yaml(path)
         spec = DomainSpec(domain=raw.get("domain", path.stem), **{k: v for k, v in raw.items() if k != "domain"})
+        new_p = [p for p in spec.plugins if p not in loaded_plugins]
+        if new_p:
+            load_plugins(new_p, type_reg=treg, trusted_prefixes=("symphony_svts.",))
+            loaded_plugins.update(new_p)
         edges.extend((path, e) for e in spec.edges)
         bindings.extend((path, b) for b in spec.bindings)
         if raw.get("lifecycle"):
@@ -74,9 +80,7 @@ def lint_spec_directory(directory: str, pattern: str = "**/*.yaml", strict_compl
                 errors.append(f"{path}: How node '{nid}' ({ntype}) in what spec")
             if is_how and any(k in n for k in ("assert_payload", "expect_text", "expect_alert")):
                 errors.append(f"{path}: How node '{nid}' embeds What assertion key")
-            if n.get("standard_ref") and str(n.get("standard", "FIBO")).upper() == "FIBO" and fibo_dir.is_dir():
-                fibo_idx = fibo_idx or load_fibo_directory(fibo_dir)
-                if not validate_fibo_ref(str(n["standard_ref"]), fibo_idx): errors.append(f"{path}: Node '{nid}' has invalid FIBO standard_ref '{n['standard_ref']}'")
+            errors.extend(err for hook in treg.lint_hooks if (err := hook(n, path)))
     errors.extend(f"{p}: Dangling edge {e.get('source')} -> {e.get('target')}" for p, e in edges if e.get("source") not in seen or e.get("target") not in seen)
     errors.extend(f"{p}: Dangling binding {b.what_id} -> {b.how_targets}" for p, b in bindings if b.what_id not in seen or any(t not in seen for t in b.how_targets))
     errors.extend(_check_matrices(seen, edges, bindings, lifecycles, strict_completeness=strict_completeness))

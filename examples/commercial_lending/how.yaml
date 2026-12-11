@@ -361,6 +361,70 @@ nodes:
       maturity_years: 5.0
     expect_status: 422
 
+  - id: How_ApiExternalSeededCollateral
+    type: ApiEndpointState
+    endpoint: "/external/collateral"
+    method: "get"
+    mastery: "external"
+    seed_endpoint: "/external/seed"
+    expect_status: 200
+
+  - id: How_ApiBureauCheck
+    type: ApiEndpointState
+    endpoint: "/external/bureau/check"
+    method: "post"
+    headers:
+      Content-Type: "application/json"
+    data:
+      application_id: "APP-BUREAU-01"
+      requested_amount: 50000.0
+    expect_status: 202
+    capture:
+      job_id: "job_id"
+
+  - id: How_AsyncBureauStatus
+    type: AsyncQueueState
+    poll_endpoint: "/external/bureau/status/{job_id}"
+    expect_status_text: "completed"
+    timeout_ms: 3000
+
+  - id: How_ApiBureauStatus
+    type: ApiEndpointState
+    endpoint: "/external/bureau/status/{job_id}"
+    method: "get"
+    expect_status: 200
+
+  - id: How_ApiExternalUnseededCollateral404
+    type: ApiEndpointState
+    endpoint: "/external/collateral"
+    method: "get"
+    expect_status: 404
+
+  - id: How_ApiBureauStatusUnknown404
+    type: ApiEndpointState
+    endpoint: "/external/bureau/status/unknown-job"
+    method: "get"
+    expect_status: 404
+
+  - id: How_ApiBureauCheckFail
+    type: ApiEndpointState
+    endpoint: "/external/bureau/check"
+    method: "post"
+    headers:
+      Content-Type: "application/json"
+    data:
+      application_id: "APP-FAIL-01"
+      requested_amount: 1000.0
+    expect_status: 202
+    capture:
+      fail_job_id: "job_id"
+
+  - id: How_ApiBureauStatusFailed
+    type: ApiEndpointState
+    endpoint: "/external/bureau/status/{fail_job_id}"
+    method: "get"
+    expect_status: 200
+
 edges:
   - source: Role_Maker
     target: How_ApiBianFacilityOnboard
@@ -722,3 +786,43 @@ edges:
     observable_delta:
       role: status
       contains: "Active Role"
+
+  - source: How_ApiState
+    target: How_ApiExternalSeededCollateral
+    edge_type: ApiCallEdge
+    relation: CALLS_API
+
+  - source: How_ApiState
+    target: How_ApiBureauCheck
+    edge_type: ApiCallEdge
+    relation: CALLS_API
+
+  - source: How_ApiBureauCheck
+    target: How_AsyncBureauStatus
+    edge_type: ApiCallEdge
+    relation: CALLS_API
+
+  - source: How_AsyncBureauStatus
+    target: How_ApiBureauStatus
+    edge_type: ApiCallEdge
+    relation: CALLS_API
+
+  - source: How_ApiState
+    target: How_ApiExternalUnseededCollateral404
+    edge_type: ApiCallEdge
+    relation: CALLS_API
+
+  - source: How_ApiState
+    target: How_ApiBureauStatusUnknown404
+    edge_type: ApiCallEdge
+    relation: CALLS_API
+
+  - source: How_ApiState
+    target: How_ApiBureauCheckFail
+    edge_type: ApiCallEdge
+    relation: CALLS_API
+
+  - source: How_ApiBureauCheckFail
+    target: How_ApiBureauStatusFailed
+    edge_type: ApiCallEdge
+    relation: CALLS_API

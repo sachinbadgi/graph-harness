@@ -34,14 +34,31 @@ def scaffold_from_openapi(openapi: Dict[str, Any], out_path: Optional[str] = Non
 from symphony_svts.reverse.bridge import scaffold_from_codebase  # noqa: E402,F401
 
 
+def _infer_dyn_type(name: str) -> Optional[str]:
+    low = name.lower()
+    for key in ("uuid", "email", "token", "timestamp"):
+        if key in low: return key
+    return None
+
+
 def scaffold_what_from_how(how_spec: DomainSpec, out_path: Optional[str] = None, domain: str = "ScaffoldedWhat", standards_dir: Optional[str] = None) -> DomainSpec:
-    """Generates a starter What graph + BindingModels, enriched with standards/ constraints when available."""
+    """Generates a starter What graph + BindingModels, enriched with standards/, factors, and dynamic_schema."""
+    from symphony_svts.dual_graph import TypeRegistry, load_plugins
+
     targets = [n for n in how_spec.nodes if n.get("type", "ViewState") != "Role"]
-    nodes = [{"id": f"Req_{n['id']}", "type": "Requirement"} for n in targets]
+    nodes: List[Dict[str, Any]] = []
+    for n in targets:
+        req: Dict[str, Any] = {"id": f"Req_{n['id']}", "type": "Requirement"}
+        fields = (n.get("form") or {}).get("fields", [])
+        dyn = {f["name"]: dt for f in fields if f.get("name") and (dt := _infer_dyn_type(f["name"]))}
+        fac = {f["name"]: f.get("options") or f.get("allowed") for f in fields if f.get("type") == "select" and (f.get("options") or f.get("allowed"))}
+        if dyn: req["dynamic_schema"] = dyn
+        if fac: req["factors"] = fac
+        nodes.append(req)
     bindings = [{"what_id": f"Req_{n['id']}", "how_targets": [n["id"]], "channel": "api" if n.get("type") in ("Endpoint", "ApiEndpointState") else "ui", "policy": "any_how"} for n in targets]
     if standards_dir and (Path(standards_dir) / "fibo").is_dir():
-        from symphony_svts.finance.fibo import extract_standard_constraints
-        nodes.extend({"id": f"Rule_{fn}", "type": "Rule", "field": fn, "op": "in" if "min_rating" in fm else ">=", "on_fail": {"expect_status": 422}} for fn, fm in extract_standard_constraints(standards_dir).get("fields", {}).items() if "min_rating" in fm or fm.get("type") == "number")
+        _, treg = load_plugins(("symphony_svts.finance.fibo:register_finance_plugin",), type_reg=TypeRegistry(), trusted_prefixes=("symphony_svts.",))
+        for hook in treg.scaffold_hooks: hook(standards_dir, nodes)
     for n in how_spec.nodes:
         for f in (f for f in n.get("form", {}).get("fields", []) if f.get("type") in ("select", "number") and not any(r.get("field") == f["name"] for r in nodes)):
             rid = f"Rule_{n['id']}_{f['name']}"; nodes.append({"id": rid, "type": "Rule", "field": f["name"], "op": "in" if f["type"] == "select" else ">=", "on_fail": {"expect_status": 422}})

@@ -25,6 +25,10 @@ class TypeRegistry:
     code_how_types: Set[str] = field(default_factory=lambda: set(CODE_HOW_TYPES))
     edge_costs: Dict[str, float] = field(default_factory=lambda: dict(HOW_EDGE_COSTS))
     spec_hooks: List[Any] = field(default_factory=list)
+    lint_hooks: List[Any] = field(default_factory=list)
+    scaffold_hooks: List[Any] = field(default_factory=list)
+    node_fixtures: Dict[str, List[str]] = field(default_factory=dict)
+    role_type: str = "Role"
 
 
 def load_plugins(refs: Iterable[str] = (), behavior_reg: Any = None, type_reg: Optional[TypeRegistry] = None, trusted_prefixes: Optional[Tuple[str, ...]] = None) -> Tuple[Any, TypeRegistry]:

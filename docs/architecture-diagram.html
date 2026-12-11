@@ -103,6 +103,22 @@
     .b-amber { background: rgba(251, 191, 36, 0.15); color: var(--amber); }
     .b-violet { background: rgba(192, 132, 252, 0.15); color: var(--violet); }
     .b-rose { background: rgba(251, 113, 133, 0.15); color: var(--rose); }
+    .gap-pill {
+      display: inline-block;
+      font-size: 0.7rem;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: rgba(251, 113, 133, 0.16);
+      color: var(--rose);
+      border: 1px solid rgba(251, 113, 133, 0.35);
+    }
+    .gap-box {
+      background: rgba(251, 113, 133, 0.06);
+      border: 1px dashed rgba(251, 113, 133, 0.45);
+      border-radius: 14px;
+      padding: 16px 18px;
+    }
     .layer-rule { font-size: 0.76rem; color: var(--muted); }
     .cards {
       display: grid;
@@ -362,12 +378,12 @@
               <div class="mod-card enforced-card" data-key="plugin">
                 <div class="mod-name">plugin.py &amp; runtime.py</div>
                 <div class="mod-desc">Pytest11 hooks (--spec, --story, --coverage), storage_state login, JSONL trace logger.</div>
-                <div class="mod-tags"><span class="tag">pytest_generate_tests</span><span class="tag">ExecutionTraceLogger</span></div>
+                <div class="mod-tags"><span class="tag">pytest_generate_tests</span><span class="tag">ExecutionTraceLogger</span><span class="gap-pill">GAP: No webhook/callback fixture</span></div>
               </div>
               <div class="mod-card enforced-card" data-key="tooling">
                 <div class="mod-name">tooling/ (cli, lint, report, drift)</div>
                 <div class="mod-desc">Multi-story conflict linter, dual-graph 1.0 coverage gates, OpenAPI boundary checks.</div>
-                <div class="mod-tags"><span class="tag">lint_spec_directory</span><span class="tag">compute_dual_coverage</span></div>
+                <div class="mod-tags"><span class="tag">lint_spec_directory</span><span class="tag">compute_dual_coverage</span><span class="gap-pill">GAP: Local OpenAPI drift only · 434/435 LOC</span></div>
               </div>
               <div class="mod-card enforced-card" data-key="reverse">
                 <div class="mod-name">reverse/ (CodeHow &amp; AST)</div>
@@ -395,17 +411,17 @@
               <div class="mod-card enforced-card" data-key="schema">
                 <div class="mod-name">schema.py</div>
                 <div class="mod-desc">Pydantic v2 DomainSpec, modular merge_specs, anchor {id} refs, table-driven validation.</div>
-                <div class="mod-tags"><span class="tag">extra="allow"</span><span class="tag">max_skeletons</span></div>
+                <div class="mod-tags"><span class="tag">extra="allow"</span><span class="tag">max_skeletons</span><span class="gap-pill">GAP: seed_endpoint not wired to codegen</span></div>
               </div>
               <div class="mod-card enforced-card" data-key="behavior">
                 <div class="mod-name">behavior.py</div>
                 <div class="mod-desc">Forkable BehaviorRegistry, typed RenderContext, role-pinned _ensure_actor, Playwright emitters.</div>
-                <div class="mod-tags"><span class="tag">BehaviorRegistry</span><span class="law-pill">form.fields name+label</span></div>
+                <div class="mod-tags"><span class="tag">BehaviorRegistry</span><span class="law-pill">form.fields name+label</span><span class="gap-pill">GAP: HTTP-poll AsyncQueue only</span></div>
               </div>
               <div class="mod-card enforced-card" data-key="codegen">
                 <div class="mod-name">codegen.py</div>
                 <div class="mod-desc">StepIR builder, targeted multi-step invariants, AST-whitelisted rules, Jinja2 test emitter.</div>
-                <div class="mod-tags"><span class="tag">StepIR</span><span class="law-pill">pairwise factors wired</span></div>
+                <div class="mod-tags"><span class="tag">StepIR</span><span class="law-pill">pairwise factors wired</span><span class="gap-pill">GAP: Hardcoded fixtures &amp; no positive bounds/seed · 1147/1150 LOC</span></div>
               </div>
             </div>
             <div class="law-strip">
@@ -434,17 +450,57 @@
               <div class="mod-card enforced-card" data-key="dual_graph">
                 <div class="mod-name">dual_graph.py</div>
                 <div class="mod-desc">Zero-copy subgraph_view (G_what, G_how), TypeRegistry, load_plugins(), and cost-weighted greedy set-cover minimization.</div>
-                <div class="mod-tags"><span class="tag">build_dual_kg</span><span class="tag">minimize_dual_tests</span><span class="tag">channel=code &rarr; bridge.py</span></div>
+                <div class="mod-tags"><span class="tag">build_dual_kg</span><span class="tag">minimize_dual_tests</span><span class="gap-pill">GAP: Hardcoded channel types</span></div>
               </div>
               <div class="mod-card enforced-card" data-key="solver">
                 <div class="mod-name">solver.py</div>
                 <div class="mod-desc">6 EoG motifs (1p..pi), RBAC 403 synthesis, early-exit bounded DFS &amp; prime paths, SoD/Chow FSM.</div>
-                <div class="mod-tags"><span class="tag">sample_topologies</span><span class="tag">synthesize_rbac_barriers</span></div>
+                <div class="mod-tags"><span class="tag">sample_topologies</span><span class="tag">synthesize_rbac_barriers</span><span class="law-pill">Already parameterized</span></div>
               </div>
             </div>
             <div class="law-strip">
               <span class="law-pill">archrule("layer1_isolation") &bull; only networkx.*</span>
               <span class="law-pill">archrule("layer1_solver_isolation")</span>
+            </div>
+          </section>
+
+          <!-- Proposed Gaps Callout -->
+          <section class="gap-box">
+            <div class="layer-header">
+              <div class="layer-title"><span class="badge b-rose">Framework Gaps</span> Core Extensibility, Data Synthesis &amp; Tooling (~145–205 LOC)</div>
+              <span class="layer-rule">App Layer owns brokers, workers &amp; /seed data · Budget Blocker: Core 1147/1150 &bull; Tooling 434/435</span>
+            </div>
+            <div class="cards">
+              <div class="mod-card" data-key="gap_fixtures">
+                <div class="mod-name">1. Pluggable Test Fixtures</div>
+                <div class="mod-desc">UNIFIED_TEST_TEMPLATE hardcodes page/playwright/svts_local_stub; app plugins cannot inject custom fixtures (e.g. webhook/broker).</div>
+                <div class="mod-tags"><span class="gap-pill">Core L2 · codegen.py + dual_graph.py</span><span class="tag">0 new deps</span></div>
+              </div>
+              <div class="mod-card" data-key="gap_seed">
+                <div class="mod-name">2. Auto External Seeding</div>
+                <div class="mod-desc">mastery: external validates seed_endpoint, but codegen.py doesn't emit pre-test POSTs alongside reset_endpoint (~15–20 LOC).</div>
+                <div class="mod-tags"><span class="gap-pill">Core L2 · codegen.py + schema.py</span><span class="tag">0 new deps</span></div>
+              </div>
+              <div class="mod-card" data-key="gap_data">
+                <div class="mod-name">3. Positive Bounds &amp; Cross-Field</div>
+                <div class="mod-desc">generate_boundary_values() unused in expansion; dynamic_schema lacks cross-field constraints (~35–55 LOC).</div>
+                <div class="mod-tags"><span class="gap-pill">Core L2 · codegen.py</span><span class="tag">optional: hypothesis</span></div>
+              </div>
+              <div class="mod-card" data-key="gap_contract">
+                <div class="mod-name">4. Tooling Drift, Scaffold &amp; Decoupling</div>
+                <div class="mod-desc">Local OpenAPI drift only; scaffold skips factors; tooling/ still imports finance.fibo &amp; reverse.bridge (~50–70 LOC).</div>
+                <div class="mod-tags"><span class="gap-pill">L3 · tooling/</span><span class="tag">optional: pact-python</span></div>
+              </div>
+              <div class="mod-card" data-key="gap_types">
+                <div class="mod-name">5. TypeRegistry Wiring &amp; L1 Predicate</div>
+                <div class="mod-desc">solver.py is parameterized, but codegen.py doesn't pass TypeRegistry sets; is_negative_edge() belongs in L1 (~15–20 LOC).</div>
+                <div class="mod-tags"><span class="gap-pill">L1 solver.py + L2 codegen.py</span><span class="tag">0 new deps</span></div>
+              </div>
+              <div class="mod-card" data-key="gap_dispatch">
+                <div class="mod-name">6. LOC Budget Saturation</div>
+                <div class="mod-desc">Core (1147/1150) &amp; Tooling (434/435) at ceiling; keep Finance &amp; Ayurveda dispatchers isolated.</div>
+                <div class="mod-tags"><span class="gap-pill">test_architecture.py</span><span class="tag">Raise caps</span></div>
+              </div>
             </div>
           </section>
 
@@ -820,21 +876,23 @@
         items: [
           "Exposes --spec, --story, --coverage (edge|prime|full), --strict-spec, --check-drift, and --emit-tests.",
           "pytest_generate_tests() parameterizes tests in-memory without writing files unless --emit-tests is set.",
-          "ensure_storage_states() logs in once per Role missing its storage_state file."
+          "ensure_storage_states() logs in once per Role missing its storage_state file.",
+          "GAP: Needs a stdlib HTTP webhook/callback receiver fixture for event-driven async verification."
         ]
       },
       tooling: {
         title: "tooling/ — CLI, Lint, Drift & Report",
-        meta: "Layer 3 · Enforced: archrule('tooling_isolation') & < 375 LOC",
+        meta: "Layer 3 · Enforced: archrule('tooling_isolation') & < 435 LOC (434 used)",
         items: [
           "lint.py: enforces What/How separation, conflict detection, dangling edges/bindings, and auth/lifecycle matrices.",
           "report.py: computes binding, node, edge, RBAC, auth, lifecycle, UI-depth, and OpenAPI contract coverage.",
-          "Writes svts-report.json and svts-report.html with min-cut failure diagnostics."
+          "Writes svts-report.json and interactive Feature Swimlane svts-report.html with min-cut failure diagnostics.",
+          "GAP: drift.py only checks local OpenAPI specs (no outbound external provider schema check); scaffold.py does not auto-populate factors or dynamic_schema."
         ]
       },
       reverse: {
-        title: "reverse/ — AST Indexing & Unit Codegen (Gap)",
-        meta: "Layer 3 · No dedicated archrule or LOC budget yet",
+        title: "reverse/ — AST Indexing & Unit Codegen",
+        meta: "Layer 3 · Enforced: archrule('reverse_isolation') & < 680 LOC (672 used)",
         items: [
           "indexer.py & extractors.py parse Python, Java, JS, and HTML via tree-sitter into CodeIR.",
           "bridge.py provides scaffold-code, ast-drift, and eval_code_coverage() separately from report.py.",
@@ -847,7 +905,8 @@
         items: [
           "NodeModel & EdgeModel use extra='allow' so modular anchor {id} stubs merge cleanly via merge_specs().",
           "Table-driven REQUIRED_NODE_FIELDS and _HTTP_METHODS validate merged nodes post-composition.",
-          "Carries lifecycle, sod_config, edge_costs, and max_skeletons configuration."
+          "Carries lifecycle, sod_config, edge_costs, and max_skeletons configuration.",
+          "GAP: Validates seed_endpoint on mastery='external' nodes, but codegen does not yet auto-emit pre-test seeding."
         ]
       },
       behavior: {
@@ -856,16 +915,69 @@
         items: [
           "BehaviorRegistry.default().fork() isolates custom node and relation handlers per compilation.",
           "RenderContext tracks actor, current_role, routes, multi_role pages, and case_vars.",
-          "_ensure_actor() pins ANONYMOUS and active pi barrier roles to prevent accidental auth bypass."
+          "_ensure_actor() pins ANONYMOUS and active pi barrier roles to prevent accidental auth bypass.",
+          "GAP: AsyncQueueState only supports HTTP GET polling; lacks webhook/event-bus listener mode."
         ]
       },
       codegen: {
         title: "codegen.py — StepIR & Jinja2 Compiler",
-        meta: "Layer 2 · Deterministic Test Synthesis",
+        meta: "Layer 2 · Deterministic Test Synthesis (Core 1147/1150 LOC)",
         items: [
           "build_step_ir() emits typed StepIR(node_id, node_type, code) with targeted invariant matching.",
           "validate_safe_expr() compiles rule expressions via an explicit Python AST whitelist (zero eval).",
-          "Jinja2 UNIFIED_TEST_TEMPLATE renders standalone pytest-playwright tests verified with ast.parse()."
+          "Jinja2 UNIFIED_TEST_TEMPLATE renders standalone pytest-playwright tests verified with ast.parse().",
+          "GAP: Hardcoded fixture list blocks custom app-plugin fixtures; expand_skeleton_cases() omits positive generate_boundary_values(), cross-field constraints, and auto-seeding."
+        ]
+      },
+      gap_fixtures: {
+        title: "Gap 1 · Pluggable Test Fixtures & YAML Plugin Scope",
+        meta: "Target: codegen.py + dual_graph.py (~25–35 LOC · 0 new deps)",
+        items: [
+          "Current: App plugins can register node types/handlers via --registry or entry_points, but UNIFIED_TEST_TEMPLATE hardcodes (new_context, page, playwright, svts_local_stub) and api_only.",
+          "Boundary: Message brokers, workers, and webhook emitters live in the Application Layer; Core only needs pluggable fixture declarations on TypeRegistry/BehaviorRegistry.",
+          "Proposed: Allow registered node types to declare required pytest fixtures and api_only participation in codegen.py."
+        ]
+      },
+      gap_seed: {
+        title: "Gap 2 · Automated External Seeding",
+        meta: "Target: codegen.py + schema.py (~15–20 LOC · 0 new deps)",
+        items: [
+          "Current: schema.py requires seed_endpoint for mastery='external', but authors must wire seeding manually.",
+          "Proposed: Emit pre-test seed_endpoint POST calls in UNIFIED_TEST_TEMPLATE alongside reset_endpoint."
+        ]
+      },
+      gap_data: {
+        title: "Gap 3 · Positive Boundaries & Cross-Field Data",
+        meta: "Target: codegen.py (~35–55 LOC · optional hypothesis)",
+        items: [
+          "Current: generate_boundary_values() defaults boundary=0.0 (emitting invalid negatives when min > 0) and is unused in expand_skeleton_cases().",
+          "Proposed: Clamp generate_boundary_values() to [min_v, max_v], wire into expand_skeleton_cases(), and add AST-validated cross_constraints."
+        ]
+      },
+      gap_contract: {
+        title: "Gap 4 · Tooling Drift, Scaffold & Domain Decoupling",
+        meta: "Target: tooling/ (~50–70 LOC · optional pact-python)",
+        items: [
+          "Current: drift.py only validates local OpenAPI specs; scaffold.py does not extract min/max/pattern into factors.",
+          "Decoupling: tooling/lint.py, scaffold.py, and report.py directly reference finance.fibo / bian_* / cdm_* and have bidirectional imports with reverse/bridge.py.",
+          "Proposed: Validate ExternalService outbound payloads, enrich scaffold_what_from_how(), and move finance/standard hooks into plugin registries."
+        ]
+      },
+      gap_types: {
+        title: "Gap 5 · TypeRegistry Wiring & L1 Negative-Edge Helper",
+        meta: "Target: L1 solver.py + L2 dual_graph.py / codegen.py (~15–20 LOC)",
+        items: [
+          "Current: solver.py is already parameterized (role_type, ui_types, api_types), but codegen.py does not forward TypeRegistry sets.",
+          "Isolation: archrule('layer1_solver_isolation') forbids L1 from importing L2, so shared is_negative_edge() must live in L1 (solver.py).",
+          "Proposed: Forward TypeRegistry sets from compile_spec() to solver.py and reuse solver.is_negative_edge() in codegen.py."
+        ]
+      },
+      gap_dispatch: {
+        title: "Gap 6 · LOC Budget Saturation (Keep Domains Isolated)",
+        meta: "Target: tests/test_architecture.py",
+        items: [
+          "Decision: Keep FinancialStandardDispatcher and AyurvedaStandardDispatcher separate to preserve domain isolation and Core leanness.",
+          "Budget Blocker: Core (1147/1150) and Tooling (434/435) have 1–3 LOC left, requiring cap updates in test_lean_glue_code_budget."
         ]
       },
       graph: {

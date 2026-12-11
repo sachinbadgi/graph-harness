@@ -15,7 +15,7 @@ from symphony_svts.behavior import BehaviorRegistry, RenderContext, get_node_beh
 from symphony_svts.dual_graph import HOW_EDGE_COSTS, HOW_TYPES, WHAT_TYPES, TypeRegistry, build_dual_kg, find_unbound_whats, load_plugins, minimize_dual_tests, propagate_what_meta
 from symphony_svts.graph import build_kg, verify_liveness
 from symphony_svts.schema import DomainSpec, load_spec, normalize_rules
-from symphony_svts.solver import TopologyPattern, TopologySkeleton, compute_prime_paths, minimize_tests, sample_topologies, synthesize_mcdc_2i, synthesize_pairwise_cases, verify_state_observability
+from symphony_svts.solver import TopologyPattern, TopologySkeleton, compute_prime_paths, is_negative_edge, minimize_tests, sample_topologies, synthesize_mcdc_2i, synthesize_pairwise_cases, verify_state_observability
 
 TOPOLOGY_MARKERS = {"1p": "one_p", "2p": "two_p", "3p": "three_p", "2i": "two_i", "ip": "ip", "pi": "pi"}
 
@@ -29,7 +29,7 @@ from playwright.sync_api import Page, expect
 {% if not has_body %}
 @pytest.mark.skip(reason="No behavior handler registered")
 {% endif %}
-def test_svts_{{ skeleton.topology.value }}_{{ safe_name }}({{ ((["new_context"] if multi_role else []) + (["page: Page"] if needs_browser else (["playwright"] if api_only else [])) + (["svts_local_stub"] if local_stub else [])) | join(", ") }}):
+def test_svts_{{ skeleton.topology.value }}_{{ safe_name }}({{ ((["new_context"] if multi_role else []) + (["page: Page"] if needs_browser else (["playwright"] if api_only else [])) + (["svts_local_stub"] if local_stub else []) + extra_fixtures) | join(", ") }}):
     \"\"\"Verification for path: {{ skeleton.path }}\"\"\"
 {% if has_capture %}
     captured = {}
@@ -45,6 +45,13 @@ def test_svts_{{ skeleton.topology.value }}_{{ safe_name }}({{ ((["new_context"]
 {% elif reset_endpoint and api_only %}
         api.post({{ reset_endpoint | tojson }})
 {% endif %}
+{% for seed_ep in seed_endpoints %}
+{% if needs_browser %}
+    page.request.post({{ seed_ep | tojson }})
+{% elif api_only %}
+        api.post({{ seed_ep | tojson }})
+{% endif %}
+{% endfor %}
 {% for step in steps %}
 {% if step.code %}
     # Step: {{ step.node_id }} (Type: {{ step.node_type }})
@@ -96,22 +103,31 @@ def compile_rule_assertion(expr: str) -> str:
 
 
 def generate_boundary_values(constraint: Dict[str, Any]) -> List[float]:
-    b, eps, min_v = constraint.get("boundary", 0.0), constraint.get("epsilon", 0.01), constraint.get("min", 0.0)
-    max_v = constraint.get("max", b * 2 if b != 0 else 100.0)
-    return [float(min_v), float(b - eps), float(b), float(b + eps), float(max_v)]
+    eps = float(constraint.get("epsilon", 0.01))
+    min_v = float(constraint.get("min", constraint.get("boundary", 0.0)))
+    max_v = float(constraint.get("max", float(constraint["boundary"]) * 2 if constraint.get("boundary") else 100.0))
+    pts = [min_v, max_v]
+    if "boundary" in constraint:
+        b = float(constraint["boundary"])
+        pts.extend(v for v in (b - eps, b, b + eps) if min_v <= v <= max_v)
+    return sorted(set(pts))
 
 
-def generate_rule_anchored_negatives(constraint: Dict[str, Any], oracle: Dict[str, Any]) -> List[Dict[str, Any]]:
+def generate_rule_anchored_negatives(constraint: Dict[str, Any], oracle: Dict[str, Any], include_malformed: bool = False) -> List[Dict[str, Any]]:
     """Generates negative boundary violations only when paired with an explicit assertion oracle."""
     if not (oracle.get("expect_alert") or oracle.get("expect_status")):
         raise ValueError("Negative boundary generation requires an oracle (expect_alert or expect_status)")
     eps = float(constraint.get("epsilon", 0.01))
-    vals = []
+    vals: List[Any] = []
     if "min" in constraint: vals.append(float(constraint["min"]) - eps)
     if "max" in constraint: vals.append(float(constraint["max"]) + eps)
     if "boundary" in constraint and not vals: vals.append(float(constraint["boundary"]) - eps)
+    if include_malformed and any(k in constraint for k in ("min", "max", "boundary")):
+        vals.extend((None, "__INVALID_NUM__"))
     for k, dflt in (("enum", "__INVALID__"), ("non_empty", ""), ("iso_date", "not-a-date"), ("bool", "invalid_bool")):
         if k in constraint and not vals: vals.append(constraint.get("invalid", dflt))
+    if include_malformed and "non_empty" in constraint:
+        vals.extend((None, "   "))
     return [{"value": v, **{k: oracle[k] for k in ("expect_alert", "expect_status") if k in oracle}} for v in vals]
 
 
@@ -181,7 +197,9 @@ def render_skeleton_test(skeleton: TopologySkeleton, reset_endpoint: Optional[st
     barrier = "\n".join([b for b in [barrier, *merged_invs, *edge_rules] if b])
     has_body = any(s.code for s in steps) or bool(barrier)
     body_blob = "\n".join([*(s.code for s in steps if s.code), barrier])
-    return _TEST_TEMPLATE.render(skeleton=skeleton, safe_name=re.sub(r"[^a-zA-Z0-9_]", "_", skeleton.name), steps=steps, barrier_code=barrier, marker=TOPOLOGY_MARKERS.get(skeleton.topology.value, skeleton.topology.value), reset_endpoint=reset_endpoint, multi_role=multi_role, needs_browser=needs_browser, api_only=api_only, local_stub=local_stub, has_capture=has_capture, teardowns=teardowns, has_body=has_body, base_url=base_url, needs_functools="functools." in body_blob, needs_threading="threading." in body_blob)
+    extra_fixtures = list(dict.fromkeys(skeleton.answer_set.get("_plugin_fixtures") or []))
+    seed_endpoints = list(dict.fromkeys(n["seed_endpoint"] for n in skeleton.step_nodes if n.get("seed_endpoint")))
+    return _TEST_TEMPLATE.render(skeleton=skeleton, safe_name=re.sub(r"[^a-zA-Z0-9_]", "_", skeleton.name), steps=steps, barrier_code=barrier, marker=TOPOLOGY_MARKERS.get(skeleton.topology.value, skeleton.topology.value), reset_endpoint=reset_endpoint, seed_endpoints=seed_endpoints, extra_fixtures=extra_fixtures, multi_role=multi_role, needs_browser=needs_browser, api_only=api_only, local_stub=local_stub, has_capture=has_capture, teardowns=teardowns, has_body=has_body, base_url=base_url, needs_functools="functools." in body_blob, needs_threading="threading." in body_blob)
 
 
 def expand_skeleton_cases(skel: TopologySkeleton, coverage: str = "edge") -> List[Dict[str, Any]]:
@@ -201,9 +219,16 @@ def expand_skeleton_cases(skel: TopologySkeleton, coverage: str = "edge") -> Lis
             cases.extend({"count": 1, "expect_ok": m["_expected_pass"], "mcdc": m} for m in synthesize_mcdc_2i(n["conditions"]))
         if n.get("factors"):
             cases.extend({"count": 1, "expect_ok": True, "inputs": pw} for pw in synthesize_pairwise_cases(n["factors"]))
-        if n.get("constraint") and n.get("oracle"):
+        if n.get("constraint") and ("min" in n["constraint"] or "max" in n["constraint"] or "boundary" in n["constraint"]):
+            fld = n["constraint"].get("field")
+            if coverage == "full":
+                cases.extend({"count": 1, "expect_ok": True, "boundary_value": v, **({"inputs": {fld: v}} if fld else {})} for v in generate_boundary_values(n["constraint"]))
+            if n.get("oracle"):
+                drv = n.get("derived_from")
+                cases.extend({"count": 1, "expect_ok": False, "boundary_value": neg["value"], "case_invariant": {k: neg[k] for k in ("expect_alert", "expect_status") if k in neg}, **({"inputs": drv} if drv else ({"inputs": {fld: neg["value"]}} if fld else {})), **neg} for neg in generate_rule_anchored_negatives(n["constraint"], n["oracle"], include_malformed=(coverage == "full")))
+        elif n.get("constraint") and n.get("oracle"):
             fld, drv = n["constraint"].get("field"), n.get("derived_from")
-            cases.extend({"count": 1, "expect_ok": False, "boundary_value": neg["value"], "case_invariant": {k: neg[k] for k in ("expect_alert", "expect_status") if k in neg}, **({"inputs": drv} if drv else ({"inputs": {fld: neg["value"]}} if fld else {})), **neg} for neg in generate_rule_anchored_negatives(n["constraint"], n["oracle"]))
+            cases.extend({"count": 1, "expect_ok": False, "boundary_value": neg["value"], "case_invariant": {k: neg[k] for k in ("expect_alert", "expect_status") if k in neg}, **({"inputs": drv} if drv else ({"inputs": {fld: neg["value"]}} if fld else {})), **neg} for neg in generate_rule_anchored_negatives(n["constraint"], n["oracle"], include_malformed=(coverage == "full")))
     dyn = {k: v for n in skel.step_nodes + skel.answer_set.get("what_meta", []) for k, v in (n.get("dynamic_schema") or {}).items()}
     if dyn:
         cases = [{**c, "inputs": {**generate_dynamic_data(dyn), **(c.get("inputs") or {})}} for c in cases]
@@ -212,7 +237,7 @@ def expand_skeleton_cases(skel: TopologySkeleton, coverage: str = "edge") -> Lis
 
 def _prime_skeletons(g: Any, existing: List[TopologySkeleton]) -> List[TopologySkeleton]:
     pi_and_rbac = [s for s in existing if s.topology == TopologyPattern.PI]
-    pos_g = g.edge_subgraph([(u, v) for u, v, d in g.edges(data=True) if not (d.get("negation") or str(d.get("relation", "")).startswith(("BLOCKED", "DENIED")))])
+    pos_g = g.edge_subgraph([(u, v) for u, v, d in g.edges(data=True) if not is_negative_edge(d)])
     primes = [
         TopologySkeleton(TopologyPattern.THREE_P, f"prime_{i}_{p[0]}_to_{p[-1]}", p, {(p[j], p[j + 1]) for j in range(len(p) - 1)}, {"target": p[-1], **g.nodes[p[-1]]}, [{"id": n, **g.nodes[n]} for n in p], [{"source": u, "target": v, **g.get_edge_data(u, v, default={})} for u, v in zip(p, p[1:])])
         for i, p in enumerate(compute_prime_paths(pos_g)) if len(p) >= 2
@@ -247,11 +272,17 @@ def compile_spec(spec_path: str, strict: bool = False, coverage: str = "edge", m
         warnings.warn(msg, UserWarning, stacklevel=2)
     eff_max = max_skeletons if max_skeletons is not None else spec.max_skeletons
     if spec.bindings and g_what is not None and g_how is not None:
-        skels = sample_topologies(g_how, max_skeletons=eff_max)
+        skels = sample_topologies(g_how, role_type=treg.role_type, max_skeletons=eff_max)
         sel = _prime_skeletons(g_how, skels) if coverage in ("prime", "full") else minimize_dual_tests(g_how, spec.bindings, skels, coverage=coverage, g_what=g_what)
-        return spec, propagate_what_meta(g_what, spec.bindings, sel), roles
-    skels = sample_topologies(g, max_skeletons=eff_max)
-    return spec, (_prime_skeletons(g, skels) if coverage in ("prime", "full") else minimize_tests(g, skels)), roles
+        sel = propagate_what_meta(g_what, spec.bindings, sel)
+    else:
+        skels = sample_topologies(g, role_type=treg.role_type, max_skeletons=eff_max)
+        sel = _prime_skeletons(g, skels) if coverage in ("prime", "full") else minimize_tests(g, skels, role_type=treg.role_type)
+    if treg.node_fixtures:
+        for s in sel:
+            fx = [f for n in s.step_nodes for f in treg.node_fixtures.get(n.get("type", ""), ())]
+            if fx: s.answer_set["_plugin_fixtures"] = list(dict.fromkeys(fx))
+    return spec, sel, roles
 
 
 def emit_pytest_module(out_dir: str | Path, filename: str, code: str) -> Path:

@@ -97,6 +97,34 @@ def detect_schema_boundary_gaps(spec: DomainSpec, openapi: Dict[str, Any]) -> Di
     return {"missing_error_codes": missing_codes, "missing_schema_boundaries": missing_bounds, "missing_ui_fields": missing_ui, "missing_response_fields": missing_resp, "total_contract_checks": total_checks, "covered_contract_checks": max(0, total_checks - gap_cnt), "has_gaps": bool(gap_cnt or missing_ui)}
 
 
+def detect_outbound_contract_drift(spec: DomainSpec, external_openapi: Dict[str, Any]) -> Dict[str, Any]:
+    """Validates ExternalService and deferred endpoint outbound payloads against an external provider OpenAPI spec."""
+    paths: Dict[str, Dict[str, Any]] = external_openapi.get("paths", {})
+    missing_paths: List[str] = []
+    payload_gaps: List[Dict[str, Any]] = []
+    for n in spec.nodes:
+        if n.get("type") != "ExternalService" and not n.get("deferred"):
+            continue
+        ep = n.get("url") or n.get("intercept_url") or n.get("endpoint") or ""
+        if not ep or "*" in ep:
+            continue
+        method = str(n.get("method", "post")).lower()
+        if ep not in paths or method not in {k.lower() for k in paths[ep]}:
+            missing_paths.append(ep)
+            continue
+        op = next((v for k, v in paths[ep].items() if k.lower() == method), {})
+        sch = _resolve_schema(((op.get("requestBody") or {}).get("content") or {}).get("application/json", {}).get("schema") or {}, external_openapi)
+        data = n.get("data") if isinstance(n.get("data"), dict) else {}
+        for req_f in sch.get("required") or []:
+            if req_f not in data:
+                payload_gaps.append({"node": n["id"], "endpoint": ep, "field": req_f, "rule": "required"})
+        for prop, ps in (sch.get("properties") or {}).items():
+            ps = _resolve_schema(ps, external_openapi)
+            if "enum" in ps and prop in data and data[prop] not in ps["enum"]:
+                payload_gaps.append({"node": n["id"], "endpoint": ep, "field": prop, "rule": "enum", "value": data[prop]})
+    return {"has_outbound_drift": bool(missing_paths or payload_gaps), "missing_external_paths": sorted(set(missing_paths)), "outbound_payload_gaps": payload_gaps}
+
+
 from symphony_svts.reverse.bridge import detect_ast_drift
 
-__all__ = ["detect_ast_drift", "detect_openapi_drift", "detect_schema_boundary_gaps"]
+__all__ = ["detect_ast_drift", "detect_openapi_drift", "detect_outbound_contract_drift", "detect_schema_boundary_gaps"]

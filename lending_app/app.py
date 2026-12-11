@@ -1062,6 +1062,13 @@ class LendingAppHandler(BaseHTTPRequestHandler):
             state = self.model.get_state()
             state["standard_refs"] = {"bian_domain": "CollateralAssetAdministration", "cdm_schedule": self.model.schedule.schedule_id, "actus_contract_type": "PAM"}
             self._send_json(state, status=200)
+        elif parsed.path == "/external/collateral":
+            ext = getattr(self.model, "external_collateral", None)
+            self._send_json(ext or {"error": "Not seeded"}, status=200 if ext else 404)
+        elif parsed.path.startswith("/external/bureau/status/"):
+            jid = parsed.path.rsplit("/", 1)[-1]
+            job = getattr(self.model, "bureau_jobs", {}).get(jid)
+            self._send_json(job or {"error": "Unknown job"}, status=200 if job else 404)
         elif parsed.path == "/openapi.json":
             self._send_json({
                 "openapi": "3.0.3",
@@ -1418,9 +1425,7 @@ class LendingAppHandler(BaseHTTPRequestHandler):
             return
 
         elif parsed.path == "/facility/onboard":
-            content_length = int(self.headers.get("Content-Length", 0))
-            raw = self.rfile.read(content_length).decode("utf-8") if content_length > 0 else "{}"
-            data = json.loads(raw)
+            data, _ = self._parse_body(preserve_types=True)
             app_id = str(data.get("application_id", "CORP-LOAN")).strip()
             notional = Decimal(str(data.get("requested_amount", "2000000.00")))
             max_ltv = Decimal(str(data.get("max_ltv_covenant", "0.75")))
@@ -1457,8 +1462,38 @@ class LendingAppHandler(BaseHTTPRequestHandler):
             self._send_json({"status": "onboarded", "contract_id": app_id, "notional": str(notional), "ltv_satisfied": gate.is_satisfied}, status=200)
             return
 
+        elif parsed.path == "/external/seed":
+            self.model.external_collateral = {"asset_id": "EXT-SOV-01", "status": "VERIFIED"}
+            self._send_json({"seeded": True, "asset_id": "EXT-SOV-01"}, status=200)
+            return
+
+        elif parsed.path == "/external/bureau/check":
+            params, _ = self._parse_body(preserve_types=True)
+            raw_id = params.get("application_id")
+            app_id = raw_id.strip() if isinstance(raw_id, str) else ""
+            raw_amt = params.get("requested_amount")
+            try:
+                req_amt = -1.0 if isinstance(raw_amt, bool) or raw_amt is None else float(raw_amt)
+            except (TypeError, ValueError):
+                req_amt = -1.0
+            if not app_id or req_amt < 1.0:
+                self._send_json({"error": "Invalid bureau check payload"}, status=422)
+                return
+            jobs = getattr(self.model, "bureau_jobs", {})
+            if app_id.startswith("APP-FAIL-"):
+                jid = "bureau-fail"
+                jobs[jid] = {"job_id": jid, "status": "FAILED", "credit_score": 0}
+            else:
+                jid = "bureau-1"
+                jobs[jid] = {"job_id": jid, "status": "completed", "credit_score": 760}
+            self.model.bureau_jobs = jobs
+            self._send_json({"job_id": jid, "status": "PENDING"}, status=202)
+            return
+
         elif parsed.path == "/reset":
             self.model.reset()
+            self.model.external_collateral = None
+            self.model.bureau_jobs = {}
             referer = self.headers.get("Referer", "")
             redirect_target = "/dashboard" if "/dashboard" in referer else "/"
             self.send_response(303)
@@ -1469,13 +1504,15 @@ class LendingAppHandler(BaseHTTPRequestHandler):
         else:
             self._send_html("<h1>404 Not Found</h1>", status=404)
 
-    def _parse_body(self) -> Tuple[Dict[str, str], bool]:
+    def _parse_body(self, preserve_types: bool = False) -> Tuple[Dict[str, Any], bool]:
         length = int(self.headers.get("Content-Length", "0") or 0)
         raw = self.rfile.read(length).decode("utf-8") if length > 0 else ""
         is_json = "application/json" in self.headers.get("Content-Type", "")
         if is_json and raw:
             data = json.loads(raw)
-            return ({k: str(v) for k, v in data.items()} if isinstance(data, dict) else {}), True
+            if not isinstance(data, dict):
+                return {}, True
+            return (data if preserve_types else {k: str(v) for k, v in data.items()}), True
         return {k: v[0] for k, v in urllib.parse.parse_qs(raw).items()}, False
 
     def _reject_or_redirect(self, is_json: bool, loc: str, reason: str, status: int = 422) -> None:

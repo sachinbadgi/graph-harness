@@ -124,6 +124,40 @@
           "422": {"description": "CDM Ineligible Collateral"}
         }
       }
+    },
+    "/external/collateral": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "Seeded external collateral",
+            "content": {"application/json": {"schema": {"type": "object", "properties": {"asset_id": {"type": "string"}, "status": {"type": "string"}}}}}
+          },
+          "404": {"description": "External collateral not seeded"}
+        }
+      }
+    },
+    "/external/bureau/check": {
+      "post": {
+        "requestBody": {"content": {"application/json": {"schema": {"type": "object", "required": ["application_id", "requested_amount"], "properties": {"application_id": {"type": "string"}, "requested_amount": {"type": "number", "minimum": 1}}}}}},
+        "responses": {
+          "202": {
+            "description": "Bureau check queued",
+            "content": {"application/json": {"schema": {"type": "object", "properties": {"job_id": {"type": "string"}, "status": {"type": "string"}}}}}
+          },
+          "422": {"description": "Invalid bureau check payload"}
+        }
+      }
+    },
+    "/external/bureau/status/{job_id}": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "Bureau check completed",
+            "content": {"application/json": {"schema": {"type": "object", "properties": {"job_id": {"type": "string"}, "status": {"type": "string"}, "credit_score": {"type": "integer"}}}}}
+          },
+          "404": {"description": "Unknown bureau job"}
+        }
+      }
     }
   }
 }

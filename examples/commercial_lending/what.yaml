@@ -255,6 +255,37 @@ nodes:
     param: requested_amount_min
     on_fail: {expect_alert: "Collateral Ineligible"}
 
+  - id: Req_ExternalSeededCollateral
+    type: Requirement
+
+  - id: Req_AsyncBureauEnrichment
+    type: Requirement
+    factors:
+      application_id: ["APP-BUREAU-01", "APP-PRIME-99"]
+      requested_amount: [1.0, 50000.0, 250000.0]
+
+  - id: Rule_ExternalUnseededCollateral404
+    type: Rule
+
+  - id: Rule_BureauStatusUnknown404
+    type: Rule
+
+  - id: Req_BureauJobFailed
+    type: Requirement
+
+  - id: Rule_BureauRequestedAmountMin
+    type: Rule
+    field: requested_amount
+    op: ">="
+    param: requested_amount_min
+    on_fail: {expect_status: 422}
+
+  - id: Rule_BureauAppIdRequired
+    type: Rule
+    field: application_id
+    op: "non_empty"
+    on_fail: {expect_status: 422}
+
 edges:
   - source: CorporateLoan
     target: LoanDisbursementGate
@@ -707,3 +738,68 @@ bindings:
     policy: any_how
     invariant:
       expect_text: "Active Role"
+
+  - what_id: Req_ExternalSeededCollateral
+    how_targets: ["How_ApiExternalSeededCollateral"]
+    channel: api
+    policy: any_how
+    invariant:
+      expect_status: 200
+      assert_payload:
+        asset_id: "EXT-SOV-01"
+        status: "VERIFIED"
+
+  - what_id: Req_AsyncBureauEnrichment
+    how_targets: ["How_ApiBureauCheck", "How_AsyncBureauStatus", "How_ApiBureauStatus"]
+    channel: api
+    policy: any_how
+    invariant:
+      expect_status: 200
+      assert_payload:
+        job_id: "$string"
+        status: "completed"
+        credit_score: "$number"
+
+  - what_id: Rule_BureauRequestedAmountMin
+    how_targets: ["How_ApiBureauCheck"]
+    channel: api
+    policy: any_how
+    inputs:
+      application_id: "APP-BUREAU-OK"
+      requested_amount: 50000.0
+    invariant:
+      expect_status: 202
+
+  - what_id: Rule_BureauAppIdRequired
+    how_targets: ["How_ApiBureauCheck"]
+    channel: api
+    policy: any_how
+    inputs:
+      application_id: "APP-BUREAU-OK"
+      requested_amount: 50000.0
+    invariant:
+      expect_status: 202
+
+  - what_id: Rule_ExternalUnseededCollateral404
+    how_targets: ["How_ApiExternalUnseededCollateral404"]
+    channel: api
+    policy: any_how
+    invariant:
+      expect_status: 404
+
+  - what_id: Rule_BureauStatusUnknown404
+    how_targets: ["How_ApiBureauStatusUnknown404"]
+    channel: api
+    policy: any_how
+    invariant:
+      expect_status: 404
+
+  - what_id: Req_BureauJobFailed
+    how_targets: ["How_ApiState", "How_ApiBureauCheckFail", "How_ApiBureauStatusFailed"]
+    channel: api
+    policy: any_how
+    invariant:
+      expect_status: 200
+      assert_payload:
+        status: "FAILED"
+        credit_score: 0

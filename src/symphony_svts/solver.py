@@ -30,6 +30,11 @@ class TopologySkeleton:
         self.step_edges = step_edges or []
 
 
+def is_negative_edge(data: Dict[str, Any]) -> bool:
+    """Returns True when an edge represents a security barrier or negative constraint."""
+    return bool(data.get("negation") or str(data.get("relation", "")).startswith(("BLOCKED", "DENIED")))
+
+
 def sample_topologies(g: nx.DiGraph, role_type: str = "Role", max_skeletons: Optional[int] = None) -> List[TopologySkeleton]:
     """Samples all 6 canonical topology patterns, prioritizing PI/RBAC security barriers before max_skeletons truncation."""
     skeletons: List[TopologySkeleton] = []
@@ -43,8 +48,7 @@ def sample_topologies(g: nx.DiGraph, role_type: str = "Role", max_skeletons: Opt
     # 1. pi & RBAC 403 security barriers first (never starved by max_skeletons)
     for u, v in g.edges():
         data = g.get_edge_data(u, v, default={})
-        rel = data.get("relation", "")
-        if data.get("negation") or "invariant" in data or rel.startswith(("BLOCKED", "DENIED")):
+        if is_negative_edge(data) or "invariant" in data:
             skeletons.append(TopologySkeleton(TopologyPattern.PI, f"pi_{u}_{v}", [u, v], {(u, v)}, {"target": v, "blocked": True, **data}, steps([u, v]), step_edges([u, v])))
     skeletons.extend(synthesize_rbac_barriers(g, role_type=role_type))
     if max_skeletons is not None and len(skeletons) >= max_skeletons:
@@ -82,7 +86,7 @@ def sample_topologies(g: nx.DiGraph, role_type: str = "Role", max_skeletons: Opt
 
     # 3. 2i & ip: Convergent intersections
     for target in g.nodes():
-        preds = [p for p in g.predecessors(target) if not (g[p][target].get("negation") or str(g[p][target].get("relation", "")).startswith(("BLOCKED", "DENIED")))]
+        preds = [p for p in g.predecessors(target) if not is_negative_edge(g[p][target])]
         if len(preds) >= 2:
             for p1, p2 in combinations(preds, 2):
                 if max_skeletons is not None and len(skeletons) >= max_skeletons:

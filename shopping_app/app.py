@@ -22,6 +22,10 @@ DEFAULT_PRODUCTS: List[Dict[str, Any]] = [
     {"id": "kb-01", "name": "Mechanical Keyboard", "price": 120.0},
     {"id": "hub-02", "name": "USB-C Hub", "price": 45.0},
     {"id": "mat-03", "name": "Desk Mat", "price": 30.0},
+    {"id": "ms-04", "name": "Wireless Mouse", "price": 59.0},
+    {"id": "hd-05", "name": "Noise-Cancelling Headset", "price": 199.0},
+    {"id": "st-06", "name": "Laptop Stand", "price": 39.0},
+    {"id": "lp-07", "name": "Monitor Light Bar", "price": 65.0},
 ]
 
 

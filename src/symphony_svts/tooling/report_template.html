@@ -1,0 +1,678 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>{{ spec.domain }} — SVTS Business Review Dashboard</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --bg: #f8fafc; --surface: #ffffff; --surface-2: #f1f5f9;
+      --text: #0f172a; --muted: #475569; --border: #e2e8f0;
+      --ok: #15803d; --ok-bg: #dcfce7;
+      --warn: #b45309; --warn-bg: #fef3c7;
+      --bad: #b91c1c; --bad-bg: #fee2e2;
+      --accent: #1d4ed8; --accent-bg: #dbeafe;
+      --col-what: #6366f1; --col-role: #0891b2; --col-ui: #0d9488; --col-api: #d97706; --col-test: #16a34a;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #0b1120; --surface: #111827; --surface-2: #1e293b;
+        --text: #f1f5f9; --muted: #94a3b8; --border: #334155;
+        --ok: #4ade80; --ok-bg: #052e16;
+        --warn: #fbbf24; --warn-bg: #451a03;
+        --bad: #f87171; --bad-bg: #450a0a;
+        --accent: #60a5fa; --accent-bg: #172554;
+      }
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; background: var(--bg); color: var(--text); line-height: 1.5; }
+    .wrap { max-width: 1440px; margin: 0 auto; padding: 24px 20px 48px; }
+    header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 12px; margin-bottom: 20px; border-bottom: 1px solid var(--border); padding-bottom: 14px; }
+    h1 { margin: 0; font-size: 1.5rem; }
+    .subtitle { color: var(--muted); font-size: 0.88rem; }
+    .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; margin-bottom: 24px; }
+    .kpi { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px; }
+    .kpi-label { font-size: 0.76rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+    .kpi-val { font-size: 1.35rem; font-weight: 700; margin-top: 4px; }
+    .kpi.ok .kpi-val { color: var(--ok); }
+    .kpi.bad .kpi-val { color: var(--bad); }
+    .tabs { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
+    .tab-btn, .btn-sm { background: var(--surface); color: var(--text); border: 1px solid var(--border); border-radius: 8px; padding: 8px 14px; cursor: pointer; font-weight: 600; font-size: 0.88rem; }
+    .btn-sm { padding: 5px 10px; font-size: 0.8rem; border-radius: 6px; }
+    .tab-btn[aria-selected="true"] { background: var(--accent); color: #fff; border-color: var(--accent); }
+    .panel { display: none; }
+    .panel.active { display: block; }
+    .card { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 16px; margin-bottom: 16px; }
+    .toolbar { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 12px; align-items: center; }
+    input[type="search"], select { background: var(--surface); color: var(--text); border: 1px solid var(--border); border-radius: 6px; padding: 7px 10px; font-size: 0.9rem; }
+    input[type="search"] { flex: 1; min-width: 220px; }
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
+    th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--border); vertical-align: top; }
+    th { background: var(--surface-2); font-weight: 600; position: sticky; top: 0; }
+    .badge { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 0.74rem; font-weight: 600; }
+    .b-ok { background: var(--ok-bg); color: var(--ok); }
+    .b-warn { background: var(--warn-bg); color: var(--warn); }
+    .b-bad { background: var(--bad-bg); color: var(--bad); }
+    .b-info { background: var(--accent-bg); color: var(--accent); }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.8rem; }
+    details summary { cursor: pointer; color: var(--accent); font-weight: 600; font-size: 0.84rem; }
+    ul.clean, ol.clean { margin: 6px 0 0; padding-left: 18px; }
+    .empty { color: var(--muted); font-style: italic; padding: 12px 0; }
+
+    /* Feature Swimlanes (Rows) x Layer Columns */
+    .swim-wrap { overflow-x: auto; }
+    .swim-stage { position: relative; min-width: 980px; display: flex; flex-direction: column; gap: 12px; }
+    .swim-svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 3; }
+    .col-headers { display: grid; gap: 10px; padding: 0 12px; position: sticky; top: 0; z-index: 4; }
+    .col-hdr { background: var(--surface-2); border: 1px solid var(--border); border-top: 3px solid var(--accent); border-radius: 8px; padding: 8px 10px; font-weight: 700; font-size: 0.8rem; text-align: center; }
+    .col-hdr[data-col^="what:"] { border-top-color: var(--col-what); }
+    .col-hdr[data-col="role"] { border-top-color: var(--col-role); }
+    .col-hdr[data-col="ui"] { border-top-color: var(--col-ui); }
+    .col-hdr[data-col="api"] { border-top-color: var(--col-api); }
+    .col-hdr[data-col="test"] { border-top-color: var(--col-test); }
+    .feat-lane { position: relative; z-index: 2; border: 1px solid var(--border); border-radius: 10px; background: var(--surface-2); padding: 10px 12px; }
+    .feat-hdr { display: flex; justify-content: space-between; align-items: center; cursor: pointer; user-select: none; font-weight: 700; font-size: 0.94rem; }
+    .feat-cols { display: grid; gap: 10px; margin-top: 10px; align-items: start; }
+    .feat-lane.collapsed .feat-cols { display: none; }
+    .col-cell { display: flex; flex-direction: column; gap: 8px; min-height: 36px; background: var(--surface); border: 1px dashed var(--border); border-radius: 8px; padding: 8px; }
+    .node-card { background: var(--surface); border: 1px solid var(--border); border-radius: 7px; padding: 7px 9px; cursor: pointer; transition: opacity 0.15s, border-color 0.15s, box-shadow 0.15s; }
+    .node-card:hover { border-color: var(--accent); }
+    .node-card.selected { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-bg); }
+    .node-card.linked { border-color: var(--ok); box-shadow: 0 0 0 2px var(--ok-bg); }
+    .node-card.dimmed { opacity: 0.28; }
+    .node-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 4px; }
+    .node-title { font-weight: 600; font-size: 0.82rem; word-break: break-word; }
+    .node-sub { font-size: 0.72rem; color: var(--muted); word-break: break-word; }
+    .node-body { display: none; margin-top: 7px; padding-top: 7px; border-top: 1px dashed var(--border); font-size: 0.76rem; }
+    .node-card.expanded .node-body { display: block; }
+    .link-chip { display: inline-block; margin: 2px 3px 0 0; padding: 2px 6px; border-radius: 5px; background: var(--surface-2); border: 1px solid var(--border); font-size: 0.7rem; cursor: pointer; }
+    .link-chip:hover { border-color: var(--accent); color: var(--accent); }
+    .legend { display: flex; flex-wrap: wrap; gap: 14px; font-size: 0.78rem; color: var(--muted); margin-bottom: 10px; align-items: center; }
+    .leg-item { display: inline-flex; align-items: center; gap: 5px; }
+    .leg-line { width: 22px; height: 0; border-top: 2.5px solid; display: inline-block; }
+  </style>
+</head>
+<body>
+{% set kpis = [
+  ("Binding Satisfaction", cov.binding_satisfaction),
+  ("How Nodes", cov.how_node_coverage),
+  ("How Edges", cov.how_edge_coverage),
+  ("RBAC Matrix", cov.rbac_matrix_coverage),
+  ("Auth Matrix", cov.auth_matrix_coverage),
+  ("State Matrix", cov.state_matrix_coverage),
+  ("UI Depth", cov.ui_depth_coverage),
+  ("Boundary Rules", cov.boundary_coverage)
+] %}
+{% set roles = spec.nodes | selectattr("type", "equalto", "Role") | list %}
+{% set restricted = spec.nodes | selectattr("allowed_roles", "defined") | selectattr("allowed_roles") | list %}
+{% set lc = spec.lifecycle or {} %}
+{% set lc_states = lc.get("states", []) %}
+{% set lc_trans = lc.get("transitions", {}) %}
+<div class="wrap">
+  <header>
+    <div>
+      <h1>{{ spec.domain }} — Business Review Dashboard</h1>
+      <div class="subtitle">{{ what_nodes|length }} Requirements &amp; Rules &bull; {{ spec.bindings|length }} Bindings &bull; {{ tests|length }} Synthesized Tests</div>
+    </div>
+    <span class="badge {{ 'b-ok' if not cov.todo_items and cov.binding_satisfaction == 1.0 and cov.rbac_matrix_coverage == 1.0 else 'b-warn' }}">
+      {{ 'Sign-Off Ready' if not cov.todo_items and cov.binding_satisfaction == 1.0 and cov.rbac_matrix_coverage == 1.0 else 'Action Items Remaining' }}
+    </span>
+  </header>
+
+  <section class="kpi-grid" aria-label="Coverage Gates">
+    {% for label, val in kpis %}
+    <div class="kpi {{ 'ok' if val == 1.0 else 'bad' }}">
+      <div class="kpi-label">{{ label }}</div>
+      <div class="kpi-val">{{ "%.1f%%"|format(val * 100) }}</div>
+    </div>
+    {% endfor %}
+  </section>
+
+  {% if cov.todo_items %}
+  <section class="card" aria-label="Product Owner Review TODOs">
+    <h2 style="margin-top:0;font-size:1.05rem;">Product Owner &amp; BA Review TODOs ({{ cov.todo_items|length }})</h2>
+    <ul class="clean">
+      {% for t in cov.todo_items %}
+      <li><span class="badge b-warn">TODO</span> {{ t }}</li>
+      {% endfor %}
+    </ul>
+  </section>
+  {% endif %}
+
+  {% if diagnostics %}
+  <section class="card" aria-label="Failure Root-Cause Diagnostics">
+    <h2 style="margin-top:0;font-size:1.05rem;color:var(--bad);">Failure Root-Cause Isolation (Min-Cut)</h2>
+    <ul class="clean">
+      {% for fn, d in diagnostics.items() %}
+      <li><strong>{{ fn }}</strong>: critical edges <span class="mono">{{ d.critical_edges }}</span> &rarr; isolated {{ d.isolated_nodes|length }} downstream node(s)</li>
+      {% endfor %}
+    </ul>
+  </section>
+  {% endif %}
+
+  <div class="tabs" role="tablist">
+    <button class="tab-btn" role="tab" aria-selected="true" data-tab="swim">Feature Swimlanes</button>
+    <button class="tab-btn" role="tab" aria-selected="false" data-tab="reqs">Requirements &amp; Rules ({{ what_nodes|length }})</button>
+    <button class="tab-btn" role="tab" aria-selected="false" data-tab="rbac">RBAC &amp; Auth Matrix ({{ roles|length * restricted|length }})</button>
+    <button class="tab-btn" role="tab" aria-selected="false" data-tab="state">Lifecycle Guards</button>
+    <button class="tab-btn" role="tab" aria-selected="false" data-tab="tests">Test Journeys ({{ tests|length }})</button>
+  </div>
+
+  <section id="tab-swim" class="panel active card">
+    <div class="toolbar">
+      <input type="search" id="swim-search" placeholder="Filter by feature, requirement, role, endpoint, or test..." aria-label="Search swimlane nodes" />
+      <select id="swim-link-mode" aria-label="Link display mode">
+        <option value="what_bind">Links: What Graph + Bindings</option>
+        <option value="all_edges">Links: All Graph Edges</option>
+        <option value="selected">Links: Selection Only</option>
+      </select>
+      <button type="button" class="btn-sm" id="swim-expand-all">Expand All Nodes</button>
+      <button type="button" class="btn-sm" id="swim-collapse-all">Collapse All Nodes</button>
+      <button type="button" class="btn-sm" id="swim-clear">Clear Selection</button>
+    </div>
+    <div class="legend">
+      <span class="leg-item"><span class="leg-line" style="border-color:#7c3aed;"></span>What &rarr; What (REQUIRES / ENFORCES / CONTRASTS)</span>
+      <span class="leg-item"><span class="leg-line" style="border-color:#2563eb;border-top-style:dashed;"></span>What &rarr; How (Binding)</span>
+      <span class="leg-item"><span class="leg-line" style="border-color:#d97706;"></span>How &rarr; How (Transition / Guard)</span>
+      <span class="leg-item"><span class="leg-line" style="border-color:#16a34a;"></span>Verified By Test</span>
+    </div>
+    <div class="swim-wrap">
+      <div class="swim-stage" id="swim-stage">
+        <svg class="swim-svg" id="swim-svg" aria-hidden="true"></svg>
+        <div class="col-headers" id="col-headers"></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="tab-reqs" class="panel card">
+    <div class="toolbar">
+      <input type="search" id="req-search" placeholder="Filter by requirement, rule, standard, or expected outcome..." aria-label="Filter requirements" />
+      <select id="req-channel" aria-label="Filter by channel">
+        <option value="">All Channels</option>
+        <option value="api">API</option>
+        <option value="ui">UI</option>
+        <option value="hybrid">Hybrid</option>
+      </select>
+      <select id="req-status" aria-label="Filter by verification status">
+        <option value="">All Statuses</option>
+        <option value="Verified">Verified</option>
+        <option value="Unbound">Unbound / Gap</option>
+      </select>
+    </div>
+    <div class="table-wrap">
+      <table id="req-table">
+        <thead>
+          <tr><th>Requirement / Rule</th><th>Standard</th><th>Channel</th><th>Inputs &amp; Expected Outcome</th><th>Verified By</th></tr>
+        </thead>
+        <tbody>
+          {% for nid, d in what_nodes %}
+          {% set wbs = spec.bindings | selectattr("what_id", "equalto", nid) | list %}
+          {% set wtests = b_tests.get(nid, []) %}
+          {% set wch = (wbs | map(attribute="channel") | unique | sort | join(",")) or "unbound" %}
+          {% set wst = "Verified" if wtests else "Unbound" %}
+          <tr data-channel="{{ wch }}" data-status="{{ wst }}">
+            <td>
+              <strong>{{ d.get("title") or nid }}</strong>
+              {% if d.get("story_id") %}<span class="badge b-info">{{ d.get("story_id") }}</span>{% endif %}
+              <div class="subtitle mono">{{ nid }} ({{ d.get("type", "") }})</div>
+              {% if d.get("description") %}<div class="subtitle">{{ d.get("description") }}</div>{% endif %}
+            </td>
+            <td>{% if d.get("standard") or d.get("standard_ref") %}<span class="badge b-info">{{ d.get("standard") or d.get("standard_ref") }}</span>{% else %}<span class="subtitle">—</span>{% endif %}</td>
+            <td><span class="badge b-info">{{ wch|upper }}</span></td>
+            <td>
+              {% for b in wbs %}
+                {% if b.inputs %}<div class="mono">Inputs: {{ b.inputs }}</div>{% endif %}
+                {% if b.invariant %}
+                  <div>
+                    {% if b.invariant.get("expect_status") %}HTTP {{ b.invariant.get("expect_status") }}; {% endif %}
+                    {% if b.invariant.get("expect_alert") %}Alert: {{ b.invariant.get("expect_alert") }}; {% endif %}
+                    {% if b.invariant.get("expect_text") %}Text: {{ b.invariant.get("expect_text") }}; {% endif %}
+                    {% if b.invariant.get("assert_payload") %}Payload: {{ b.invariant.get("assert_payload") }}{% endif %}
+                  </div>
+                {% else %}<div>Path succeeds</div>{% endif %}
+              {% else %}<span class="subtitle">—</span>{% endfor %}
+            </td>
+            <td>
+              <span class="badge {{ 'b-ok' if wst == 'Verified' else 'b-bad' }}">{{ wst }}</span>
+              {% if wtests %}
+              <details>
+                <summary>{{ wtests|length }} test(s)</summary>
+                <ul class="clean mono">{% for t in wtests %}<li>{{ t }}</li>{% endfor %}</ul>
+              </details>
+              {% endif %}
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section id="tab-rbac" class="panel card">
+    {% if roles and restricted %}
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Role</th><th>Restricted Endpoint</th><th>Policy</th><th>Verification</th></tr></thead>
+        <tbody>
+          {% for role_n in roles %}
+          {% set rname = role_n.get("role") or role_n["id"] %}
+          {% for ep in restricted %}
+          {% set allowed = (rname|upper) in (ep.get("allowed_roles", []) | map("upper") | list) %}
+          {% set is_gap = [rname, ep["id"]] in cov.rbac_gaps %}
+          <tr>
+            <td><strong>{{ rname }}</strong></td>
+            <td class="mono">{{ ep["id"] }}</td>
+            <td><span class="badge {{ 'b-ok' if allowed else 'b-warn' }}">{{ 'Allowed' if allowed else 'Blocked (403)' }}</span></td>
+            <td><span class="badge {{ 'b-bad' if is_gap else 'b-ok' }}">{{ 'Gap' if is_gap else 'Covered' }}</span></td>
+          </tr>
+          {% endfor %}
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}<div class="empty">No role-restricted endpoints declared in this specification.</div>{% endif %}
+  </section>
+
+  <section id="tab-state" class="panel card">
+    {% if lc_states and lc_trans %}
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>State</th><th>Transition / Action</th><th>Expected Guard</th><th>Verification</th></tr></thead>
+        <tbody>
+          {% for act, tr in lc_trans.items() %}
+          {% for st in lc_states %}
+          {% if st != tr.get("from") %}
+          {% set is_gap = [st, act] in cov.state_gaps %}
+          <tr>
+            <td><strong>{{ st }}</strong></td>
+            <td class="mono">{{ act }}</td>
+            <td>HTTP 409 Conflict</td>
+            <td><span class="badge {{ 'b-bad' if is_gap else 'b-ok' }}">{{ 'Gap' if is_gap else 'Guarded' }}</span></td>
+          </tr>
+          {% endif %}
+          {% endfor %}
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}<div class="empty">No lifecycle state machine declared in this specification.</div>{% endif %}
+  </section>
+
+  <section id="tab-tests" class="panel card">
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Generated Test</th><th>Pattern</th><th>Journey (Given &rarr; When &rarr; Then)</th></tr></thead>
+        <tbody>
+          {% for r in tests %}
+          <tr>
+            <td class="mono">{{ r.test }}</td>
+            <td><span class="badge b-info">{{ r.topology }}</span></td>
+            <td>
+              <div class="mono">{% for p in r.path %}{{ p }}{% if not loop.last %} -> {% endif %}{% endfor %}</div>
+              {% if r.steps %}
+              <details>
+                <summary>Scenario Steps ({{ r.steps|length }})</summary>
+                <ol class="clean">
+                  {% for n in r.steps %}
+                  <li>
+                    {% if n.get("type") == "Role" %}Act as <strong>{{ n.get("role") or n["id"] }}</strong>
+                    {% elif n.get("type") in ("Endpoint", "ApiEndpointState") %}<span class="mono">{{ n.get("method", "get")|upper }} {{ n.get("endpoint", n["id"]) }}</span>
+                    {% else %}UI <strong>{{ n["id"] }}</strong> ({{ n.get("click") or n.get("click_link") or n.get("route") or "interact" }}){% endif %}
+                  </li>
+                  {% endfor %}
+                </ol>
+              </details>
+              {% endif %}
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+</div>
+<script id="svts-graph-data" type="application/json">
+{
+  "nodes": {{ spec.nodes | tojson }},
+  "edges": {{ spec.edges | tojson }},
+  "whatIds": [{% for nid, _ in what_nodes %}{{ nid | tojson }}{% if not loop.last %},{% endif %}{% endfor %}],
+  "bindings": [
+    {% for b in spec.bindings %}
+    {"what_id": {{ b.what_id | tojson }}, "how_targets": {{ b.how_targets | tojson }}, "channel": {{ b.channel | tojson }}, "policy": {{ b.policy | tojson }}, "inputs": {{ (b.inputs or {}) | tojson }}, "invariant": {{ (b.invariant or {}) | tojson }} }{% if not loop.last %},{% endif %}
+    {% endfor %}
+  ],
+  "bTests": {{ b_tests | tojson }},
+  "tests": [
+    {% for r in tests %}
+    {"test": {{ r.test | tojson }}, "topology": {{ r.topology | tojson }}, "path": {{ r.path | tojson }} }{% if not loop.last %},{% endif %}
+    {% endfor %}
+  ]
+}
+</script>
+<script>
+(function () {
+  const btns = document.querySelectorAll(".tab-btn");
+  const panels = document.querySelectorAll(".panel");
+  btns.forEach((b) => b.addEventListener("click", () => {
+    btns.forEach((x) => x.setAttribute("aria-selected", String(x === b)));
+    panels.forEach((p) => p.classList.toggle("active", p.id === "tab-" + b.dataset.tab));
+    if (b.dataset.tab === "swim") requestAnimationFrame(drawLinks);
+  }));
+  const q = document.getElementById("req-search");
+  const ch = document.getElementById("req-channel");
+  const st = document.getElementById("req-status");
+  const rows = Array.from(document.querySelectorAll("#req-table tbody tr"));
+  function filterReqs() {
+    const term = (q.value || "").toLowerCase(), c = ch.value, s = st.value;
+    rows.forEach((r) => {
+      const ok = (!term || r.textContent.toLowerCase().includes(term))
+        && (!c || r.dataset.channel.split(",").includes(c))
+        && (!s || r.dataset.status === s);
+      r.style.display = ok ? "" : "none";
+    });
+  }
+  [q, ch, st].forEach((el) => el && el.addEventListener("input", filterReqs));
+
+  const data = JSON.parse(document.getElementById("svts-graph-data").textContent);
+  const whatSet = new Set(data.whatIds);
+  const whatOrder = ["ServiceDomain", "BusinessEntity", "ReferenceData", "Requirement", "Rule", "EligibilityRule", "AlertBarrier", "ControlRecord", "ConvergenceGate", "ContractEvent", "ContractState"];
+  const presentWhatTypes = Array.from(new Set(data.nodes.filter((n) => whatSet.has(n.id)).map((n) => n.type || "Requirement")))
+    .sort((a, b) => (whatOrder.indexOf(a) === -1 ? 99 : whatOrder.indexOf(a)) - (whatOrder.indexOf(b) === -1 ? 99 : whatOrder.indexOf(b)) || a.localeCompare(b));
+  const colDefs = [
+    ...presentWhatTypes.map((wt) => ({ key: "what:" + wt, label: "What · " + wt })),
+    { key: "role", label: "How · Roles (Who)" },
+    { key: "ui", label: "How · UI Screens" },
+    { key: "api", label: "How · APIs & Services" },
+    { key: "test", label: "Output · Verified Tests" }
+  ];
+  const cols = colDefs.map((c) => c.key);
+  const colTemplate = "repeat(" + colDefs.length + ", minmax(175px, 1fr))";
+  const colHdrs = document.getElementById("col-headers");
+  colHdrs.style.gridTemplateColumns = colTemplate;
+  colDefs.forEach((c) => {
+    const d = document.createElement("div");
+    d.className = "col-hdr";
+    d.dataset.col = c.key;
+    d.textContent = c.label;
+    colHdrs.appendChild(d);
+  });
+  const nodeById = new Map(data.nodes.map((n) => [n.id, n]));
+  const titleCase = (s) => s ? s.charAt(0).toUpperCase() + s.slice(1) : "General";
+
+  function colOf(n) {
+    if (whatSet.has(n.id)) return "what:" + (n.type || "Requirement");
+    const t = n.type || "";
+    if (t === "Role" || t === "AuthSessionState") return "role";
+    if (t === "ViewState" || t === "ScreenState" || t === "ModalState") return "ui";
+    return "api";
+  }
+
+  function rawFeature(n) {
+    if (n.feature) return String(n.feature);
+    if (colOf(n) === "role") return "Actors & Access Control";
+    const path = n.endpoint || n.route || n.intercept_url || n.poll_endpoint || "";
+    const seg = path.replace(/^\/+|https?:\/\/[^/]+\/?/g, "").split("/").filter((x) => x && !x.startsWith("{") && x !== "api")[0];
+    if (seg) return titleCase(seg.replace(/[_-]/g, " "));
+    const clean = n.id.replace(/^(How_Api|How_Ui|How_|Req_|Rule_|Gate_|Api_|Ui_)/, "");
+    const tok = clean.split(/(?=[A-Z])|_/)[0];
+    return titleCase(tok || "General");
+  }
+
+  const featureOf = new Map();
+  data.nodes.forEach((n) => { if (!colOf(n).startsWith("what:")) featureOf.set(n.id, rawFeature(n)); });
+  data.bindings.forEach((b) => {
+    if (!featureOf.has(b.what_id) && (b.how_targets || []).length) {
+      const counts = {};
+      b.how_targets.forEach((t) => { const f = featureOf.get(t); if (f) counts[f] = (counts[f] || 0) + 1; });
+      const best = Object.entries(counts).sort((a, z) => z[1] - a[1])[0];
+      if (best) featureOf.set(b.what_id, best[0]);
+    }
+  });
+  data.nodes.forEach((n) => { if (!featureOf.has(n.id)) featureOf.set(n.id, rawFeature(n)); });
+  data.tests.forEach((t) => {
+    const p = (t.path || []).slice().reverse().find((id) => featureOf.has(id) && colOf(nodeById.get(id) || {}) !== "role");
+    featureOf.set(t.test, p ? featureOf.get(p) : "General");
+  });
+
+  const linkList = [];
+  const adj = new Map();
+  const addLink = (a, b, rel, kind) => {
+    if (!a || !b || a === b) return;
+    if (!adj.has(a)) adj.set(a, []);
+    if (!adj.has(b)) adj.set(b, []);
+    if (!adj.get(a).some((x) => x.id === b && x.rel === rel)) {
+      adj.get(a).push({ id: b, rel, dir: "out", kind });
+      linkList.push({ src: a, dst: b, rel, kind });
+    }
+    if (!adj.get(b).some((x) => x.id === a && x.rel === rel)) adj.get(b).push({ id: a, rel, dir: "in", kind });
+  };
+  data.edges.forEach((e) => {
+    const kind = (whatSet.has(e.source) || whatSet.has(e.target)) ? "what" : "how";
+    addLink(e.source, e.target, e.relation || "TRANSITIONS_TO", kind);
+  });
+  data.bindings.forEach((b) => {
+    (b.how_targets || []).forEach((t) => addLink(b.what_id, t, "BINDS (" + b.channel + ")", "bind"));
+    (data.bTests[b.what_id] || []).forEach((tid) => addLink(b.what_id, tid, "VERIFIES", "test"));
+  });
+  data.tests.forEach((t) => (t.path || []).forEach((nid) => addLink(nid, t.test, "TESTED_BY", "test")));
+
+  const allNodes = [
+    ...data.nodes.map((n) => ({ ...n, _col: colOf(n), _feat: featureOf.get(n.id), _label: n.title || n.role || n.id })),
+    ...data.tests.map((t) => ({ id: t.test, type: t.topology.toUpperCase(), _col: "test", _feat: featureOf.get(t.test), _label: t.test }))
+  ];
+  const featNames = Array.from(new Set(allNodes.map((n) => n._feat))).sort((a, b) => a === "Actors & Access Control" ? -1 : b === "Actors & Access Control" ? 1 : a.localeCompare(b));
+
+  const stage = document.getElementById("swim-stage");
+  const svg = document.getElementById("swim-svg");
+  const cardById = new Map();
+
+  featNames.forEach((fname) => {
+    const fnodes = allNodes.filter((n) => n._feat === fname);
+    const lane = document.createElement("div");
+    lane.className = "feat-lane";
+    const hdr = document.createElement("div");
+    hdr.className = "feat-hdr";
+    const tSpan = document.createElement("span");
+    tSpan.textContent = "Feature: " + fname + " (" + fnodes.length + " items)";
+    const tog = document.createElement("span");
+    tog.className = "node-sub";
+    tog.textContent = "Collapse";
+    hdr.append(tSpan, tog);
+    hdr.addEventListener("click", () => {
+      lane.classList.toggle("collapsed");
+      tog.textContent = lane.classList.contains("collapsed") ? "Expand" : "Collapse";
+      requestAnimationFrame(drawLinks);
+    });
+
+    const grid = document.createElement("div");
+    grid.className = "feat-cols";
+    grid.style.gridTemplateColumns = colTemplate;
+    cols.forEach((cName) => {
+      const cell = document.createElement("div");
+      cell.className = "col-cell";
+      fnodes.filter((n) => n._col === cName).forEach((n) => {
+        const card = document.createElement("div");
+        card.className = "node-card";
+        card.dataset.id = n.id;
+        const top = document.createElement("div");
+        top.className = "node-top";
+        const left = document.createElement("div");
+        const tEl = document.createElement("div");
+        tEl.className = "node-title";
+        tEl.textContent = n._label;
+        const sEl = document.createElement("div");
+        sEl.className = "node-sub mono";
+        sEl.textContent = n.id !== n._label ? n.id + " · " + (n.type || "") : (n.type || "");
+        left.append(tEl, sEl);
+        const links = adj.get(n.id) || [];
+        const cnt = document.createElement("span");
+        cnt.className = "badge b-info";
+        cnt.textContent = links.length + "";
+        cnt.title = links.length + " linked node(s)";
+        top.append(left, cnt);
+
+        const body = document.createElement("div");
+        body.className = "node-body";
+        const meta = [];
+        if (n.standard || n.standard_ref) meta.push("Standard: " + (n.standard || n.standard_ref));
+        if (n.endpoint) meta.push((n.method || "get").toUpperCase() + " " + n.endpoint);
+        if (n.route) meta.push("Route: " + n.route);
+        if (n.description) meta.push(n.description);
+        if (meta.length) {
+          const mEl = document.createElement("div");
+          mEl.className = "node-sub";
+          mEl.style.marginBottom = "5px";
+          mEl.textContent = meta.join(" · ");
+          body.appendChild(mEl);
+        }
+        if (links.length) {
+          const lTitle = document.createElement("div");
+          lTitle.textContent = "Linked Nodes:";
+          lTitle.style.fontWeight = "600";
+          body.appendChild(lTitle);
+          links.forEach((lk) => {
+            const chip = document.createElement("span");
+            chip.className = "link-chip mono";
+            chip.textContent = (lk.dir === "out" ? "→ " : "← ") + lk.id;
+            chip.title = lk.rel;
+            chip.addEventListener("click", (ev) => {
+              ev.stopPropagation();
+              selectNode(lk.id, true);
+            });
+            body.appendChild(chip);
+          });
+        }
+        card.append(top, body);
+        card.addEventListener("click", () => selectNode(n.id, false));
+        cell.appendChild(card);
+        cardById.set(n.id, card);
+      });
+      grid.appendChild(cell);
+    });
+    lane.append(hdr, grid);
+    stage.appendChild(lane);
+  });
+
+  let activeId = null;
+  function selectNode(id, forceExpand) {
+    const card = cardById.get(id);
+    if (!card) return;
+    if (activeId === id && !forceExpand) {
+      card.classList.toggle("expanded");
+      requestAnimationFrame(drawLinks);
+      return;
+    }
+    activeId = id;
+    card.classList.add("expanded");
+    const lane = card.closest(".feat-lane");
+    if (lane && lane.classList.contains("collapsed")) lane.classList.remove("collapsed");
+    const nbrs = new Set((adj.get(id) || []).map((x) => x.id));
+    cardById.forEach((c, cid) => {
+      c.classList.toggle("selected", cid === id);
+      c.classList.toggle("linked", nbrs.has(cid));
+      c.classList.toggle("dimmed", cid !== id && !nbrs.has(cid));
+    });
+    if (forceExpand) card.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    requestAnimationFrame(drawLinks);
+  }
+
+  const linkModeEl = document.getElementById("swim-link-mode");
+  const linkColor = { what: "#7c3aed", bind: "#2563eb", how: "#d97706", test: "#16a34a" };
+
+  function drawLinks() {
+    while (svg.firstChild) svg.removeChild(svg.firstChild);
+    const w = stage.scrollWidth, h = stage.scrollHeight;
+    svg.setAttribute("viewBox", `0 0 ${w} ${h}`);
+    svg.style.width = w + "px";
+    svg.style.height = h + "px";
+
+    const defs = document.createElementNS("http://www.w3.org/2000/svg", "defs");
+    Object.entries(linkColor).forEach(([k, col]) => {
+      const m = document.createElementNS("http://www.w3.org/2000/svg", "marker");
+      m.setAttribute("id", "arr-" + k);
+      m.setAttribute("viewBox", "0 0 10 10");
+      m.setAttribute("refX", "8");
+      m.setAttribute("refY", "5");
+      m.setAttribute("markerWidth", "6");
+      m.setAttribute("markerHeight", "6");
+      m.setAttribute("orient", "auto-start-reverse");
+      const p = document.createElementNS("http://www.w3.org/2000/svg", "path");
+      p.setAttribute("d", "M 0 1 L 10 5 L 0 9 z");
+      p.setAttribute("fill", col);
+      m.appendChild(p);
+      defs.appendChild(m);
+    });
+    svg.appendChild(defs);
+
+    const mode = linkModeEl ? linkModeEl.value : "what_bind";
+    if (mode === "selected" && !activeId) return;
+    const sRect = stage.getBoundingClientRect();
+
+    linkList.forEach((lk) => {
+      const isActive = activeId && (lk.src === activeId || lk.dst === activeId);
+      if (mode === "selected" && !isActive) return;
+      if (!isActive) {
+        if (mode === "what_bind" && lk.kind !== "what" && lk.kind !== "bind") return;
+        if (mode === "all_edges" && lk.kind === "test") return;
+      }
+      const src = cardById.get(lk.src), dst = cardById.get(lk.dst);
+      if (!src || !dst || src.offsetParent === null || dst.offsetParent === null) return;
+      const r1 = src.getBoundingClientRect(), r2 = dst.getBoundingClientRect();
+      const x1 = r1.left - sRect.left + (r2.left >= r1.left ? r1.width : 0);
+      const y1 = r1.top - sRect.top + r1.height / 2;
+      const x2 = r2.left - sRect.left + (r2.left >= r1.left ? 0 : r2.width);
+      const y2 = r2.top - sRect.top + r2.height / 2;
+      const dx = Math.max(40, Math.abs(x2 - x1) * 0.45);
+      const c1x = r2.left >= r1.left ? x1 + dx : x1 - dx;
+      const c2x = r2.left >= r1.left ? x2 - dx : x2 + dx;
+      const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+      path.setAttribute("d", `M ${x1} ${y1} C ${c1x} ${y1}, ${c2x} ${y2}, ${x2} ${y2}`);
+      path.setAttribute("fill", "none");
+      path.setAttribute("stroke", linkColor[lk.kind] || "#2563eb");
+      path.setAttribute("stroke-width", isActive ? "2.4" : "1.5");
+      path.setAttribute("stroke-opacity", isActive ? "0.92" : (activeId ? "0.14" : "0.45"));
+      if (lk.kind === "bind") path.setAttribute("stroke-dasharray", "5 3");
+      path.setAttribute("marker-end", `url(#arr-${lk.kind})`);
+      const title = document.createElementNS("http://www.w3.org/2000/svg", "title");
+      title.textContent = `${lk.src} —[${lk.rel}]→ ${lk.dst}`;
+      path.appendChild(title);
+      svg.appendChild(path);
+    });
+  }
+
+  if (linkModeEl) linkModeEl.addEventListener("change", () => requestAnimationFrame(drawLinks));
+  requestAnimationFrame(drawLinks);
+
+  document.getElementById("swim-expand-all").addEventListener("click", () => {
+    cardById.forEach((c) => c.classList.add("expanded"));
+    requestAnimationFrame(drawLinks);
+  });
+  document.getElementById("swim-collapse-all").addEventListener("click", () => {
+    cardById.forEach((c) => c.classList.remove("expanded"));
+    requestAnimationFrame(drawLinks);
+  });
+  document.getElementById("swim-clear").addEventListener("click", () => {
+    activeId = null;
+    cardById.forEach((c) => c.classList.remove("selected", "linked", "dimmed"));
+    drawLinks();
+  });
+  document.getElementById("swim-search").addEventListener("input", (e) => {
+    const term = (e.target.value || "").toLowerCase();
+    document.querySelectorAll(".feat-lane").forEach((lane) => {
+      let visible = 0;
+      lane.querySelectorAll(".node-card").forEach((c) => {
+        const match = !term || c.textContent.toLowerCase().includes(term) || lane.querySelector(".feat-hdr").textContent.toLowerCase().includes(term);
+        c.style.display = match ? "" : "none";
+        if (match) visible++;
+      });
+      lane.style.display = (!term || visible > 0) ? "" : "none";
+    });
+    requestAnimationFrame(drawLinks);
+  });
+  window.addEventListener("resize", () => requestAnimationFrame(drawLinks));
+})();
+</script>
+</body>
+</html>

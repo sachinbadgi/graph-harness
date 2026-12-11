@@ -292,3 +292,146 @@ def test_cli_generate_subcommand(tmp_path):
     out_dir = tmp_path / "gen"
     assert main(["generate", str(spec_file), "--out", str(out_dir)]) == 0
     assert list(out_dir.glob("test_svts_*.py"))
+
+
+def test_po_ba_review_dashboard_html(tmp_path):
+    from symphony_svts.solver import TopologyPattern, TopologySkeleton
+    from symphony_svts.tooling.report import write_svts_report
+
+    spec = DomainSpec(
+        domain="ReviewApp<script>",
+        lifecycle={"states": ["DRAFT", "APPROVED"], "transitions": {"EpApprove": {"from": "DRAFT", "to": "APPROVED"}}},
+        nodes=[
+            {"id": "Req_Approve", "type": "Requirement", "title": "Approve Draft", "story_id": "JIRA-42", "description": "Only checker approves", "standard": "BIAN"},
+            {"id": "Role_Maker", "type": "Role", "role": "MAKER"},
+            {"id": "Role_Checker", "type": "Role", "role": "CHECKER"},
+            {"id": "EpApprove", "type": "ApiEndpointState", "method": "post", "endpoint": "/approve", "allowed_roles": ["CHECKER"]},
+        ],
+        edges=[{"source": "Role_Checker", "target": "EpApprove", "relation": "CALLS_ENDPOINT"}],
+        bindings=[{"what_id": "Req_Approve", "how_targets": ["EpApprove"], "channel": "api", "inputs": {"id": "1"}, "invariant": {"expect_status": 200}}],
+    )
+    skels = [TopologySkeleton(TopologyPattern.ONE_P, "approve", ["Role_Checker", "EpApprove"], {("Role_Checker", "EpApprove")}, {}, [spec.nodes[2], spec.nodes[3]], [])]
+    out = write_svts_report(spec, skels, out_dir=str(tmp_path / "rep"))
+    html_text = out["html"].read_text(encoding="utf-8")
+    assert "ReviewApp&lt;script&gt;" in html_text
+    assert "Approve Draft" in html_text and "JIRA-42" in html_text and "BIAN" in html_text
+    assert "HTTP 200" in html_text and "Blocked (403)" in html_text and "HTTP 409 Conflict" in html_text
+    assert "Role_Checker -> EpApprove" in html_text
+    assert "svts-graph-data" in html_text and "What · " in html_text and "How · Roles (Who)" in html_text and "Feature Swimlanes" in html_text
+
+
+def test_l1_negative_edge_and_pluggable_fixtures_and_seed(tmp_path):
+    import yaml
+    from symphony_svts.behavior import BehaviorRegistry
+    from symphony_svts.codegen import compile_spec, expand_skeleton_cases, generate_boundary_values, render_skeleton_test
+    from symphony_svts.dual_graph import TypeRegistry
+    from symphony_svts.solver import is_negative_edge
+
+    assert is_negative_edge({"negation": True}) is True
+    assert is_negative_edge({"relation": "BLOCKED_BY"}) is True
+    assert is_negative_edge({"relation": "TRANSITIONS_TO"}) is False
+
+    # Clamped positive boundary values (no invalid negative defaults when min > 0)
+    assert generate_boundary_values({"min": 10.0, "max": 100.0}) == [10.0, 100.0]
+    assert generate_boundary_values({"min": 10.0, "boundary": 50.0, "max": 100.0, "epsilon": 1.0}) == [10.0, 49.0, 50.0, 51.0, 100.0]
+
+    # Pluggable fixtures + auto seed_endpoint
+    spec_p = tmp_path / "ext.yaml"
+    spec_p.write_text(yaml.safe_dump({
+        "domain": "ExtSeed",
+        "nodes": [
+            {"id": "W1", "type": "Rule", "constraint": {"min": 10.0, "max": 50.0}, "oracle": {"expect_status": 422}},
+            {"id": "S1", "type": "ApiEndpointState", "method": "post", "endpoint": "/items", "mastery": "external", "seed_endpoint": "/seed/items"},
+            {"id": "WH1", "type": "WebhookState"},
+        ],
+        "edges": [{"source": "S1", "target": "WH1", "relation": "EMITS"}],
+        "bindings": [{"what_id": "W1", "how_targets": ["WH1"], "channel": "api"}],
+    }))
+    reg = BehaviorRegistry.default().fork()
+    reg.register_node("WebhookState")(lambda n, c: "webhook_listener.wait()")
+    treg = TypeRegistry()
+    treg.how_types.add("WebhookState")
+    treg.node_fixtures["WebhookState"] = ["webhook_listener"]
+
+    spec, skels, roles = compile_spec(str(spec_p), registry=reg, type_reg=treg)
+    assert skels
+    code = render_skeleton_test(skels[0], roles=roles, base_url=spec.base_url, registry=reg)
+    assert "webhook_listener" in code
+    assert 'api.post("/seed/items")' in code
+
+    full_cases = expand_skeleton_cases(skels[0], coverage="full")
+    assert any(c.get("expect_ok") is True and "boundary_value" in c for c in full_cases)
+
+
+def test_tooling_no_finance_import_and_outbound_drift_and_scaffold():
+    from pytest_archon import archrule
+    from symphony_svts.tooling.drift import detect_outbound_contract_drift
+    from symphony_svts.tooling.scaffold import scaffold_what_from_how
+
+    archrule("tooling_no_finance_dependency").match("symphony_svts.tooling.*").should_not_import("symphony_svts.finance*").check("symphony_svts")
+
+    spec = DomainSpec(
+        domain="OutboundTest",
+        nodes=[
+            {"id": "ExtPay", "type": "ExternalService", "url": "/payments", "method": "post", "data": {"currency": "DOGE"}},
+            {"id": "ExtMissing", "type": "ApiEndpointState", "endpoint": "/unknown", "method": "post", "deferred": True},
+        ],
+        edges=[],
+    )
+    ext_oa = {
+        "paths": {
+            "/payments": {
+                "post": {
+                    "requestBody": {"content": {"application/json": {"schema": {
+                        "required": ["amount", "currency"],
+                        "properties": {"amount": {"type": "number"}, "currency": {"type": "string", "enum": ["USD", "EUR"]}},
+                    }}}}
+                }
+            }
+        }
+    }
+    drift = detect_outbound_contract_drift(spec, ext_oa)
+    assert drift["has_outbound_drift"] is True
+    assert "/unknown" in drift["missing_external_paths"]
+    assert any(g["field"] == "amount" and g["rule"] == "required" for g in drift["outbound_payload_gaps"])
+    assert any(g["field"] == "currency" and g["rule"] == "enum" for g in drift["outbound_payload_gaps"])
+
+    how = DomainSpec(
+        domain="HowDyn",
+        nodes=[{
+            "id": "UiUser", "type": "ViewState", "route": "/users",
+            "form": {"fields": [
+                {"name": "user_email", "label": "Email", "type": "text", "value": ""},
+                {"name": "tier", "label": "Tier", "type": "select", "options": ["FREE", "PRO"], "value": "FREE"},
+            ]},
+        }],
+        edges=[],
+    )
+    what = scaffold_what_from_how(how)
+    req = next(n for n in what.nodes if n["id"] == "Req_UiUser")
+    assert req["dynamic_schema"] == {"user_email": "email"}
+    assert req["factors"] == {"tier": ["FREE", "PRO"]}
+
+
+def test_core_malformed_negatives_for_full_coverage():
+    from symphony_svts.codegen import expand_skeleton_cases, generate_rule_anchored_negatives
+    from symphony_svts.solver import TopologyPattern, TopologySkeleton
+
+    num_negs = [n["value"] for n in generate_rule_anchored_negatives({"field": "amt", "min": 1.0}, {"expect_status": 422}, include_malformed=True)]
+    assert 0.99 in num_negs and None in num_negs and "__INVALID_NUM__" in num_negs
+
+    str_negs = [n["value"] for n in generate_rule_anchored_negatives({"field": "app_id", "non_empty": ""}, {"expect_status": 422}, include_malformed=True)]
+    assert "" in str_negs and None in str_negs and "   " in str_negs
+
+    skel = TopologySkeleton(
+        TopologyPattern.ONE_P, "rule_ep", ["S", "E"], {("S", "E")},
+        {"what_meta": [{"constraint": {"field": "app_id", "non_empty": ""}, "oracle": {"expect_status": 422}}]},
+        [{"id": "S", "type": "ApiEndpointState", "endpoint": "/s"}, {"id": "E", "type": "ApiEndpointState", "method": "post", "endpoint": "/e"}],
+        [],
+    )
+    full_inputs = [c.get("inputs", {}).get("app_id") for c in expand_skeleton_cases(skel, coverage="full") if c.get("expect_ok") is False]
+    assert "" in full_inputs and None in full_inputs and "   " in full_inputs
+
+
+
+
