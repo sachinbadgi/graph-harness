@@ -1863,10 +1863,9 @@ def test_strict_lint_catches_dual_path_rules(tmp_path):
     errs = lint_spec_directory(str(tmp_path), strict_completeness=True)
     assert any("Dual-path Rule gap: 'Rule_Legacy'" in e for e in errs)
     assert any("Dual-path Rule gap: 'Rule_Dup'" in e for e in errs)
-    for spec_dir in ("examples/shopping", "examples/commercial_lending"):
+    for spec_dir in ("examples/commercial_lending",):
         spec_errs = lint_spec_directory(spec_dir, strict_completeness=True)
         assert not any("Dual-path Rule gap" in e for e in spec_errs), f"{spec_dir}: {spec_errs}"
-    assert lint_spec_directory("examples/shopping", strict_completeness=True) == []
     assert lint_spec_directory("examples/commercial_lending", strict_completeness=True) == []
 
 

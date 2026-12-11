@@ -74,6 +74,7 @@ def _shopping_wiring_adapter(node, root: Path, spec: DomainSpec):
     return [f"{node['id']}: missing wired call {c}" for c in missing]
 
 
+@__import__("pytest").mark.skipif(not (Path(__file__).resolve().parents[1] / "shopping_app").exists(), reason="shopping_app lives on dev/shopping-ayurveda")
 def test_cli_code_check_on_shopping_app(tmp_path: Path, monkeypatch):
     repo_root = Path(__file__).resolve().parents[1]
     monkeypatch.syspath_prepend(str(Path(__file__).resolve().parent))

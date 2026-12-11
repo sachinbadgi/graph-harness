@@ -10,6 +10,7 @@ from symphony_svts.solver import TopologyPattern, sample_topologies, minimize_te
 
 
 SPEC_DIR = Path(__file__).parent.parent / "examples" / "shopping"
+pytestmark = pytest.mark.skipif(not SPEC_DIR.exists(), reason="examples/shopping lives on dev/shopping-ayurveda")
 
 
 def test_shopping_spec_schema_and_topologies():

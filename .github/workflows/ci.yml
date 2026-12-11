@@ -19,11 +19,10 @@ jobs:
           python -m playwright install chromium --with-deps
       - name: Lint and enforce 100% dual-graph coverage
         run: |
-          python -m symphony_svts.tooling.cli lint examples/shopping
           python -m symphony_svts.tooling.cli lint examples/commercial_lending
           python -c "
           import json, subprocess, sys
-          for spec in ('examples/shopping', 'examples/commercial_lending'):
+          for spec in ('examples/commercial_lending',):
               out = subprocess.check_output([sys.executable, '-m', 'symphony_svts.tooling.cli', 'coverage', spec, '--openapi', f'{spec}/openapi.json'], text=True)
               cov = json.loads(out)
               assert cov['unbound_whats'] == [], f'{spec}: unbound_whats={cov[\"unbound_whats\"]}'
@@ -33,7 +32,6 @@ jobs:
           "
       - name: Generate spec-driven tests
         run: |
-          python -m symphony_svts.tooling.cli generate examples/shopping --out build/generated_shopping
           python -m symphony_svts.tooling.cli generate examples/commercial_lending --out build/generated_lending
       - name: Run generated Playwright E2E suites against sample apps
         run: |
@@ -52,7 +50,6 @@ jobs:
               finally:
                   srv.terminate()
                   srv.wait(timeout=5)
-          run_e2e('from shopping_app.app import create_shopping_server; import time; create_shopping_server(8000); time.sleep(3600)', 'build/generated_shopping')
           run_e2e('from lending_app.app import create_lending_server; import time; create_lending_server(8000); time.sleep(3600)', 'build/generated_lending')
           "
       - name: Run architecture, finance, and core framework tests
