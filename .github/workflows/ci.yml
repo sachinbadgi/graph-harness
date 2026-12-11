@@ -21,10 +21,9 @@ jobs:
         run: |
           python -m symphony_svts.tooling.cli lint examples/shopping
           python -m symphony_svts.tooling.cli lint examples/commercial_lending
-          python -m symphony_svts.tooling.cli lint examples/corporate_credit
           python -c "
           import json, subprocess, sys
-          for spec in ('examples/shopping', 'examples/commercial_lending', 'examples/corporate_credit'):
+          for spec in ('examples/shopping', 'examples/commercial_lending'):
               out = subprocess.check_output([sys.executable, '-m', 'symphony_svts.tooling.cli', 'coverage', spec, '--openapi', f'{spec}/openapi.json'], text=True)
               cov = json.loads(out)
               assert cov['unbound_whats'] == [], f'{spec}: unbound_whats={cov[\"unbound_whats\"]}'

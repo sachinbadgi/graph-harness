@@ -8,7 +8,6 @@ from typing import List, Optional
 
 from symphony_svts.codegen import compile_spec, generate_tests
 from symphony_svts.schema import load_spec
-from symphony_svts.reverse.bridge import dispatch_reverse_cli, register_reverse_cli
 from symphony_svts.tooling.drift import detect_openapi_drift, detect_schema_boundary_gaps
 from symphony_svts.tooling.lint import generate_json_schema, lint_spec_directory, validate_code_how
 from symphony_svts.tooling.report import collect_po_todos, compute_dual_coverage, write_svts_report
@@ -26,9 +25,13 @@ def main(argv: Optional[List[str]] = None) -> int:
     p_cov = sub.add_parser("coverage"); p_cov.add_argument("spec"); p_cov.add_argument("--report-dir", default=None); p_cov.add_argument("--coverage", default="edge", choices=["edge", "prime", "full"]); p_cov.add_argument("--openapi", default=None); p_cov.add_argument("--repo-root", default=None); p_cov.add_argument("--registry", action="append", default=[])
     p_gen = sub.add_parser("generate"); p_gen.add_argument("spec"); p_gen.add_argument("--out", default="tests/generated"); p_gen.add_argument("--coverage", default="edge", choices=["edge", "prime", "full"]); p_gen.add_argument("--strict", action="store_true"); p_gen.add_argument("--registry", action="append", default=[])
     p_cc = sub.add_parser("code-check"); p_cc.add_argument("spec"); p_cc.add_argument("--root", default=".")
-    register_reverse_cli(sub)
+    raw = argv if argv is not None else sys.argv[1:]
+    rev_dispatch = None
+    if any(k in raw for k in ("scaffold-code", "ast-drift", "generate-units", "-h", "--help")):
+        from symphony_svts.reverse.bridge import dispatch_reverse_cli as rev_dispatch, register_reverse_cli
+        register_reverse_cli(sub)
     args = parser.parse_args(argv)
-    if (rc := dispatch_reverse_cli(args)) is not None: return rc
+    if rev_dispatch is not None and (rc := rev_dispatch(args)) is not None: return rc
     if args.cmd == "code-check": errs = validate_code_how(load_spec(args.spec), repo_root=args.root); print("\n".join(errs) if errs else "OK"); return 1 if errs else 0
     if args.cmd == "lint": errs = lint_spec_directory(args.directory, strict_completeness=args.strict_completeness); print("\n".join(errs) if errs else "OK"); return 1 if errs else 0
     if args.cmd == "schema": print(generate_json_schema(load_spec(args.spec), out_path=args.out, include_node_enums=not args.generic)); return 0

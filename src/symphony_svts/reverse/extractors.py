@@ -9,14 +9,16 @@ from tree_sitter import Node
 from symphony_svts.reverse.indexer import _PARSERS, AstIndex, AstUnit, index_repository
 
 _PY_ROUTE_RE = re.compile(r"\.(get|post|put|patch|delete|route)\(\s*['\"]([^'\"]+)['\"]", re.I)
-_JAVA_MAP_RE = re.compile(r"@(Get|Post|Put|Patch|Delete|Request)Mapping\((?:[^)]*value\s*=\s*)?['\"]([^'\"]+)['\"]")
+_JAVA_MAP_RE = re.compile(r"@(Get|Post|Put|Patch|Delete|Request)Mapping\((?:[^)]*(?:value|path)\s*=\s*)?['\"]([^'\"]+)['\"]")
 _ROLE_RE = re.compile(r"(?:hasRole|require_role|RolesAllowed)\(\s*['\"]([^'\"]+)['\"]")
 _STATUS_CODE_RE = re.compile(r"(?:status_code\s*=|(?:send_response|_send_json|_send_html)\(\s*)([45]\d{2})")
 _STDLIB_PATH_RE = re.compile(r"(?:^|\b)(?:self\.)?path\s*(?:==\s*['\"]([^'\"]+)['\"]|\.startswith\(\s*['\"]([^'\"]+)['\"]\s*\))")
 _JS_FETCH_RE = re.compile(r"fetch\(\s*[`'\"]([^`'\"]+)[`'\"]")
 _HTML_LABEL_RE = re.compile(r"(?:id|name|aria-label)\s*=\s*['\"]([^'\"]+)['\"]")
 _JAVA_STATUS_MAP: Dict[str, int] = {
-    "BAD_REQUEST": 400, "UNAUTHORIZED": 401, "FORBIDDEN": 403, "NOT_FOUND": 404, "CONFLICT": 409,
+    "BAD_REQUEST": 400, "UNAUTHORIZED": 401, "FORBIDDEN": 403, "NOT_FOUND": 404, "METHOD_NOT_ALLOWED": 405,
+    "CONFLICT": 409, "PAYLOAD_TOO_LARGE": 413, "UNSUPPORTED_MEDIA_TYPE": 415, "UNPROCESSABLE_ENTITY": 422,
+    "TOO_MANY_REQUESTS": 429, "INTERNAL_SERVER_ERROR": 500, "BAD_GATEWAY": 502, "SERVICE_UNAVAILABLE": 503, "GATEWAY_TIMEOUT": 504,
 }
 
 
@@ -181,7 +183,8 @@ def _extract_java_routes(root_node: Node, src: bytes, rel_path: str, file_units:
             mod_text = _text(mods, src) if mods is not None else ""
             mm = _JAVA_MAP_RE.search(mod_text)
             if mm:
-                verb = "get" if mm.group(1).lower() == "request" else mm.group(1).lower()
+                rm = re.search(r"RequestMethod\.(GET|POST|PUT|PATCH|DELETE)", mod_text)
+                verb = (rm.group(1) if rm and mm.group(1).lower() == "request" else ("get" if mm.group(1).lower() == "request" else mm.group(1))).lower()
                 endpoint = _join_paths(class_prefix, mm.group(2))
                 fn_unit = fn_map.get(node.start_byte)
                 fn_text = _text(node, src)
@@ -210,7 +213,7 @@ def _param_names(pn: Optional[Node], src: bytes) -> List[str]:
     for ch in pn.children:
         if ch.type == "identifier":
             out.append(_text(ch, src))
-        elif ch.type in ("typed_parameter", "default_parameter", "typed_default_parameter", "list_splat_pattern", "dictionary_splat_pattern"):
+        elif ch.type in ("typed_parameter", "default_parameter", "typed_default_parameter", "list_splat_pattern", "dictionary_splat_pattern", "formal_parameter", "spread_parameter"):
             id_n = ch.child_by_field_name("name") or next((c for c in ch.children if c.type == "identifier"), None)
             if id_n is not None:
                 out.append(_text(id_n, src))
@@ -222,13 +225,13 @@ def _extract_python_functions(root_node: Node, src: bytes, rel_path: str, mod_na
     fn_map = {u.start_byte: u for u in file_units if u.kind == "function"}
 
     def walk(node: Node, cls_name: Optional[str] = None) -> None:
-        if node.type == "class_definition":
+        if node.type in ("class_definition", "class_declaration"):
             cn = node.child_by_field_name("name")
             cname = _text(cn, src) if cn else cls_name
             for ch in node.children:
                 walk(ch, cname)
             return
-        if node.type == "function_definition":
+        if node.type in ("function_definition", "method_declaration"):
             nn = node.child_by_field_name("name")
             fname = _text(nn, src) if nn else ""
             if fname and not fname.startswith("__"):
@@ -305,7 +308,7 @@ def extract_code_ir(repo_root: str | Path) -> CodeIR:
             if lang == "python"
             else _extract_java_routes(tree.root_node, src, rel_path, f_units)
         )
-        if lang == "python":
+        if lang in ("python", "java"):
             functions.extend(_extract_python_functions(tree.root_node, src, rel_path, mod_name, f_units))
         modules.append(ExtractedModule(
             module_name=mod_name, file=rel_path,

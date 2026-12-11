@@ -125,6 +125,4 @@ def detect_outbound_contract_drift(spec: DomainSpec, external_openapi: Dict[str,
     return {"has_outbound_drift": bool(missing_paths or payload_gaps), "missing_external_paths": sorted(set(missing_paths)), "outbound_payload_gaps": payload_gaps}
 
 
-from symphony_svts.reverse.bridge import detect_ast_drift
-
-__all__ = ["detect_ast_drift", "detect_openapi_drift", "detect_outbound_contract_drift", "detect_schema_boundary_gaps"]
+__all__ = ["detect_openapi_drift", "detect_outbound_contract_drift", "detect_schema_boundary_gaps"]

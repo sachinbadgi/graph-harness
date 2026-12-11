@@ -16,20 +16,16 @@ def _import_name(mod_name: str, package_prefix: str) -> str:
 
 
 def _functional_cases(spec: Optional[DomainSpec], prefix: str) -> List[Tuple[str, str, str, List[Any], Dict[str, Any], Dict[str, Any]]]:
-    if spec is None:
-        return []
+    if spec is None: return []
     nmap = {n["id"]: n for n in spec.nodes}
     cases: List[Tuple[str, str, str, List[Any], Dict[str, Any], Dict[str, Any]]] = []
     for b in spec.bindings:
-        if b.channel != "code" or not b.inputs or not b.invariant:
-            continue
+        if b.channel != "code" or not b.inputs or not b.invariant: continue
         target = b.inputs.get("target")
-        if target and ":" in target:
-            mod, qual = target.split(":", 1)
+        if target and ":" in target: mod, qual = target.split(":", 1)
         else:
             hn = nmap.get(b.how_targets[0], {}) if b.how_targets else {}
-            mod = _import_name(hn.get("module", ""), prefix)
-            qual = b.inputs.get("symbol") or hn.get("qualname") or ""
+            mod, qual = _import_name(hn.get("module", ""), prefix), b.inputs.get("symbol") or hn.get("qualname") or ""
         if mod and qual:
             cases.append((b.what_id, mod, qual, list(b.inputs.get("args") or []), dict(b.inputs.get("kwargs") or {}), dict(b.invariant)))
     return cases
@@ -42,7 +38,15 @@ def generate_unit_tests(
     root = Path(ir.index.root)
     prefix = package_prefix if package_prefix is not None else (root.name if (root / "__init__.py").exists() else "")
     modules = sorted({_import_name(m.module_name, prefix) for m in ir.modules if m.file.endswith(".py")})
-    symbols: List[Tuple[str, str, List[str]]] = [(_import_name(f.module_name, prefix), f.qualname, f.params) for f in ir.functions]
+    symbols: List[Tuple[str, str, List[str]]] = [(_import_name(f.module_name, prefix), f.qualname, f.params) for f in ir.functions if f.file.endswith(".py")]
+    java_fns = [f for f in ir.functions if f.file.endswith(".java")]
+    junit_out: Optional[Path] = None
+    if java_fns:
+        tests = "\n".join(f'    @Test void test_{f.qualname.replace(".", "_")}_{i}() {{ assertTrue(Arrays.stream({f.qualname.split(".")[0]}.class.getDeclaredMethods()).anyMatch(m -> m.getName().equals("{f.name}") && m.getParameterCount() == {len(f.params)})); }}' for i, f in enumerate(java_fns))
+        (Path(out_dir)).mkdir(parents=True, exist_ok=True)
+        junit_out = Path(out_dir) / "GeneratedUnitsTest.java"
+        junit_out.write_text(f"import org.junit.jupiter.api.Test;\nimport java.util.Arrays;\nimport static org.junit.jupiter.api.Assertions.assertTrue;\npublic class GeneratedUnitsTest {{\n{tests}\n}}\n", encoding="utf-8")
+        if not modules and not symbols and not spec: return junit_out
     func_cases = _functional_cases(spec, prefix)
     code = (
         '"""Auto-generated deterministic library unit tests from CodeIR and What bindings."""\n\n'

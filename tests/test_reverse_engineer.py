@@ -151,10 +151,9 @@ def test_extract_python_and_java_routes_and_emit_specs(tmp_path: Path) -> None:
 def test_scaffold_from_codebase_ast_drift_coverage_and_cli(tmp_path: Path) -> None:
     """Tests end-to-end scaffold-code, AST drift detection, code_how coverage, and CLI subcommands."""
     from symphony_svts.codegen import compile_spec
+    from symphony_svts.reverse import detect_ast_drift, scaffold_from_codebase
     from symphony_svts.tooling import cli
-    from symphony_svts.tooling.drift import detect_ast_drift
     from symphony_svts.tooling.report import compute_dual_coverage
-    from symphony_svts.tooling.scaffold import scaffold_from_codebase
 
     repo = tmp_path / "repo"
     (repo / "app").mkdir(parents=True)
@@ -303,8 +302,7 @@ def test_functional_code_bindings_codegen_and_satisfaction(tmp_path: Path) -> No
 
 def test_extract_html_and_js_views_into_viewstate(tmp_path: Path) -> None:
     """Indexes HTML and JS files into ViewState nodes with controls, fetch calls, and 1.0 AST coverage."""
-    from symphony_svts.reverse import emit_how_specs, extract_code_ir
-    from symphony_svts.tooling.drift import detect_ast_drift
+    from symphony_svts.reverse import detect_ast_drift, emit_how_specs, extract_code_ir
 
     web = tmp_path / "web"
     web.mkdir()
@@ -329,3 +327,45 @@ def test_extract_html_and_js_views_into_viewstate(tmp_path: Path) -> None:
     view_nodes = [n for n in how_spec.nodes if n.get("type") == "ViewState"]
     assert len(view_nodes) == 2
     assert detect_ast_drift(how_spec, tmp_path)["ast_node_coverage"] == 1.0
+
+
+def test_spring_boot_extended_mappings_and_junit_generation(tmp_path: Path) -> None:
+    """Supports path=/RequestMethod/HttpStatus 422/503 and generates JUnit 5 tests for Java methods."""
+    from symphony_svts.reverse import extract_code_ir, generate_unit_tests
+
+    java_file = tmp_path / "src" / "OrderController.java"
+    java_file.parent.mkdir(parents=True)
+    java_file.write_text(
+        "@RestController\n"
+        "@RequestMapping(path = \"/api/orders\")\n"
+        "public class OrderController {\n"
+        "    @RequestMapping(value = \"/submit\", method = RequestMethod.POST)\n"
+        "    public String submitOrder(String orderId, int qty) {\n"
+        "        if (qty <= 0) { throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY); }\n"
+        "        if (orderId == null) { throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE); }\n"
+        "        return \"ok\";\n"
+        "    }\n"
+        "}\n",
+        encoding="utf-8",
+    )
+
+    ir = extract_code_ir(tmp_path)
+    assert len(ir.routes) == 1
+    route = ir.routes[0]
+    assert route.endpoint == "/api/orders/submit"
+    assert route.method == "post"
+    assert {422, 503}.issubset(set(route.error_statuses))
+
+    java_fn = next(f for f in ir.functions if f.name == "submitOrder")
+    assert java_fn.qualname == "OrderController.submitOrder"
+    assert java_fn.params == ["orderId", "qty"]
+
+    out_dir = tmp_path / "units"
+    out_file = generate_unit_tests(ir, out_dir=out_dir)
+    assert out_file.name == "GeneratedUnitsTest.java"
+    junit_src = out_file.read_text(encoding="utf-8")
+    assert "import org.junit.jupiter.api.Test;" in junit_src
+    assert "@Test" in junit_src
+    assert "OrderController" in junit_src
+    assert "submitOrder" in junit_src
+

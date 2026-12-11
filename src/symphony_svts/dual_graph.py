@@ -29,6 +29,8 @@ class TypeRegistry:
     scaffold_hooks: List[Any] = field(default_factory=list)
     node_fixtures: Dict[str, List[str]] = field(default_factory=dict)
     role_type: str = "Role"
+    ui_types: Tuple[str, ...] = ("ViewState", "Screen", "Role", "Actor")
+    api_types: Tuple[str, ...] = ("Endpoint", "ApiEndpointState")
 
 
 def load_plugins(refs: Iterable[str] = (), behavior_reg: Any = None, type_reg: Optional[TypeRegistry] = None, trusted_prefixes: Optional[Tuple[str, ...]] = None) -> Tuple[Any, TypeRegistry]:

@@ -7,7 +7,6 @@ from typing import Any, Dict, List, Optional
 
 from symphony_svts.dual_graph import _ob_keys, build_dual_kg, find_unbound_whats, match_binding
 from symphony_svts.graph import build_kg, diagnose_failure
-from symphony_svts.reverse.bridge import eval_code_coverage
 from symphony_svts.schema import DomainSpec, read_yaml
 from symphony_svts.solver import TopologySkeleton, verify_state_observability, verify_trajectory_sod
 from symphony_svts.tooling.drift import detect_openapi_drift, detect_schema_boundary_gaps
@@ -101,7 +100,9 @@ def compute_dual_coverage(spec: DomainSpec, skeletons: List[TopologySkeleton], o
     if openapi is not None:
         sg = detect_schema_boundary_gaps(spec, openapi); tot = sg["total_contract_checks"]
         res["schema_boundary_gaps"], res["api_contract_depth_coverage"] = sg, (sg["covered_contract_checks"] / tot if tot else 1.0)
-    if repo_root is not None: res.update(eval_code_coverage(spec, repo_root))
+    if repo_root is not None:
+        from symphony_svts.reverse.bridge import eval_code_coverage
+        res.update(eval_code_coverage(spec, repo_root))
     return res
 
 

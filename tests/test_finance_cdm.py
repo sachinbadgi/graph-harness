@@ -236,11 +236,10 @@ def test_cdm_from_cdm_json_extracts_issuer_agency_rating_and_margin_percentage()
     assert AssetClass.SOVEREIGN_BOND in schedule.allowed_asset_classes
 
     # Fallback to min_credit_rating arg when no IssuerAgencyRating in JSON
-    corp_path = Path(__file__).parent.parent / "examples" / "corporate_credit" / "cdm_eligible_collateral.json"
+    corp_path = Path(__file__).parent.parent / "examples" / "commercial_lending" / "cdm_eligible_collateral.json"
     corp_schedule = EligibleCollateralSchedule.from_cdm_json(str(corp_path), min_credit_rating="A-")
-    assert corp_schedule.margin_percentage == Decimal("1.04")
-    # cdm_eligible_collateral.json has creditNotation.notation = "BBB"
-    assert corp_schedule.min_credit_rating == "BBB"
+    assert corp_schedule.margin_percentage == Decimal("1.08")
+    assert corp_schedule.min_credit_rating == "AA-"
 
 
 def test_cdm_evaluator_fx_rates_conversion():

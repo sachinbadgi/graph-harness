@@ -254,7 +254,7 @@ def compile_spec(spec_path: str, strict: bool = False, coverage: str = "edge", m
     if treg.spec_hooks: normalize_rules(spec, force=True)
     roles = {n.get("role") or n["id"]: n for n in spec.nodes if n.get("type") == "Role"}
     g = build_kg(spec.nodes, spec.edges, allow_cycles=True)
-    obs = verify_state_observability(spec.nodes, spec.edges)
+    obs = verify_state_observability(spec.nodes, spec.edges, ui_types=treg.ui_types, api_types=treg.api_types)
     terminals = [n["id"] for n in spec.nodes if n.get("is_terminal")]
     live = verify_liveness(g, terminals) if terminals else {"is_live": True}
     issues = (([f"silent transitions: {obs['silent_transitions']}"] if obs["silent_transitions"] else [])

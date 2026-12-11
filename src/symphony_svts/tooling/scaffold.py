@@ -31,9 +31,6 @@ def scaffold_from_openapi(openapi: Dict[str, Any], out_path: Optional[str] = Non
     return spec
 
 
-from symphony_svts.reverse.bridge import scaffold_from_codebase  # noqa: E402,F401
-
-
 def _infer_dyn_type(name: str) -> Optional[str]:
     low = name.lower()
     for key in ("uuid", "email", "token", "timestamp"):

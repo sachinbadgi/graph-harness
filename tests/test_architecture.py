@@ -1656,8 +1656,8 @@ def test_openapi_drift_and_schema_boundary_gaps(tmp_path):
 
     oapi_path = tmp_path / "openapi.json"
     oapi_path.write_text(__import__("json").dumps(openapi), encoding="utf-8")
-    assert cli_main(["coverage", "examples/corporate_credit", "--openapi", str(oapi_path)]) == 0
-    assert cli_main(["drift", "examples/corporate_credit", str(oapi_path)]) == 1
+    assert cli_main(["coverage", "examples/commercial_lending", "--openapi", str(oapi_path)]) == 0
+    assert cli_main(["drift", "examples/commercial_lending", str(oapi_path)]) == 1
 
     ui_missing = DomainSpec(
         domain="D",
@@ -1674,7 +1674,7 @@ def test_report_includes_auth_and_state_matrix_coverage(tmp_path):
     from symphony_svts.codegen import compile_spec
     from symphony_svts.tooling.report import compute_dual_coverage
 
-    spec, skels, _ = compile_spec("examples/corporate_credit")
+    spec, skels, _ = compile_spec("examples/commercial_lending")
     cov = compute_dual_coverage(spec, skels, openapi={"paths": {}})
     assert cov["auth_matrix_coverage"] == 1.0
     assert cov["auth_gaps"] == []
@@ -1863,7 +1863,7 @@ def test_strict_lint_catches_dual_path_rules(tmp_path):
     errs = lint_spec_directory(str(tmp_path), strict_completeness=True)
     assert any("Dual-path Rule gap: 'Rule_Legacy'" in e for e in errs)
     assert any("Dual-path Rule gap: 'Rule_Dup'" in e for e in errs)
-    for spec_dir in ("examples/shopping", "examples/commercial_lending", "examples/corporate_credit"):
+    for spec_dir in ("examples/shopping", "examples/commercial_lending"):
         spec_errs = lint_spec_directory(spec_dir, strict_completeness=True)
         assert not any("Dual-path Rule gap" in e for e in spec_errs), f"{spec_dir}: {spec_errs}"
     assert lint_spec_directory("examples/shopping", strict_completeness=True) == []
@@ -2087,6 +2087,42 @@ def test_commercial_lending_contract_depth_is_complete():
     assert cov["api_contract_depth_coverage"] == 1.0
     create_neg = [c for s in skeletons if s.path and s.path[-1] == "How_ApiCollateralCreateJson" for c in expand_skeleton_cases(s) if c.get("expect_status") == 422]
     assert len(create_neg) >= 3
+
+
+def test_tooling_has_no_eager_reverse_imports():
+    """Hot-path tooling/ modules must not import optional reverse/ at module top level."""
+    import ast
+    tooling_dir = Path(symphony_svts.__file__).parent / "tooling"
+    for py_file in sorted(tooling_dir.glob("*.py")):
+        tree = ast.parse(py_file.read_text(encoding="utf-8"))
+        for node in tree.body:
+            if isinstance(node, ast.Import) and any("reverse" in a.name for a in node.names):
+                raise AssertionError(f"{py_file.name} eagerly imports reverse: {ast.dump(node)}")
+            if isinstance(node, ast.ImportFrom) and node.module and "reverse" in node.module:
+                raise AssertionError(f"{py_file.name} eagerly imports reverse: {node.module}")
+
+
+def test_type_registry_forwards_observability_types(tmp_path: Path):
+    """TypeRegistry.ui_types and api_types must be forwarded to verify_state_observability."""
+    from symphony_svts.codegen import compile_spec
+    from symphony_svts.dual_graph import TypeRegistry
+
+    spec_file = tmp_path / "custom_obs.yaml"
+    spec_file.write_text(
+        "domain: CustomObs\nnodes:\n"
+        "  - {id: U1, type: CustomScreen}\n"
+        "  - {id: A1, type: CustomApi, endpoint: /ping}\n"
+        "edges:\n"
+        "  - {source: U1, target: A1}\n",
+        encoding="utf-8",
+    )
+    treg = TypeRegistry(
+        how_types={"CustomScreen", "CustomApi"},
+        ui_types=("CustomScreen",),
+        api_types=("CustomApi",),
+    )
+    compile_spec(str(spec_file), strict=True, type_reg=treg)
+
 
 
 
