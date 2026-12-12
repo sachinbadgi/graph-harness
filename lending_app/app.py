@@ -65,12 +65,23 @@ class LendingAppModel:
         self.margin_region_state: str = "HEALTHY"
         self.valuation_retries: int = 0
         self.max_valuation_retries: int = 2
+        self.outages: Dict[str, bool] = {}
+        self.current_as_of: str = "CURRENT"
         self.audit_log: List[Dict[str, str]] = []
 
     def _record_audit(self, role: str, action: str, detail: str) -> None:
         gate = self.evaluate_gate()
+        as_of = self.current_as_of or "CURRENT"
+        if as_of == "CURRENT":
+            epoch = "CURRENT"
+        elif as_of < "2026-01-01":
+            epoch = "Epoch_Legacy2019" if as_of.startswith("2019") else "Historic_PreCutover"
+        else:
+            epoch = "Cutover_2026"
         self.audit_log.append({
             "seq": str(len(self.audit_log) + 1),
+            "as_of": as_of,
+            "epoch": epoch,
             "role": role,
             "action": action,
             "detail": detail,
@@ -269,6 +280,7 @@ class LendingAppModel:
         self.last_error = None
         if self.is_shocked and gate.is_satisfied:
             self.was_shocked_and_cured = True
+        self._record_audit("MAKER", "PLEDGE_COLLATERAL", f"Pledged {asset.asset_id} (${asset.market_value:,.2f})")
         return True, "OK"
 
     def drawdown(self) -> ConvergenceGateResult:
@@ -1051,6 +1063,7 @@ class LendingAppHandler(BaseHTTPRequestHandler):
 
     def do_GET(self) -> None:
         parsed = urlparse(self.path)
+        self.model.current_as_of = (self.headers.get("X-As-Of-Date") or "").strip() or "CURRENT"
         role = self._get_session_role()
 
         if parsed.path in ("/", "/dashboard", "/index.html"):
@@ -1090,10 +1103,16 @@ class LendingAppHandler(BaseHTTPRequestHandler):
             self._send_json(state, status=200)
         elif parsed.path == "/external/collateral":
             ext = getattr(self.model, "external_collateral", None)
+            if not ext:
+                self.model._record_audit("EXTERNAL_REG", "EXTERNAL_COLLATERAL_MISS", "GET /external/collateral -> 404 Not seeded")
             self._send_json(ext or {"error": "Not seeded"}, status=200 if ext else 404)
         elif parsed.path.startswith("/external/bureau/status/"):
             jid = parsed.path.rsplit("/", 1)[-1]
             job = getattr(self.model, "bureau_jobs", {}).get(jid)
+            if not job:
+                self.model._record_audit("EXTERNAL_BUREAU", "BUREAU_STATUS_MISS", f"GET /external/bureau/status/{jid} -> 404 Unknown job")
+            elif job.get("status") == "FAILED":
+                self.model._record_audit("EXTERNAL_BUREAU", "BUREAU_JOB_FAILED", f"Polled job {jid} -> status=FAILED, credit_score={job.get('credit_score')}")
             self._send_json(job or {"error": "Unknown job"}, status=200 if job else 404)
         elif parsed.path == "/openapi.json":
             self._send_json({
@@ -1118,6 +1137,7 @@ class LendingAppHandler(BaseHTTPRequestHandler):
             "/CommercialLoan/CollateralAdministration/CR-001/Facility/Onboard": "/facility/onboard",
         }
         parsed = urlparse(self.path)
+        self.model.current_as_of = (self.headers.get("X-As-Of-Date") or "").strip() or "CURRENT"
         parsed = parsed._replace(path=_bian_map.get(parsed.path, parsed.path))
         role = self._get_session_role()
 
@@ -1165,10 +1185,15 @@ class LendingAppHandler(BaseHTTPRequestHandler):
 
         elif parsed.path == "/loan/drawdown/authorize":
             if role != "CHECKER":
+                self.model._record_audit(role or "ANONYMOUS", "RBAC_DENIED", "POST /loan/drawdown/authorize -> 403 Checker role required")
                 self.send_response(403)
                 self.send_header("Content-Type", "text/plain")
                 self.end_headers()
                 self.wfile.write(b"Forbidden: Checker role required to authorize drawdown")
+                return
+            if self.model.outages.get("CORE_LEDGER"):
+                self.model._record_audit("SYSTEM", "ONLINE_SYSTEM_OUTAGE", "POST /loan/drawdown/authorize -> 503 CORE_LEDGER unavailable")
+                self._send_json({"error": "CORE_LEDGER service unavailable"}, status=503)
                 return
             params, is_json = self._parse_body()
             action = params.get("action", "approve").strip().lower()
@@ -1188,6 +1213,7 @@ class LendingAppHandler(BaseHTTPRequestHandler):
 
         elif parsed.path in ("/collateral/propose", "/collateral/create"):
             if parsed.path == "/collateral/propose" and role != "MAKER":
+                self.model._record_audit(role or "ANONYMOUS", "RBAC_DENIED", "POST /collateral/propose -> 403 Maker role required")
                 self.send_response(403)
                 self.send_header("Content-Type", "text/plain")
                 self.end_headers()
@@ -1260,6 +1286,7 @@ class LendingAppHandler(BaseHTTPRequestHandler):
                 success, reason = self.model.propose_collateral(asset)
 
             if not success:
+                self.model._record_audit(role or "SYSTEM", "COLLATERAL_PLEDGE_FAILED", f"{parsed.path} asset={asset_id} -> 422 {reason}")
                 self._reject_or_redirect(is_json, f"{loc_prefix}error=ineligible&reason={quote(reason)}", reason)
                 return
 
@@ -1279,6 +1306,7 @@ class LendingAppHandler(BaseHTTPRequestHandler):
 
         elif parsed.path == "/collateral/authorize":
             if role != "CHECKER":
+                self.model._record_audit(role or "ANONYMOUS", "RBAC_DENIED", "POST /collateral/authorize -> 403 Checker role required")
                 self.send_response(403)
                 self.send_header("Content-Type", "text/plain")
                 self.end_headers()
@@ -1351,6 +1379,7 @@ class LendingAppHandler(BaseHTTPRequestHandler):
 
         elif parsed.path == "/collateral/release/authorize":
             if role != "CHECKER":
+                self.model._record_audit(role or "ANONYMOUS", "RBAC_DENIED", "POST /collateral/release/authorize -> 403 Checker role required")
                 self.send_response(403)
                 self.send_header("Content-Type", "text/plain")
                 self.end_headers()
@@ -1368,6 +1397,7 @@ class LendingAppHandler(BaseHTTPRequestHandler):
             approved = action != "reject"
             ok, reason = self.model.authorize_release_collateral(asset_id=asset_id, approved=approved, role="CHECKER")
             if not ok:
+                self.model._record_audit(role or "CHECKER", "RELEASE_AUTHORIZE_CONFLICT", f"asset={asset_id} -> 409 {reason}")
                 self._send_json({"error": reason}, status=409)
                 return
             self.send_response(303)
@@ -1389,6 +1419,7 @@ class LendingAppHandler(BaseHTTPRequestHandler):
             referer = self.headers.get("Referer", "")
             base = "/dashboard" if "/dashboard" in referer else "/"
             if not ok:
+                self.model._record_audit(role or "MAKER", "REPAYMENT_REJECTED", f"amount={amt_str} -> 422 {reason}")
                 self._reject_or_redirect(is_json, f"{base}?error=ineligible&reason={quote(reason)}", reason)
                 return
             elif was_breach and self.model.evaluate_gate().is_satisfied:
@@ -1401,7 +1432,14 @@ class LendingAppHandler(BaseHTTPRequestHandler):
             return
 
         elif parsed.path == "/drawdown":
-            self.model.drawdown()
+            if self.model.outages.get("CORE_LEDGER"):
+                self.model._record_audit("SYSTEM", "ONLINE_SYSTEM_OUTAGE", "POST /drawdown -> 503 CORE_LEDGER unavailable")
+                self._send_json({"error": "CORE_LEDGER service unavailable"}, status=503)
+                return
+            gate = self.model.drawdown()
+            if not gate.is_satisfied:
+                msg = self.model.last_error or f"LTV {gate.current_ltv:.2%} exceeds max_ltv {self.model.max_ltv_covenant:.2%}"
+                self.model._record_audit(role or "SYSTEM", "DRAWDOWN_BLOCKED", f"POST /drawdown blocked: {msg}")
             referer = self.headers.get("Referer", "")
             redirect_target = "/dashboard?status=disbursed" if "/dashboard" in referer else "/?status=disbursed"
             self.send_response(303)
@@ -1420,7 +1458,12 @@ class LendingAppHandler(BaseHTTPRequestHandler):
 
         elif parsed.path == "/collateral/valuation/retry":
             if role not in ("MAKER", "CHECKER"):
+                self.model._record_audit(role or "ANONYMOUS", "RBAC_DENIED", "POST /collateral/valuation/retry -> 403 Authentication required")
                 self._send_json({"error": "Authentication required"}, status=403)
+                return
+            if self.model.outages.get("VALUATION_ORACLE"):
+                self.model._record_audit(role, "ONLINE_SYSTEM_OUTAGE", "POST /collateral/valuation/retry -> 503 VALUATION_ORACLE unavailable")
+                self._send_json({"error": "VALUATION_ORACLE service unavailable"}, status=503)
                 return
             params, _ = self._parse_body()
             oracle_raw = params.get("oracle_ok", "false").strip().lower()
@@ -1439,6 +1482,7 @@ class LendingAppHandler(BaseHTTPRequestHandler):
 
         elif parsed.path == "/collateral/valuation/escalate/resolve":
             if role != "CHECKER":
+                self.model._record_audit(role or "ANONYMOUS", "RBAC_DENIED", "POST /collateral/valuation/escalate/resolve -> 403 CHECKER role required")
                 self._send_json({"error": "Forbidden: CHECKER role required"}, status=403)
                 return
             params, _ = self._parse_body()
@@ -1450,6 +1494,8 @@ class LendingAppHandler(BaseHTTPRequestHandler):
                 self._send_json({"error": "resolution_note is required"}, status=422)
                 return
             ok, msg = self.model.resolve_escalated_margin(role=role)
+            if not ok:
+                self.model._record_audit(role, "ESCALATION_RESOLVE_CONFLICT", f"POST /collateral/valuation/escalate/resolve -> 409 {msg}")
             self._send_json({"ok": ok, "message": msg, "margin_region_state": self.model.margin_region_state}, status=200 if ok else 409)
             return
 
@@ -1466,6 +1512,7 @@ class LendingAppHandler(BaseHTTPRequestHandler):
             except (TypeError, ValueError):
                 esg_ok = False
             if not app_id or notional < 1 or not (0 < max_ltv <= max_cap) or not esg_ok:
+                self.model._record_audit("BIAN_HANDOFF", "ONBOARD_REJECTED", f"app={app_id} -> 422 Invalid facility onboarding parameters (as_of={as_of or 'none'}, esg_ok={esg_ok}, max_ltv={max_ltv})")
                 self._send_json({"error": "Invalid facility onboarding parameters"}, status=422)
                 return
             asset = None
@@ -1474,9 +1521,11 @@ class LendingAppHandler(BaseHTTPRequestHandler):
                     ac = AssetClass(str(data.get("asset_class", "SOVEREIGN_BOND")))
                     mv, mat = Decimal(str(data.get("market_value", "1000000.00"))), Decimal(str(data.get("maturity_years", "10")))
                 except Exception:
+                    self.model._record_audit("BIAN_HANDOFF", "ONBOARD_REJECTED", f"app={app_id} asset={data.get('asset_id')} -> 422 Invalid asset parameters")
                     self._send_json({"error": "Invalid asset parameters"}, status=422)
                     return
                 if mv < 1 or mat < Decimal("0.5"):
+                    self.model._record_audit("BIAN_HANDOFF", "ONBOARD_REJECTED", f"app={app_id} asset={data.get('asset_id')} -> 422 market_value={mv}, maturity_years={mat}")
                     self._send_json({"error": "market_value must be > 0 and maturity_years >= 0.5"}, status=422)
                     return
                 asset = CollateralAsset(
@@ -1485,6 +1534,7 @@ class LendingAppHandler(BaseHTTPRequestHandler):
                     credit_rating=str(data.get("credit_rating", "AA")), maturity_years=mat,
                 )
                 if not self.model.schedule.is_eligible(asset):
+                    self.model._record_audit("BIAN_HANDOFF", "ONBOARD_REJECTED", f"app={app_id} asset={asset.asset_id} class={ac.value} rating={asset.credit_rating} -> 422 CDM ineligible collateral")
                     self._send_json({"error": f"CDM ineligible collateral: {asset.asset_id}"}, status=422)
                     return
             self.model.loan = ActusPAM(contract_id=app_id, notional=notional, nominal_rate=Decimal("0.055"))
@@ -1504,6 +1554,10 @@ class LendingAppHandler(BaseHTTPRequestHandler):
             return
 
         elif parsed.path == "/external/bureau/check":
+            if self.model.outages.get("BUREAU_GATEWAY"):
+                self.model._record_audit("EXTERNAL_BUREAU", "ONLINE_SYSTEM_OUTAGE", "POST /external/bureau/check -> 503 BUREAU_GATEWAY unavailable")
+                self._send_json({"error": "BUREAU_GATEWAY service unavailable"}, status=503)
+                return
             params, _ = self._parse_body(preserve_types=True)
             raw_id = params.get("application_id")
             app_id = raw_id.strip() if isinstance(raw_id, str) else ""
@@ -1520,6 +1574,7 @@ class LendingAppHandler(BaseHTTPRequestHandler):
             except (TypeError, ValueError):
                 esg_ok = False
             if not app_id or req_amt < 1.0 or tax_missing or not esg_ok:
+                self.model._record_audit("EXTERNAL_BUREAU", "BUREAU_CHECK_REJECTED", f"app={app_id or 'missing'} as_of={as_of or 'none'} tax_missing={tax_missing} esg_ok={esg_ok} -> 422 Invalid bureau check payload")
                 self._send_json({"error": "Invalid bureau check payload"}, status=422)
                 return
             jobs = getattr(self.model, "bureau_jobs", {})
@@ -1530,12 +1585,13 @@ class LendingAppHandler(BaseHTTPRequestHandler):
                 jid = "bureau-1"
                 jobs[jid] = {"job_id": jid, "status": "completed", "credit_score": 760}
             self.model.bureau_jobs = jobs
+            self.model._record_audit("EXTERNAL_BUREAU", "BUREAU_CHECK_QUEUED", f"app={app_id} job_id={jid} -> 202 PENDING")
             self._send_json({"job_id": jid, "status": "PENDING"}, status=202)
             return
 
         elif parsed.path == "/external/product-feed":
             data, _ = self._parse_body(preserve_types=True)
-            staged, quarantined = [], []
+            staged, quarantined, q_reasons = [], [], []
             for rec in (data.get("records") or []):
                 fid = str(rec.get("facility_id") or "").strip() if isinstance(rec, dict) else ""
                 try:
@@ -1544,7 +1600,11 @@ class LendingAppHandler(BaseHTTPRequestHandler):
                     valid = bool(fid) and u_delta >= 0 and 0 < m_factor <= 2.0
                 except (TypeError, ValueError):
                     valid = False
-                (staged if valid else quarantined).append(rec)
+                if valid:
+                    staged.append(rec)
+                else:
+                    quarantined.append(rec)
+                    q_reasons.append(f"{fid or 'UNKNOWN'}(u_delta={rec.get('utilization_delta') if isinstance(rec, dict) else 'bad'}, m_factor={rec.get('collateral_market_factor') if isinstance(rec, dict) else 'bad'})")
             self.model.product_feed_staged = staged
             self.model.quarantined_records = quarantined
             self.model.simulate_reval_infra_fail = bool(data.get("simulate_infra_failure"))
@@ -1552,7 +1612,8 @@ class LendingAppHandler(BaseHTTPRequestHandler):
             self.model.headroom_calc_status = "IDLE"
             self.model.headroom_failures = []
             self.model.core_data_clean = True
-            self.model._record_audit("EXTERNAL_FEED", "INGEST_PRODUCT_FEED", f"Staged {len(staged)} records, quarantined {len(quarantined)}")
+            q_detail = f"; quarantined_details=[{', '.join(q_reasons)}]" if q_reasons else ""
+            self.model._record_audit("EXTERNAL_FEED", "INGEST_PRODUCT_FEED", f"Staged {len(staged)} records, quarantined {len(quarantined)}{q_detail}")
             self._send_json({"staged": len(staged), "quarantined": len(quarantined)}, status=200)
             return
 
@@ -1561,7 +1622,7 @@ class LendingAppHandler(BaseHTTPRequestHandler):
                 self.model.reval_status = "FAILED"
                 self.model.reval_effective_limit = None
                 self.model.core_data_clean = True
-                self.model._record_audit("BATCH_1", "COLLATERAL_REVAL_FAILED", "Infra failure rolled back cleanly")
+                self.model._record_audit("BATCH_1", "COLLATERAL_REVAL_FAILED", "REVAL_INFRA_DOWN (503): simulated DB/compute failure rolled back cleanly, core_data_clean=True")
                 self._send_json({"error": "Batch collateral revaluation infrastructure failure (rolled back)"}, status=503)
                 return
             as_of = (self.headers.get("X-As-Of-Date") or "").strip()
@@ -1608,8 +1669,21 @@ class LendingAppHandler(BaseHTTPRequestHandler):
             self._send_json(res, status=200)
             return
 
+        elif parsed.path == "/system/outage":
+            data, _ = self._parse_body(preserve_types=True)
+            service = str(data.get("service") or "").strip().upper()
+            down = bool(data.get("down", True))
+            if not service:
+                self._send_json({"error": "service is required"}, status=422)
+                return
+            self.model.outages[service] = down
+            self.model._record_audit("SYSTEM", "SYSTEM_OUTAGE_TOGGLE", f"service={service} down={down}")
+            self._send_json({"service": service, "down": down}, status=200)
+            return
+
         elif parsed.path == "/reset":
             self.model.reset()
+            self.model.outages = {}
             self.model.external_collateral = None
             self.model.bureau_jobs = {}
             self.model.batch_sweep = None
