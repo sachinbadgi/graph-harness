@@ -15,7 +15,7 @@ import urllib.parse
 from urllib.parse import urlparse, quote
 from typing import Any, Dict, List, Optional, Tuple
 
-from symphony_svts.finance.actus import ActusPAM, ActusEventType, ActusContractState
+from symphony_svts.finance.actus import ActusPAM, ActusCLM, ClmState, ActusEventType, ActusContractState
 from symphony_svts.finance.cdm import (
     AssetClass,
     CollateralAsset,
@@ -29,6 +29,7 @@ class LendingAppModel:
     """In-memory domain model coordinating ACTUS loan, CDM collateral, and 2i covenant gates."""
 
     def __init__(self) -> None:
+        self._lock = threading.RLock()
         self.composer = FinancialInvariantComposer()
         self.max_ltv_covenant = Decimal("0.75")
         from pathlib import Path
@@ -38,34 +39,61 @@ class LendingAppModel:
 
     def reset(self) -> None:
         """Reset state back to initial pre-drawdown baseline."""
-        self.loan = ActusPAM(
-            contract_id="CORP-LOAN-CRE-2026",
-            notional=Decimal("2000000.00"),
-            nominal_rate=Decimal("0.055"),
-        )
-        self.loan_state = self.loan.initial_state()
-        self.collateral_assets = [
-            CollateralAsset(
-                asset_id="UST-5Y-001",
-                asset_class=AssetClass.SOVEREIGN_BOND,
-                currency="USD",
-                market_value=Decimal("3000000.00"),
-                credit_rating="AAA",
-                maturity_years=Decimal("5.0"),
+        with self._lock:
+            self.loan = ActusPAM(
+                contract_id="CORP-LOAN-CRE-2026",
+                notional=Decimal("2000000.00"),
+                nominal_rate=Decimal("0.055"),
             )
-        ]
-        self.is_drawn = False
-        self.is_shocked = False
-        self.loan_status = "INITIAL"
-        self.last_error: Optional[str] = None
-        self.was_shocked_and_cured: bool = False
-        self.pending_drawdown: bool = False
-        self.pending_collateral: List[CollateralAsset] = []
-        self.pending_releases: List[str] = []
-        self.margin_region_state: str = "HEALTHY"
-        self.valuation_retries: int = 0
-        self.max_valuation_retries: int = 2
-        self.audit_log: List[Dict[str, str]] = []
+            self.loan_state = self.loan.initial_state()
+            self.rcf = ActusCLM(
+                facility_id="FAC-RCF-01",
+                facility_limit=Decimal("3000000.00"),
+                drawn_rate=Decimal("0.060"),
+                commitment_fee_rate=Decimal("0.005"),
+            )
+            self.rcf_state: ClmState = self.rcf.initial_state()
+            self.term_cumulative_drawn: Decimal = Decimal("0.00")
+            self.facility_frozen: Dict[str, bool] = {"FAC-TERM-01": False, "FAC-RCF-01": False}
+            self.pending_rcf_drawdown: Optional[Decimal] = None
+            self.pending_limit_amendments: Dict[str, Decimal] = {}
+            self.pending_substitutions: Dict[str, CollateralAsset] = {}
+            self.collateral_assets = [
+                CollateralAsset(
+                    asset_id="UST-5Y-001",
+                    asset_class=AssetClass.SOVEREIGN_BOND,
+                    currency="USD",
+                    market_value=Decimal("3000000.00"),
+                    credit_rating="AAA",
+                    maturity_years=Decimal("5.0"),
+                )
+            ]
+            self.is_drawn = False
+            self.is_shocked = False
+            self.loan_status = "INITIAL"
+            self.last_error: Optional[str] = None
+            self.was_shocked_and_cured: bool = False
+            self.pending_drawdown: bool = False
+            self.pending_collateral: List[CollateralAsset] = []
+            self.pending_releases: List[str] = []
+            self.margin_region_state: str = "HEALTHY"
+            self.valuation_retries: int = 0
+            self.max_valuation_retries: int = 2
+            self.audit_log: List[Dict[str, str]] = []
+
+    def effective_frozen(self, facility_id: str) -> bool:
+        """Return True if facility is manually frozen or in margin call."""
+        return self.facility_frozen.get(facility_id, False) or (self.margin_region_state != "HEALTHY")
+
+    def _facility_utilized(self, facility_id: str) -> Decimal:
+        if facility_id == "FAC-RCF-01":
+            return self.rcf_state.drawn_balance
+        return self.loan_state.nominal_value if self.is_drawn else Decimal("0.00")
+
+    def _facility_limit(self, facility_id: str) -> Decimal:
+        if facility_id == "FAC-RCF-01":
+            return self.rcf_state.facility_limit
+        return self.loan.notional
 
     def _record_audit(self, role: str, action: str, detail: str) -> None:
         gate = self.evaluate_gate()
@@ -77,56 +105,106 @@ class LendingAppModel:
             "ltv": f"{(gate.current_ltv * Decimal('100')):.2f}%",
         })
 
-    def propose_drawdown(self) -> Tuple[bool, str]:
+    def propose_drawdown(self, facility_id: str = "FAC-TERM-01", amount: Optional[Decimal] = None) -> Tuple[bool, str]:
         """Propose loan drawdown under Maker-Checker dual control."""
-        if self.is_drawn:
-            return False, "Loan is already drawn"
-        self.pending_drawdown = True
-        self.loan_status = "DRAWDOWN_PROPOSED"
-        self._record_audit("MAKER", "PROPOSE_DRAWDOWN", f"Proposed ${self.loan.notional:,.2f} PAM drawdown")
-        return True, "Drawdown proposed successfully"
+        with self._lock:
+            if self.effective_frozen(facility_id):
+                return False, f"Facility {facility_id} is frozen"
+            if facility_id == "FAC-RCF-01":
+                if amount is None or amount < Decimal("1.00"):
+                    return False, "RCF drawdown amount must be >= 1"
+                if amount > self.rcf_state.undrawn_limit:
+                    return False, f"Drawdown ${amount:,.2f} exceeds RCF headroom ${self.rcf_state.undrawn_limit:,.2f}"
+                self.pending_rcf_drawdown = Decimal(str(amount)).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+                self._record_audit("MAKER", "PROPOSE_DRAWDOWN", f"Proposed ${self.pending_rcf_drawdown:,.2f} RCF drawdown on {facility_id}")
+                return True, "RCF drawdown proposed successfully"
+            if self.is_drawn:
+                return False, "Loan is already drawn"
+            self.pending_drawdown = True
+            self.loan_status = "DRAWDOWN_PROPOSED"
+            self._record_audit("MAKER", "PROPOSE_DRAWDOWN", f"Proposed ${self.loan.notional:,.2f} PAM drawdown")
+            return True, "Drawdown proposed successfully"
 
     def cancel_drawdown(self) -> Tuple[bool, str]:
         """Recall a pending drawdown proposal before Checker authorization."""
-        if not self.pending_drawdown:
-            return False, "No pending drawdown proposal"
-        self.pending_drawdown = False
-        self.loan_status = "INITIAL"
-        self._record_audit("MAKER", "CANCEL_DRAWDOWN", "Recalled pending drawdown proposal")
-        return True, "Drawdown proposal recalled"
-
-    def authorize_drawdown(self, approved: bool = True, role: str = "CHECKER", reason: str = "") -> ConvergenceGateResult:
-        """Authorize or reject loan drawdown under Four-Eyes Principle (CHECKER role required)."""
-        if role != "CHECKER":
-            raise PermissionError("Only CHECKER role can authorize drawdown proposals")
-
-        if not approved:
+        with self._lock:
+            if not self.pending_drawdown:
+                return False, "No pending drawdown proposal"
             self.pending_drawdown = False
             self.loan_status = "INITIAL"
-            self._record_audit("CHECKER", "REJECT_DRAWDOWN", reason or "Drawdown proposal rejected")
-            return self.evaluate_gate()
+            self._record_audit("MAKER", "CANCEL_DRAWDOWN", "Recalled pending drawdown proposal")
+            return True, "Drawdown proposal recalled"
 
-        # Check projected gate before drawdown
-        sim_state = ActusContractState(
-            nominal_value=self.loan.notional,
-            accrued_interest=Decimal("0.00"),
-            nominal_rate=self.loan.nominal_rate,
-        )
-        gate = self.composer.evaluate_2i_collateral_gate(
-            loan_state=sim_state,
-            collateral_portfolio=self.collateral_assets,
-            max_ltv_covenant=self.max_ltv_covenant,
-            schedule=self.schedule,
-        )
-        if not gate.is_satisfied:
+    def authorize_drawdown(
+        self, approved: bool = True, role: str = "CHECKER", reason: str = "", facility_id: str = "FAC-TERM-01"
+    ) -> ConvergenceGateResult:
+        """Authorize or reject loan drawdown under Four-Eyes Principle (CHECKER role required)."""
+        with self._lock:
+            if role != "CHECKER":
+                raise PermissionError("Only CHECKER role can authorize drawdown proposals")
+
+            if facility_id == "FAC-RCF-01":
+                if self.pending_rcf_drawdown is None:
+                    raise ValueError("No pending RCF drawdown proposal")
+                if not approved:
+                    self.pending_rcf_drawdown = None
+                    self._record_audit("CHECKER", "REJECT_DRAWDOWN", reason or "RCF drawdown proposal rejected")
+                    return self.evaluate_gate()
+                if self.effective_frozen("FAC-RCF-01"):
+                    raise ValueError("Facility FAC-RCF-01 is frozen")
+                amt = self.pending_rcf_drawdown
+                if amt > self.rcf_state.undrawn_limit:
+                    raise ValueError("RCF drawdown exceeds available headroom")
+                term_val = self.loan_state.nominal_value if self.is_drawn else Decimal("0.00")
+                sim_state = ActusContractState(
+                    nominal_value=term_val + self.rcf_state.drawn_balance + amt,
+                    accrued_interest=Decimal("0.00"),
+                    nominal_rate=self.rcf.drawn_rate,
+                )
+                gate = self.composer.evaluate_2i_collateral_gate(
+                    loan_state=sim_state,
+                    collateral_portfolio=self.collateral_assets,
+                    max_ltv_covenant=self.max_ltv_covenant,
+                    schedule=self.schedule,
+                )
+                if not gate.is_satisfied:
+                    return gate
+                self.rcf_state, _ = self.rcf.drawdown(self.rcf_state, amt)
+                self.pending_rcf_drawdown = None
+                self._record_audit("CHECKER", "AUTHORIZE_DRAWDOWN", f"Disbursed ${amt:,.2f} on {facility_id} (ACTUS CLM)")
+                return gate
+
+            if not approved:
+                self.pending_drawdown = False
+                self.loan_status = "INITIAL"
+                self._record_audit("CHECKER", "REJECT_DRAWDOWN", reason or "Drawdown proposal rejected")
+                return self.evaluate_gate()
+
+            if self.effective_frozen("FAC-TERM-01"):
+                raise ValueError("Facility FAC-TERM-01 is frozen")
+
+            # Check projected gate before drawdown
+            sim_state = ActusContractState(
+                nominal_value=self.loan.notional + self.rcf_state.drawn_balance,
+                accrued_interest=Decimal("0.00"),
+                nominal_rate=self.loan.nominal_rate,
+            )
+            gate = self.composer.evaluate_2i_collateral_gate(
+                loan_state=sim_state,
+                collateral_portfolio=self.collateral_assets,
+                max_ltv_covenant=self.max_ltv_covenant,
+                schedule=self.schedule,
+            )
+            if not gate.is_satisfied:
+                return gate
+
+            self.loan_state, _ = self.loan.apply_event(self.loan_state, ActusEventType.IED)
+            self.is_drawn = True
+            self.term_cumulative_drawn += self.loan.notional
+            self.pending_drawdown = False
+            self.loan_status = "ACTIVE PERFORMING"
+            self._record_audit("CHECKER", "AUTHORIZE_DRAWDOWN", f"Disbursed ${self.loan.notional:,.2f} (ACTUS IED)")
             return gate
-
-        self.loan_state, _ = self.loan.apply_event(self.loan_state, ActusEventType.IED)
-        self.is_drawn = True
-        self.pending_drawdown = False
-        self.loan_status = "ACTIVE PERFORMING"
-        self._record_audit("CHECKER", "AUTHORIZE_DRAWDOWN", f"Disbursed ${self.loan.notional:,.2f} (ACTUS IED)")
-        return gate
 
     def propose_collateral(self, asset: CollateralAsset) -> Tuple[bool, str]:
         """Propose new collateral asset under Maker-Checker dual control without affecting active net collateral."""
@@ -234,8 +312,11 @@ class LendingAppModel:
         self.collateral_assets.append(target)
         gate = self.evaluate_gate()
         self.last_error = None
-        if self.is_shocked and gate.is_satisfied:
-            self.was_shocked_and_cured = True
+        if gate.is_satisfied:
+            self.margin_region_state = "HEALTHY"
+            if self.is_shocked:
+                self.was_shocked_and_cured = True
+                self.is_shocked = False
         self._record_audit("CHECKER", "AUTHORIZE_COLLATERAL", f"Approved {asset_id} (${target.market_value:,.2f})")
         return True, "OK"
 
@@ -290,31 +371,51 @@ class LendingAppModel:
 
         self.loan_state, _ = self.loan.apply_event(self.loan_state, ActusEventType.IED)
         self.is_drawn = True
+        self.term_cumulative_drawn += self.loan.notional
         self.loan_status = "ACTIVE PERFORMING"
         return gate
 
-    def repay_principal(self, amount: Decimal, role: str = "MAKER") -> Tuple[bool, str]:
-        """Execute principal paydown (ACTUS PR) to reduce exposure or cure an LTV breach."""
-        if not self.is_drawn or self.loan_state.nominal_value <= Decimal("0.00"):
-            return False, "No active drawn balance to repay"
-        pay = Decimal(str(amount)).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
-        if pay <= Decimal("0.00") or pay > self.loan_state.nominal_value:
-            return False, f"Repayment amount must be between $0.01 and ${self.loan_state.nominal_value:,.2f}"
+    def repay_principal(self, amount: Decimal, role: str = "MAKER", facility_id: str = "FAC-TERM-01") -> Tuple[bool, str]:
+        """Execute principal paydown (ACTUS PR / CLM repay) to reduce exposure or cure an LTV breach."""
+        with self._lock:
+            pay = Decimal(str(amount)).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+            if facility_id == "FAC-RCF-01":
+                if self.rcf_state.drawn_balance <= Decimal("0.00"):
+                    return False, "No active RCF drawn balance to repay"
+                if pay <= Decimal("0.00") or pay > self.rcf_state.drawn_balance:
+                    return False, f"Repayment amount must be between $0.01 and ${self.rcf_state.drawn_balance:,.2f}"
+                self.rcf_state, _ = self.rcf.repay(self.rcf_state, pay)
+                gate = self.evaluate_gate()
+                if gate.is_satisfied:
+                    self.margin_region_state = "HEALTHY"
+                    if self.is_shocked:
+                        self.was_shocked_and_cured = True
+                        self.is_shocked = False
+                self._record_audit(role, "RCF_REPAYMENT", f"Repaid ${pay:,.2f} on {facility_id}; remaining ${self.rcf_state.drawn_balance:,.2f}")
+                return True, f"Repaid ${pay:,.2f}"
 
-        new_nominal = (self.loan_state.nominal_value - pay).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
-        self.loan_state = ActusContractState(
-            nominal_value=new_nominal,
-            accrued_interest=self.loan_state.accrued_interest,
-            nominal_rate=self.loan_state.nominal_rate,
-            performance=self.loan_state.performance,
-        )
-        if new_nominal == Decimal("0.00"):
-            self.loan_status = "REPAID"
-        gate = self.evaluate_gate()
-        if self.is_shocked and gate.is_satisfied:
-            self.was_shocked_and_cured = True
-        self._record_audit(role, "PRINCIPAL_REPAYMENT", f"Repaid ${pay:,.2f} (ACTUS PR); remaining ${new_nominal:,.2f}")
-        return True, f"Repaid ${pay:,.2f}"
+            if not self.is_drawn or self.loan_state.nominal_value <= Decimal("0.00"):
+                return False, "No active drawn balance to repay"
+            if pay <= Decimal("0.00") or pay > self.loan_state.nominal_value:
+                return False, f"Repayment amount must be between $0.01 and ${self.loan_state.nominal_value:,.2f}"
+
+            new_nominal = (self.loan_state.nominal_value - pay).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+            self.loan_state = ActusContractState(
+                nominal_value=new_nominal,
+                accrued_interest=self.loan_state.accrued_interest,
+                nominal_rate=self.loan_state.nominal_rate,
+                performance=self.loan_state.performance,
+            )
+            if new_nominal == Decimal("0.00"):
+                self.loan_status = "REPAID"
+            gate = self.evaluate_gate()
+            if gate.is_satisfied:
+                self.margin_region_state = "HEALTHY"
+                if self.is_shocked:
+                    self.was_shocked_and_cured = True
+                    self.is_shocked = False
+            self._record_audit(role, "PRINCIPAL_REPAYMENT", f"Repaid ${pay:,.2f} (ACTUS PR); remaining ${new_nominal:,.2f}")
+            return True, f"Repaid ${pay:,.2f}"
 
     def shock_market(self) -> ConvergenceGateResult:
         """Simulate market price shock reducing existing collateral values by 16.67%."""
@@ -386,9 +487,160 @@ class LendingAppModel:
         self._record_audit(role, "ESCALATION_RESOLVED", "Checker resolved escalated margin review")
         return True, "Resolved to HEALTHY"
 
-    def evaluate_gate(self) -> ConvergenceGateResult:
-        """Evaluate 2i convergence gate against current or projected exposure."""
-        effective_exposure_state = (
+    def propose_limit_amendment(self, facility_id: str, new_limit: Decimal, role: str = "MAKER") -> Tuple[bool, str, int]:
+        """Propose a post-approval facility limit amendment under Maker-Checker control."""
+        with self._lock:
+            if facility_id not in ("FAC-TERM-01", "FAC-RCF-01"):
+                return False, f"Unknown facility_id: {facility_id}", 422
+            lim = Decimal(str(new_limit)).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+            if lim < Decimal("1.00"):
+                return False, "new_limit must be >= 1", 422
+            utilized = self._facility_utilized(facility_id)
+            pending = self.pending_rcf_drawdown or Decimal("0.00") if facility_id == "FAC-RCF-01" else (self.loan.notional if self.pending_drawdown else Decimal("0.00"))
+            if lim < utilized + pending:
+                return False, f"new_limit ${lim:,.2f} cannot be below utilized + pending (${utilized + pending:,.2f})", 409
+            self.pending_limit_amendments[facility_id] = lim
+            self._record_audit(role, "PROPOSE_LIMIT_AMEND", f"Proposed {facility_id} limit -> ${lim:,.2f}")
+            return True, "Limit amendment proposed", 200
+
+    def authorize_limit_amendment(self, facility_id: str, approved: bool = True, role: str = "CHECKER") -> Tuple[bool, str, int]:
+        """Authorize or reject a pending facility limit amendment (CHECKER only)."""
+        with self._lock:
+            if role != "CHECKER":
+                return False, "Forbidden: CHECKER role required", 403
+            if facility_id not in ("FAC-TERM-01", "FAC-RCF-01"):
+                return False, f"Unknown facility_id: {facility_id}", 422
+            if facility_id not in self.pending_limit_amendments:
+                return False, f"No pending limit amendment for {facility_id}", 409
+            lim = self.pending_limit_amendments.pop(facility_id)
+            if not approved:
+                self._record_audit(role, "REJECT_LIMIT_AMEND", f"Rejected {facility_id} limit amendment")
+                return True, "Limit amendment rejected", 200
+            utilized = self._facility_utilized(facility_id)
+            if lim < utilized:
+                return False, f"new_limit ${lim:,.2f} is below utilized ${utilized:,.2f}", 409
+            if facility_id == "FAC-RCF-01":
+                self.rcf = ActusCLM(
+                    facility_id="FAC-RCF-01",
+                    facility_limit=lim,
+                    drawn_rate=self.rcf.drawn_rate,
+                    commitment_fee_rate=self.rcf.commitment_fee_rate,
+                )
+                self.rcf_state = ClmState(
+                    facility_limit=lim,
+                    drawn_balance=self.rcf_state.drawn_balance,
+                    undrawn_limit=max(Decimal("0.00"), lim - self.rcf_state.drawn_balance),
+                    drawn_rate=self.rcf_state.drawn_rate,
+                    commitment_fee_rate=self.rcf_state.commitment_fee_rate,
+                    accrued_drawn_interest=self.rcf_state.accrued_drawn_interest,
+                    accrued_commitment_fee=self.rcf_state.accrued_commitment_fee,
+                    performance=self.rcf_state.performance,
+                )
+            else:
+                self.loan = ActusPAM(contract_id=self.loan.contract_id, notional=lim, nominal_rate=self.loan.nominal_rate)
+            self._record_audit(role, "AUTHORIZE_LIMIT_AMEND", f"Authorized {facility_id} limit -> ${lim:,.2f}")
+            return True, "Limit amendment authorized", 200
+
+    def set_facility_freeze(self, facility_id: str, frozen: bool, role: str = "CHECKER") -> Tuple[bool, str, int]:
+        """Manually freeze or unfreeze a facility (CHECKER only)."""
+        with self._lock:
+            if role != "CHECKER":
+                return False, "Forbidden: CHECKER role required", 403
+            if facility_id not in ("FAC-TERM-01", "FAC-RCF-01"):
+                return False, f"Unknown facility_id: {facility_id}", 422
+            if not frozen:
+                gate = self.evaluate_gate()
+                if self.margin_region_state != "HEALTHY" or not gate.is_satisfied:
+                    return False, "Cannot unfreeze facility while margin call or LTV breach is active", 409
+            self.facility_frozen[facility_id] = frozen
+            action = "FREEZE_FACILITY" if frozen else "UNFREEZE_FACILITY"
+            self._record_audit(role, action, f"{'Froze' if frozen else 'Unfroze'} {facility_id}")
+            return True, f"Facility {facility_id} {'frozen' if frozen else 'unfrozen'}", 200
+
+    def revalue_collateral(self, asset_id: str, market_value: Decimal, role: str = "MAKER") -> Tuple[bool, str, int]:
+        """Mark-to-market revaluation of a pledged collateral asset."""
+        with self._lock:
+            mv = Decimal(str(market_value)).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+            if mv < Decimal("1.00"):
+                return False, "market_value must be >= 1", 422
+            found = False
+            updated: List[CollateralAsset] = []
+            for a in self.collateral_assets:
+                if a.asset_id == asset_id:
+                    found = True
+                    updated.append(CollateralAsset(
+                        asset_id=a.asset_id, asset_class=a.asset_class, currency=a.currency,
+                        market_value=mv, credit_rating=a.credit_rating, maturity_years=a.maturity_years,
+                    ))
+                else:
+                    updated.append(a)
+            if not found:
+                return False, f"Collateral asset {asset_id} not found", 404
+            self.collateral_assets = updated
+            gate = self.evaluate_gate()
+            if not gate.is_satisfied:
+                self.margin_region_state = "MARGIN_CALL_PENDING"
+                self.is_shocked = True
+                self.valuation_retries = 0
+            else:
+                self.margin_region_state = "HEALTHY"
+                self.is_shocked = False
+            self._record_audit(role, "REVALUE_COLLATERAL", f"Revalued {asset_id} to ${mv:,.2f} (LTV {(gate.current_ltv * 100):.2f}%)")
+            return True, "Collateral revalued", 200
+
+    def propose_collateral_substitution(self, release_asset_id: str, new_asset: CollateralAsset, role: str = "MAKER") -> Tuple[bool, str, int]:
+        """Propose atomic collateral substitution (release old asset + pledge new asset)."""
+        with self._lock:
+            if not any(a.asset_id == release_asset_id for a in self.collateral_assets):
+                return False, f"Active collateral {release_asset_id} not found", 409
+            if release_asset_id in self.pending_releases:
+                return False, f"Asset {release_asset_id} has a pending release", 409
+            if not self.schedule.is_eligible(new_asset):
+                return False, f"Replacement asset {new_asset.asset_id} failed CDM eligibility", 422
+            projected_pool = [a for a in self.collateral_assets if a.asset_id != release_asset_id] + [new_asset]
+            gate = self.composer.evaluate_2i_collateral_gate(
+                loan_state=self._effective_exposure_state(),
+                collateral_portfolio=projected_pool,
+                max_ltv_covenant=self.max_ltv_covenant,
+                schedule=self.schedule,
+            )
+            if not gate.is_satisfied:
+                return False, f"Substitution blocked: projected LTV {(gate.current_ltv * 100):.2f}% exceeds {self.max_ltv_covenant * 100:.2f}%", 409
+            self.pending_substitutions[release_asset_id] = new_asset
+            self._record_audit(role, "PROPOSE_SUBSTITUTION", f"Proposed replacing {release_asset_id} with {new_asset.asset_id}")
+            return True, "Substitution proposed", 200
+
+    def authorize_collateral_substitution(self, release_asset_id: str, approved: bool = True, role: str = "CHECKER") -> Tuple[bool, str, int]:
+        """Authorize or reject pending atomic collateral substitution (CHECKER only)."""
+        with self._lock:
+            if role != "CHECKER":
+                return False, "Forbidden: CHECKER role required", 403
+            if release_asset_id not in self.pending_substitutions:
+                return False, f"No pending substitution for {release_asset_id}", 409
+            new_asset = self.pending_substitutions.pop(release_asset_id)
+            if not approved:
+                self._record_audit(role, "REJECT_SUBSTITUTION", f"Rejected substitution of {release_asset_id}")
+                return True, "Substitution rejected", 200
+            if not any(a.asset_id == release_asset_id for a in self.collateral_assets) or not self.schedule.is_eligible(new_asset):
+                return False, "Preconditions drifted before authorization", 409
+            projected_pool = [a for a in self.collateral_assets if a.asset_id != release_asset_id] + [new_asset]
+            gate = self.composer.evaluate_2i_collateral_gate(
+                loan_state=self._effective_exposure_state(),
+                collateral_portfolio=projected_pool,
+                max_ltv_covenant=self.max_ltv_covenant,
+                schedule=self.schedule,
+            )
+            if not gate.is_satisfied:
+                return False, "Substitution would breach LTV at authorization time", 409
+            self.collateral_assets = projected_pool
+            if gate.is_satisfied:
+                self.margin_region_state = "HEALTHY"
+                self.is_shocked = False
+            self._record_audit(role, "AUTHORIZE_SUBSTITUTION", f"Substituted {release_asset_id} -> {new_asset.asset_id}")
+            return True, "Substitution authorized", 200
+
+    def _effective_exposure_state(self) -> ActusContractState:
+        term_exposure = (
             self.loan_state
             if self.is_drawn
             else ActusContractState(
@@ -397,8 +649,21 @@ class LendingAppModel:
                 nominal_rate=self.loan.nominal_rate,
             )
         )
+        rcf_exposure = (
+            self.rcf_state.drawn_balance
+            + self.rcf_state.accrued_drawn_interest
+            + self.rcf_state.accrued_commitment_fee
+        )
+        return ActusContractState(
+            nominal_value=term_exposure.nominal_value + rcf_exposure,
+            accrued_interest=term_exposure.accrued_interest,
+            nominal_rate=term_exposure.nominal_rate,
+        )
+
+    def evaluate_gate(self) -> ConvergenceGateResult:
+        """Evaluate 2i convergence gate against current or projected aggregate exposure."""
         return self.composer.evaluate_2i_collateral_gate(
-            loan_state=effective_exposure_state,
+            loan_state=self._effective_exposure_state(),
             collateral_portfolio=self.collateral_assets,
             max_ltv_covenant=self.max_ltv_covenant,
             schedule=self.schedule,
@@ -459,6 +724,29 @@ class LendingAppModel:
             "pending_drawdown": self.pending_drawdown,
             "pending_collateral": pending_collateral_list,
             "pending_releases": list(self.pending_releases),
+            "pending_limit_amendments": {k: f"{v:.2f}" for k, v in self.pending_limit_amendments.items()},
+            "pending_substitutions": {k: v.asset_id for k, v in self.pending_substitutions.items()},
+            "facilities": {
+                "FAC-TERM-01": {
+                    "facility_id": "FAC-TERM-01",
+                    "revolving": False,
+                    "limit": f"{self.loan.notional:.2f}",
+                    "utilized": f"{(self.loan_state.nominal_value if self.is_drawn else Decimal('0.00')):.2f}",
+                    "cumulative_drawn": f"{self.term_cumulative_drawn:.2f}",
+                    "available_headroom": f"{max(Decimal('0.00'), self.loan.notional - self.term_cumulative_drawn):.2f}",
+                    "is_frozen": self.facility_frozen.get("FAC-TERM-01", False),
+                    "effective_frozen": self.effective_frozen("FAC-TERM-01"),
+                },
+                "FAC-RCF-01": {
+                    "facility_id": "FAC-RCF-01",
+                    "revolving": True,
+                    "limit": f"{self.rcf_state.facility_limit:.2f}",
+                    "utilized": f"{self.rcf_state.drawn_balance:.2f}",
+                    "available_headroom": f"{self.rcf_state.undrawn_limit:.2f}",
+                    "is_frozen": self.facility_frozen.get("FAC-RCF-01", False),
+                    "effective_frozen": self.effective_frozen("FAC-RCF-01"),
+                },
+            },
             "audit_log": list(self.audit_log),
             "loan": {
                 "contract_id": self.loan.contract_id,
@@ -985,6 +1273,52 @@ class LendingAppModel:
 
     {collateral_form_html}
 
+    <div>
+        <h2>Facility & Limit Management</h2>
+        <div>
+            <div><strong>FAC-TERM-01 (Non-Revolving Term):</strong> Limit ${Decimal(state['facilities']['FAC-TERM-01']['limit']):,.2f} | Utilized ${Decimal(state['facilities']['FAC-TERM-01']['utilized']):,.2f} | Headroom ${Decimal(state['facilities']['FAC-TERM-01']['available_headroom']):,.2f} | Frozen: {state['facilities']['FAC-TERM-01']['effective_frozen']}</div>
+            <div><strong>FAC-RCF-01 (Revolving Credit):</strong> Limit ${Decimal(state['facilities']['FAC-RCF-01']['limit']):,.2f} | Utilized ${Decimal(state['facilities']['FAC-RCF-01']['utilized']):,.2f} | Headroom ${Decimal(state['facilities']['FAC-RCF-01']['available_headroom']):,.2f} | Frozen: {state['facilities']['FAC-RCF-01']['effective_frozen']}</div>
+        </div>
+        <form action="/facility/limit/amend/propose" method="POST" style="margin: 12px 0;">
+            <label for="amend_facility_id">Amend Facility</label>
+            <select id="amend_facility_id" name="facility_id">
+                <option value="FAC-RCF-01">FAC-RCF-01</option>
+                <option value="FAC-TERM-01">FAC-TERM-01</option>
+            </select>
+            <label for="new_limit">New Facility Limit ($)</label>
+            <input id="new_limit" name="new_limit" type="text" value="3500000.00" />
+            <button type="submit">Propose Limit Amendment</button>
+        </form>
+    </div>
+
+    <div>
+        <h2>Collateral Substitution & Mark-to-Market</h2>
+        <form action="/collateral/substitute/propose" method="POST" style="margin: 12px 0;">
+            <label for="sub_release_asset_id">Release Asset ID</label>
+            <input id="sub_release_asset_id" name="release_asset_id" type="text" value="UST-5Y-001" />
+            <label for="sub_asset_id">New Collateral ID</label>
+            <input id="sub_asset_id" name="asset_id" type="text" value="UST-10Y-UI" />
+            <label for="sub_asset_class">New Collateral Class</label>
+            <select id="sub_asset_class" name="asset_class">
+                <option value="SOVEREIGN_BOND">SOVEREIGN_BOND</option>
+                <option value="INVESTMENT_GRADE_CORP">INVESTMENT_GRADE_CORP</option>
+                <option value="CASH_USD">CASH_USD</option>
+            </select>
+            <label for="sub_currency">Substitute FX</label>
+            <select id="sub_currency" name="currency">
+                <option value="USD">USD</option>
+                <option value="EUR">EUR</option>
+            </select>
+            <label for="sub_market_value">New Collateral Value ($)</label>
+            <input id="sub_market_value" name="market_value" type="text" value="3500000.00" />
+            <label for="sub_credit_rating">New Collateral Rating</label>
+            <input id="sub_credit_rating" name="credit_rating" type="text" value="AAA" />
+            <label for="sub_maturity_years">New Collateral Maturity (Years)</label>
+            <input id="sub_maturity_years" name="maturity_years" type="text" value="10.0" />
+            <button type="submit">Propose Collateral Substitution</button>
+        </form>
+    </div>
+
     {audit_html}
 
     {sign_out_footer}
@@ -1118,7 +1452,21 @@ class LendingAppHandler(BaseHTTPRequestHandler):
                 self.end_headers()
                 self.wfile.write(b"Forbidden: Maker role required to propose drawdown")
                 return
-            self.model.propose_drawdown()
+            params, is_json = self._parse_body()
+            facility_id = params.get("facility_id", "FAC-TERM-01").strip() or "FAC-TERM-01"
+            amt_raw = params.get("amount", "").strip()
+            amt = None
+            if amt_raw:
+                try:
+                    amt = Decimal(amt_raw.replace(",", "").replace("$", ""))
+                except Exception:
+                    self._reject_or_redirect(is_json, "/dashboard?error=invalid_amount", "Invalid drawdown amount", status=422)
+                    return
+            ok, msg = self.model.propose_drawdown(facility_id=facility_id, amount=amt)
+            if not ok:
+                err_code = 409 if "frozen" in msg.lower() or "already drawn" in msg.lower() or "headroom" in msg.lower() else 422
+                self._reject_or_redirect(is_json, f"/dashboard?error=drawdown_blocked&reason={quote(msg)}", msg, status=err_code)
+                return
             self.send_response(303)
             self.send_header("Location", "/dashboard?status=drawdown_proposed")
             self.end_headers()
@@ -1145,6 +1493,7 @@ class LendingAppHandler(BaseHTTPRequestHandler):
                 self.wfile.write(b"Forbidden: Checker role required to authorize drawdown")
                 return
             params, is_json = self._parse_body()
+            facility_id = params.get("facility_id", "FAC-TERM-01").strip() or "FAC-TERM-01"
             action = params.get("action", "approve").strip().lower()
             reason = params.get("reason", "").strip()
             if action not in ("approve", "reject"):
@@ -1154,7 +1503,11 @@ class LendingAppHandler(BaseHTTPRequestHandler):
                 self._reject_or_redirect(is_json, "/dashboard?error=missing_reason", "Rejection reason is required")
                 return
             approved = action != "reject"
-            self.model.authorize_drawdown(approved=approved, role="CHECKER", reason=reason)
+            try:
+                self.model.authorize_drawdown(approved=approved, role="CHECKER", reason=reason, facility_id=facility_id)
+            except ValueError as exc:
+                self._reject_or_redirect(is_json, f"/dashboard?error=drawdown_blocked&reason={quote(str(exc))}", str(exc), status=409)
+                return
             self.send_response(303)
             self.send_header("Location", "/dashboard?status=disbursed" if approved else "/dashboard?status=drawdown_rejected")
             self.end_headers()
@@ -1351,13 +1704,14 @@ class LendingAppHandler(BaseHTTPRequestHandler):
 
         elif parsed.path == "/loan/repay":
             params, is_json = self._parse_body()
+            facility_id = params.get("facility_id", "FAC-TERM-01").strip() or "FAC-TERM-01"
             amt_str = params.get("amount", "0").strip().replace(",", "").replace("$", "")
             was_breach = not self.model.evaluate_gate().is_satisfied
             try:
                 amt = Decimal(amt_str)
                 if amt < 1:
                     raise ValueError("amount must be >= 1")
-                ok, reason = self.model.repay_principal(amt, role=role or "MAKER")
+                ok, reason = self.model.repay_principal(amt, role=role or "MAKER", facility_id=facility_id)
             except Exception:
                 ok, reason = False, f"Invalid repayment amount: {amt_str}"
             referer = self.headers.get("Referer", "")
@@ -1488,6 +1842,159 @@ class LendingAppHandler(BaseHTTPRequestHandler):
                 jobs[jid] = {"job_id": jid, "status": "completed", "credit_score": 760}
             self.model.bureau_jobs = jobs
             self._send_json({"job_id": jid, "status": "PENDING"}, status=202)
+            return
+
+        elif parsed.path == "/facility/limit/amend/propose":
+            if role != "MAKER":
+                self._send_json({"error": "Forbidden: Maker role required"}, status=403)
+                return
+            params, is_json = self._parse_body(preserve_types=True)
+            fid = str(params.get("facility_id", "")).strip()
+            raw_lim = params.get("new_limit", "")
+            try:
+                if isinstance(raw_lim, bool) or str(raw_lim).strip() == "":
+                    raise ValueError("missing new_limit")
+                new_lim = Decimal(str(raw_lim).replace(",", "").replace("$", ""))
+            except Exception:
+                self._reject_or_redirect(is_json, "/dashboard?error=invalid_limit", "Invalid new_limit", status=422)
+                return
+            ok, msg, code = self.model.propose_limit_amendment(fid, new_lim, role=role)
+            if not ok:
+                self._reject_or_redirect(is_json, f"/dashboard?error=limit_amend&reason={quote(msg)}", msg, status=code)
+                return
+            if is_json:
+                self._send_json({"ok": True, "message": msg, "facility_id": fid, "new_limit": f"{new_lim:.2f}"}, status=200)
+            else:
+                self.send_response(303)
+                self.send_header("Location", "/dashboard?status=limit_amend_proposed")
+                self.end_headers()
+            return
+
+        elif parsed.path == "/facility/limit/amend/authorize":
+            if role != "CHECKER":
+                self._send_json({"error": "Forbidden: Checker role required"}, status=403)
+                return
+            params, is_json = self._parse_body(preserve_types=True)
+            fid = str(params.get("facility_id", "")).strip()
+            action = str(params.get("action", "")).strip().lower()
+            if action not in ("approve", "reject"):
+                self._reject_or_redirect(is_json, "/dashboard?error=invalid_action", f"Invalid action: {action}", status=422)
+                return
+            ok, msg, code = self.model.authorize_limit_amendment(fid, approved=(action == "approve"), role=role)
+            if not ok:
+                self._reject_or_redirect(is_json, f"/dashboard?error=limit_amend&reason={quote(msg)}", msg, status=code)
+                return
+            self._send_json({"ok": True, "message": msg, "facility_id": fid}, status=200)
+            return
+
+        elif parsed.path in ("/facility/freeze", "/facility/unfreeze"):
+            if role != "CHECKER":
+                self._send_json({"error": "Forbidden: Checker role required"}, status=403)
+                return
+            params, is_json = self._parse_body(preserve_types=True)
+            fid = str(params.get("facility_id", "")).strip()
+            if not fid:
+                self._send_json({"error": "Missing facility_id"}, status=422)
+                return
+            frozen = parsed.path == "/facility/freeze"
+            ok, msg, code = self.model.set_facility_freeze(fid, frozen=frozen, role=role)
+            self._send_json({"ok": ok, "message": msg, "facility_id": fid} if ok else {"error": msg}, status=code)
+            return
+
+        elif parsed.path == "/collateral/revalue":
+            if role != "MAKER":
+                self._send_json({"error": "Forbidden: Maker role required"}, status=403)
+                return
+            params, _ = self._parse_body(preserve_types=True)
+            aid = str(params.get("asset_id", "")).strip()
+            raw_mv = params.get("market_value", "")
+            if not aid:
+                self._send_json({"error": "Missing asset_id"}, status=422)
+                return
+            try:
+                if isinstance(raw_mv, bool) or str(raw_mv).strip() == "":
+                    raise ValueError("missing market_value")
+                mv = Decimal(str(raw_mv).replace(",", "").replace("$", ""))
+            except Exception:
+                self._send_json({"error": "Invalid market_value"}, status=422)
+                return
+            ok, msg, code = self.model.revalue_collateral(aid, mv, role=role)
+            if not ok:
+                self._send_json({"error": msg}, status=code)
+                return
+            self._send_json({"ok": True, "message": msg, "margin_region_state": self.model.margin_region_state}, status=200)
+            return
+
+        elif parsed.path == "/collateral/substitute/propose":
+            if role != "MAKER":
+                self._send_json({"error": "Forbidden: Maker role required"}, status=403)
+                return
+            params, is_json = self._parse_body(preserve_types=True)
+            rel_id = str(params.get("release_asset_id", "")).strip()
+            aid = str(params.get("asset_id", "")).strip()
+            ac_str = str(params.get("asset_class", "")).strip()
+            cur = str(params.get("currency", "")).strip().upper()
+            rating = str(params.get("credit_rating", "AAA")).strip() or "AAA"
+            if not rel_id or not aid:
+                self._reject_or_redirect(is_json, "/dashboard?error=missing_asset_id", "Missing release_asset_id or asset_id", status=422)
+                return
+            if ac_str not in ("SOVEREIGN_BOND", "INVESTMENT_GRADE_CORP", "CASH_USD"):
+                self._reject_or_redirect(is_json, "/dashboard?error=ineligible", f"Invalid asset_class: {ac_str}", status=422)
+                return
+            try:
+                ac = AssetClass[ac_str] if ac_str in AssetClass.__members__ else AssetClass(ac_str)
+            except Exception:
+                self._reject_or_redirect(is_json, "/dashboard?error=ineligible", f"Invalid asset_class: {ac_str}", status=422)
+                return
+            if cur not in ("USD", "EUR"):
+                self._reject_or_redirect(is_json, "/dashboard?error=ineligible", f"Unsupported currency: {cur}", status=422)
+                return
+            if RATING_TIERS.get(rating.upper(), 0) < RATING_TIERS.get("BBB", 0):
+                self._reject_or_redirect(is_json, "/dashboard?error=ineligible", f"Ineligible credit_rating: {rating}", status=422)
+                return
+            try:
+                raw_mv = params.get("market_value", "")
+                raw_mat = params.get("maturity_years", "5.0")
+                if isinstance(raw_mv, bool) or isinstance(raw_mat, bool):
+                    raise ValueError("bool not allowed")
+                mv = Decimal(str(raw_mv).replace(",", "").replace("$", ""))
+                mat = Decimal(str(raw_mat))
+                if mv < Decimal("1") or mat < Decimal("0.5"):
+                    raise ValueError("out of range")
+            except Exception:
+                self._reject_or_redirect(is_json, "/dashboard?error=ineligible", "Invalid market_value or maturity_years", status=422)
+                return
+            new_asset = CollateralAsset(
+                asset_id=aid, asset_class=ac, currency=cur, market_value=mv,
+                credit_rating=rating, maturity_years=mat,
+            )
+            ok, msg, code = self.model.propose_collateral_substitution(rel_id, new_asset, role=role)
+            if not ok:
+                self._reject_or_redirect(is_json, f"/dashboard?error=substitution_blocked&reason={quote(msg)}", msg, status=code)
+                return
+            if is_json:
+                self._send_json({"ok": True, "message": msg, "release_asset_id": rel_id, "asset_id": aid}, status=200)
+            else:
+                self.send_response(303)
+                self.send_header("Location", "/dashboard?status=substitution_proposed")
+                self.end_headers()
+            return
+
+        elif parsed.path == "/collateral/substitute/authorize":
+            if role != "CHECKER":
+                self._send_json({"error": "Forbidden: Checker role required"}, status=403)
+                return
+            params, is_json = self._parse_body(preserve_types=True)
+            rel_id = str(params.get("release_asset_id", "")).strip()
+            action = str(params.get("action", "")).strip().lower()
+            if not rel_id:
+                self._send_json({"error": "Missing release_asset_id"}, status=422)
+                return
+            if action not in ("approve", "reject"):
+                self._send_json({"error": f"Invalid action: {action}"}, status=422)
+                return
+            ok, msg, code = self.model.authorize_collateral_substitution(rel_id, approved=(action == "approve"), role=role)
+            self._send_json({"ok": ok, "message": msg} if ok else {"error": msg}, status=code)
             return
 
         elif parsed.path == "/reset":

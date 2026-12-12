@@ -3,6 +3,11 @@
 ## Core Invariant
 **100% deterministic verification loop.** Never introduce LLM calls into `src/symphony_svts/`. AI agents may draft or refine YAML specs upstream; the framework compiles, measures coverage, synthesizes tests, and executes Playwright assertions deterministically.
 
+**Specification-First & Red-Green-Refactor (MANDATORY — never jump directly to application code).**
+1. **Spec First:** For any new feature or enhancement, update `openapi.json`, `how.yaml`, and `what.yaml` **before** editing application code (`lending_app/`, `shopping_app/`, etc.).
+2. **Generate & Verify RED:** Run `lint`, `coverage` (`1.0` across all gates), and `cli generate`, then execute the generated Playwright/pytest suite against the unmodified app and observe **RED** failures for the new requirements.
+3. **Implement to GREEN:** Only after the generated tests fail RED, implement the minimal application code to turn every generated test **GREEN**, then re-run full verification.
+
 **No manual app or E2E tests.** Never write manual `tests/test_*.py` files that import `lending_app`, `shopping_app`, or `example_app` (enforced by `test_no_manual_sample_app_tests` in `tests/test_architecture.py` and `.github/workflows/ci.yml`). All application and E2E tests must be generated deterministically from YAML specs via `symphony_svts.tooling.cli generate`.
 
 ## Repository Map
@@ -25,6 +30,7 @@
 2. **Keep `What` and `How` strictly separated:**
    - `how.yaml`: only `HOW_TYPES` (`Role`, `ScreenState`, `ViewState`, `ApiEndpointState`, `Endpoint`, `ExternalService`, etc.). Keep `How` purely structural—do **not** embed `assert_payload`, `expect_text`, or `expect_alert` on `how*.yaml` nodes (enforced by `lint`). Use `aria_snapshot` headings for UI observability and parameterize inputs via `What` `bindings[].inputs` rather than duplicating `How` nodes.
    - `what.yaml`: only `WHAT_TYPES` (`Requirement`, `Rule`, `ConvergenceGate`, etc.) + `bindings` (housing `inputs` and `invariant` business assertions).
+   - **Upstream EGM Spec Gate (`svts-egm-spec-gate`):** When drafting `what.yaml` from a PO/BA brief or `standards/` (FIBO, BIAN, ACTUS, Basel III, FINOS CDM), use `egm-brainstorm` + `egm-review` (`egm-zoom-out`, `egm-codebase-details`, `egm-design`) upstream to verify requirement completeness and accuracy while blocking scope creep, gold-plating, and duplicate rules—never inside `src/symphony_svts/`.
 3. **Lint, measure gaps, and generate tests deterministically:**
    ```bash
    .venv/bin/python -m symphony_svts.tooling.cli lint examples/shopping

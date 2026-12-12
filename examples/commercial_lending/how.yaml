@@ -425,6 +425,323 @@ nodes:
     method: "get"
     expect_status: 200
 
+  - id: How_ApiRcfDrawdownPropose
+    type: ApiEndpointState
+    actor: "MAKER"
+    endpoint: "/loan/drawdown/propose"
+    method: "post"
+    allowed_roles: ["MAKER"]
+    headers:
+      Content-Type: "application/x-www-form-urlencoded"
+    data:
+      facility_id: "FAC-RCF-01"
+      amount: "500000.00"
+    expect_status: 200
+
+  - id: How_ApiRcfDrawdownAuthorize
+    type: ApiEndpointState
+    actor: "CHECKER"
+    endpoint: "/loan/drawdown/authorize"
+    method: "post"
+    allowed_roles: ["CHECKER"]
+    headers:
+      Content-Type: "application/x-www-form-urlencoded"
+    data:
+      facility_id: "FAC-RCF-01"
+      action: "approve"
+    expect_status: 200
+
+  - id: How_ApiRcfRepay
+    type: ApiEndpointState
+    actor: "MAKER"
+    endpoint: "/loan/repay"
+    method: "post"
+    headers:
+      Content-Type: "application/x-www-form-urlencoded"
+    data:
+      facility_id: "FAC-RCF-01"
+      amount: "250000.00"
+    expect_status: 200
+
+  - id: How_ApiStateAfterRcfRepay
+    type: ApiEndpointState
+    endpoint: "/api/state"
+    method: "get"
+    expect_status: 200
+
+  - id: How_ApiTermRepay
+    type: ApiEndpointState
+    actor: "MAKER"
+    endpoint: "/loan/repay"
+    method: "post"
+    headers:
+      Content-Type: "application/x-www-form-urlencoded"
+    data:
+      facility_id: "FAC-TERM-01"
+      amount: "250000.00"
+    expect_status: 200
+
+  - id: How_ApiStateAfterTermRepay
+    type: ApiEndpointState
+    endpoint: "/api/state"
+    method: "get"
+    expect_status: 200
+
+  - id: How_ApiLimitAmendPropose
+    type: ApiEndpointState
+    actor: "MAKER"
+    endpoint: "/facility/limit/amend/propose"
+    method: "post"
+    allowed_roles: ["MAKER"]
+    headers:
+      Content-Type: "application/json"
+    data:
+      facility_id: "FAC-RCF-01"
+      new_limit: 3500000.0
+    expect_status: 200
+
+  - id: How_ApiLimitAmendAuthorize
+    type: ApiEndpointState
+    actor: "CHECKER"
+    endpoint: "/facility/limit/amend/authorize"
+    method: "post"
+    allowed_roles: ["CHECKER"]
+    headers:
+      Content-Type: "application/json"
+    data:
+      facility_id: "FAC-RCF-01"
+      action: "approve"
+    expect_status: 200
+
+  - id: How_ApiLimitAmendBelowUtilized409
+    type: ApiEndpointState
+    actor: "MAKER"
+    endpoint: "/facility/limit/amend/propose"
+    method: "post"
+    allowed_roles: ["MAKER"]
+    headers:
+      Content-Type: "application/json"
+    data:
+      facility_id: "FAC-RCF-01"
+      new_limit: 100.0
+    expect_status: 409
+
+  - id: How_ApiFacilityFreeze
+    type: ApiEndpointState
+    actor: "CHECKER"
+    endpoint: "/facility/freeze"
+    method: "post"
+    allowed_roles: ["CHECKER"]
+    headers:
+      Content-Type: "application/json"
+    data:
+      facility_id: "FAC-RCF-01"
+    expect_status: 200
+
+  - id: How_ApiDrawdownFrozenBlocked
+    type: ApiEndpointState
+    actor: "MAKER"
+    endpoint: "/loan/drawdown/propose"
+    method: "post"
+    allowed_roles: ["MAKER"]
+    headers:
+      Content-Type: "application/json"
+    data:
+      facility_id: "FAC-RCF-01"
+      amount: "100000.00"
+    expect_status: 409
+
+  - id: How_ApiFacilityUnfreeze
+    type: ApiEndpointState
+    actor: "CHECKER"
+    endpoint: "/facility/unfreeze"
+    method: "post"
+    allowed_roles: ["CHECKER"]
+    headers:
+      Content-Type: "application/json"
+    data:
+      facility_id: "FAC-RCF-01"
+    expect_status: 200
+
+  - id: How_ApiCollateralRevalueBreach
+    type: ApiEndpointState
+    actor: "MAKER"
+    endpoint: "/collateral/revalue"
+    method: "post"
+    allowed_roles: ["MAKER"]
+    headers:
+      Content-Type: "application/json"
+    data:
+      asset_id: "UST-5Y-001"
+      market_value: 1500000.0
+    expect_status: 200
+
+  - id: How_ApiCollateralRevalue404
+    type: ApiEndpointState
+    actor: "MAKER"
+    endpoint: "/collateral/revalue"
+    method: "post"
+    allowed_roles: ["MAKER"]
+    headers:
+      Content-Type: "application/json"
+    data:
+      asset_id: "UNKNOWN-ASSET"
+      market_value: 1500000.0
+    expect_status: 404
+
+  - id: How_ApiLimitAmendAuthorize409
+    type: ApiEndpointState
+    actor: "CHECKER"
+    endpoint: "/facility/limit/amend/authorize"
+    method: "post"
+    allowed_roles: ["CHECKER"]
+    headers:
+      Content-Type: "application/json"
+    data:
+      facility_id: "FAC-RCF-01"
+      action: "approve"
+    expect_status: 409
+
+  - id: How_ApiCollateralSubstituteAuthorize409
+    type: ApiEndpointState
+    actor: "CHECKER"
+    endpoint: "/collateral/substitute/authorize"
+    method: "post"
+    allowed_roles: ["CHECKER"]
+    headers:
+      Content-Type: "application/json"
+    data:
+      release_asset_id: "UNKNOWN-ASSET"
+      action: "approve"
+    expect_status: 409
+
+  - id: How_ApiFacilityFreezeOnly
+    type: ApiEndpointState
+    actor: "CHECKER"
+    endpoint: "/facility/freeze"
+    method: "post"
+    allowed_roles: ["CHECKER"]
+    headers:
+      Content-Type: "application/json"
+    data:
+      facility_id: "FAC-RCF-01"
+    expect_status: 200
+
+  - id: How_ApiLimitAmendProposeOnly
+    type: ApiEndpointState
+    actor: "MAKER"
+    endpoint: "/facility/limit/amend/propose"
+    method: "post"
+    allowed_roles: ["MAKER"]
+    headers:
+      Content-Type: "application/json"
+    data:
+      facility_id: "FAC-RCF-01"
+      new_limit: 3500000.0
+    expect_status: 200
+
+  - id: How_ApiFacilityUnfreezeOnly
+    type: ApiEndpointState
+    actor: "CHECKER"
+    endpoint: "/facility/unfreeze"
+    method: "post"
+    allowed_roles: ["CHECKER"]
+    headers:
+      Content-Type: "application/json"
+    data:
+      facility_id: "FAC-RCF-01"
+    expect_status: 200
+
+  - id: How_ApiFacilityUnfreezeMarginBlocked
+    type: ApiEndpointState
+    actor: "CHECKER"
+    endpoint: "/facility/unfreeze"
+    method: "post"
+    allowed_roles: ["CHECKER"]
+    headers:
+      Content-Type: "application/json"
+    data:
+      facility_id: "FAC-RCF-01"
+    expect_status: 409
+
+  - id: How_ApiCollateralSubstitutePropose
+    type: ApiEndpointState
+    actor: "MAKER"
+    endpoint: "/collateral/substitute/propose"
+    method: "post"
+    allowed_roles: ["MAKER"]
+    headers:
+      Content-Type: "application/json"
+    data:
+      release_asset_id: "UST-5Y-001"
+      asset_id: "UST-10Y-SUB"
+      asset_class: "SOVEREIGN_BOND"
+      currency: "USD"
+      market_value: 3500000.0
+      credit_rating: "AAA"
+      maturity_years: 10.0
+    expect_status: 200
+
+  - id: How_ApiCollateralSubstituteAuthorize
+    type: ApiEndpointState
+    actor: "CHECKER"
+    endpoint: "/collateral/substitute/authorize"
+    method: "post"
+    allowed_roles: ["CHECKER"]
+    headers:
+      Content-Type: "application/json"
+    data:
+      release_asset_id: "UST-5Y-001"
+      action: "approve"
+    expect_status: 200
+
+  - id: How_ApiCollateralSubstituteLtvBreach409
+    type: ApiEndpointState
+    actor: "MAKER"
+    endpoint: "/collateral/substitute/propose"
+    method: "post"
+    allowed_roles: ["MAKER"]
+    headers:
+      Content-Type: "application/json"
+    data:
+      release_asset_id: "UST-5Y-001"
+      asset_id: "UST-SMALL-01"
+      asset_class: "SOVEREIGN_BOND"
+      currency: "USD"
+      market_value: 100000.0
+      credit_rating: "AAA"
+      maturity_years: 5.0
+    expect_status: 409
+
+  - id: How_UiLimitAmendPropose
+    type: ViewState
+    actor: MAKER
+    route: "/dashboard"
+    form:
+      fields:
+        - {name: facility_id, label: "Amend Facility", type: select, value: "FAC-RCF-01"}
+        - {name: new_limit, label: "New Facility Limit ($)", type: text, value: "3500000.00"}
+      submit_button: "Propose Limit Amendment"
+    aria_snapshot: |
+      - heading "Commercial Lending & Collateral Cockpit"
+
+  - id: How_UiCollateralSubstitutePropose
+    type: ViewState
+    actor: MAKER
+    route: "/dashboard"
+    form:
+      fields:
+        - {name: release_asset_id, label: "Release Asset ID", type: text, value: "UST-5Y-001"}
+        - {name: asset_id, label: "New Collateral ID", type: text, value: "UST-10Y-UI"}
+        - {name: asset_class, label: "New Collateral Class", type: select, value: "SOVEREIGN_BOND"}
+        - {name: currency, label: "Substitute FX", type: select, value: "USD"}
+        - {name: market_value, label: "New Collateral Value ($)", type: text, value: "3500000.00"}
+        - {name: credit_rating, label: "New Collateral Rating", type: text, value: "AAA"}
+        - {name: maturity_years, label: "New Collateral Maturity (Years)", type: text, value: "10.0"}
+      submit_button: "Propose Collateral Substitution"
+    aria_snapshot: |
+      - heading "Commercial Lending & Collateral Cockpit"
+
 edges:
   - source: Role_Maker
     target: How_ApiBianFacilityOnboard
@@ -826,3 +1143,340 @@ edges:
     target: How_ApiBureauStatusFailed
     edge_type: ApiCallEdge
     relation: CALLS_API
+
+  - source: Role_Maker
+    target: How_ApiRcfDrawdownPropose
+    edge_type: ApiCallEdge
+    relation: CALLS_API
+    actor: MAKER
+
+  - source: How_ApiRcfDrawdownPropose
+    target: How_ApiRcfDrawdownAuthorize
+    edge_type: ApiCallEdge
+    relation: CALLS_API
+    actor: CHECKER
+
+  - source: How_ApiRcfDrawdownAuthorize
+    target: How_ApiRcfRepay
+    edge_type: ApiCallEdge
+    relation: CALLS_API
+    actor: MAKER
+
+  - source: How_ApiRcfRepay
+    target: How_ApiStateAfterRcfRepay
+    edge_type: ApiCallEdge
+    relation: CALLS_API
+
+  - source: Role_Checker
+    target: How_ApiRcfDrawdownPropose
+    relation: BLOCKED_BY
+    invariant:
+      expect_status: 403
+
+  - source: Role_Maker
+    target: How_ApiRcfDrawdownAuthorize
+    relation: BLOCKED_BY
+    invariant:
+      expect_status: 403
+
+  - source: How_ApiDrawdown
+    target: How_ApiTermRepay
+    edge_type: ApiCallEdge
+    relation: CALLS_API
+
+  - source: How_ApiTermRepay
+    target: How_ApiStateAfterTermRepay
+    edge_type: ApiCallEdge
+    relation: CALLS_API
+
+  - source: Role_Maker
+    target: How_ApiLimitAmendPropose
+    edge_type: ApiCallEdge
+    relation: CALLS_API
+    actor: MAKER
+
+  - source: How_ApiLimitAmendPropose
+    target: How_ApiLimitAmendAuthorize
+    edge_type: ApiCallEdge
+    relation: CALLS_API
+    actor: CHECKER
+
+  - source: How_ApiRcfDrawdownAuthorize
+    target: How_ApiLimitAmendBelowUtilized409
+    edge_type: ApiCallEdge
+    relation: CALLS_API
+    actor: MAKER
+
+  - source: Role_Checker
+    target: How_ApiFacilityFreeze
+    edge_type: ApiCallEdge
+    relation: CALLS_API
+    actor: CHECKER
+
+  - source: How_ApiFacilityFreeze
+    target: How_ApiDrawdownFrozenBlocked
+    edge_type: ApiCallEdge
+    relation: CALLS_API
+    actor: MAKER
+
+  - source: How_ApiFacilityFreeze
+    target: How_ApiFacilityUnfreeze
+    edge_type: ApiCallEdge
+    relation: CALLS_API
+    actor: CHECKER
+
+  - source: Role_Maker
+    target: How_ApiCollateralRevalueBreach
+    edge_type: ApiCallEdge
+    relation: CALLS_API
+    actor: MAKER
+
+  - source: How_ApiCollateralRevalueBreach
+    target: How_ApiFacilityUnfreezeMarginBlocked
+    edge_type: ApiCallEdge
+    relation: CALLS_API
+    actor: CHECKER
+
+  - source: Role_Maker
+    target: How_ApiCollateralSubstitutePropose
+    edge_type: ApiCallEdge
+    relation: CALLS_API
+    actor: MAKER
+
+  - source: How_ApiCollateralSubstitutePropose
+    target: How_ApiCollateralSubstituteAuthorize
+    edge_type: ApiCallEdge
+    relation: CALLS_API
+    actor: CHECKER
+
+  - source: Role_Maker
+    target: How_ApiCollateralSubstituteLtvBreach409
+    edge_type: ApiCallEdge
+    relation: BLOCKED_BY
+    actor: MAKER
+    invariant:
+      expect_status: 409
+
+  - source: Role_Maker
+    target: How_ApiCollateralRevalue404
+    edge_type: ApiCallEdge
+    relation: CALLS_API
+    actor: MAKER
+
+  - source: Role_Checker
+    target: How_ApiLimitAmendAuthorize409
+    edge_type: ApiCallEdge
+    relation: BLOCKED_BY
+    actor: CHECKER
+    invariant:
+      expect_status: 409
+
+  - source: Role_Checker
+    target: How_ApiCollateralSubstituteAuthorize409
+    edge_type: ApiCallEdge
+    relation: BLOCKED_BY
+    actor: CHECKER
+    invariant:
+      expect_status: 409
+
+  - source: Role_Anonymous
+    target: How_ApiCollateralRevalue404
+    relation: BLOCKED_BY
+    invariant:
+      expect_status: 403
+
+  - source: Role_Anonymous
+    target: How_ApiLimitAmendAuthorize409
+    relation: BLOCKED_BY
+    invariant:
+      expect_status: 403
+
+  - source: Role_Anonymous
+    target: How_ApiCollateralSubstituteAuthorize409
+    relation: BLOCKED_BY
+    invariant:
+      expect_status: 403
+
+  - source: Role_Maker
+    target: How_UiLimitAmendPropose
+    edge_type: UiActionEdge
+    relation: TRANSITIONS_TO
+    observable_delta:
+      role: status
+      contains: "Active Role"
+
+  - source: Role_Maker
+    target: How_UiCollateralSubstitutePropose
+    edge_type: UiActionEdge
+    relation: TRANSITIONS_TO
+    observable_delta:
+      role: status
+      contains: "Active Role"
+
+  - source: Role_Checker
+    target: How_ApiLimitAmendPropose
+    relation: BLOCKED_BY
+    invariant:
+      expect_status: 403
+
+  - source: Role_Anonymous
+    target: How_ApiLimitAmendPropose
+    relation: BLOCKED_BY
+    invariant:
+      expect_status: 403
+
+  - source: Role_Maker
+    target: How_ApiLimitAmendAuthorize
+    relation: BLOCKED_BY
+    invariant:
+      expect_status: 403
+
+  - source: Role_Anonymous
+    target: How_ApiLimitAmendAuthorize
+    relation: BLOCKED_BY
+    invariant:
+      expect_status: 403
+
+  - source: Role_Maker
+    target: How_ApiFacilityFreeze
+    relation: BLOCKED_BY
+    invariant:
+      expect_status: 403
+
+  - source: Role_Anonymous
+    target: How_ApiFacilityFreeze
+    relation: BLOCKED_BY
+    invariant:
+      expect_status: 403
+
+  - source: Role_Maker
+    target: How_ApiFacilityUnfreeze
+    relation: BLOCKED_BY
+    invariant:
+      expect_status: 403
+
+  - source: Role_Anonymous
+    target: How_ApiFacilityUnfreeze
+    relation: BLOCKED_BY
+    invariant:
+      expect_status: 403
+
+  - source: Role_Anonymous
+    target: How_ApiCollateralRevalueBreach
+    relation: BLOCKED_BY
+    invariant:
+      expect_status: 403
+
+  - source: Role_Checker
+    target: How_ApiCollateralSubstitutePropose
+    relation: BLOCKED_BY
+    invariant:
+      expect_status: 403
+
+  - source: Role_Anonymous
+    target: How_ApiCollateralSubstitutePropose
+    relation: BLOCKED_BY
+    invariant:
+      expect_status: 403
+
+  - source: Role_Maker
+    target: How_ApiCollateralSubstituteAuthorize
+    relation: BLOCKED_BY
+    invariant:
+      expect_status: 403
+
+  - source: Role_Anonymous
+    target: How_ApiCollateralSubstituteAuthorize
+    relation: BLOCKED_BY
+    invariant:
+      expect_status: 403
+
+  - source: Role_Anonymous
+    target: How_ApiRcfDrawdownPropose
+    relation: BLOCKED_BY
+    invariant:
+      expect_status: 403
+
+  - source: Role_Anonymous
+    target: How_ApiRcfDrawdownAuthorize
+    relation: BLOCKED_BY
+    invariant:
+      expect_status: 403
+
+  - source: Role_Anonymous
+    target: How_ApiLimitAmendBelowUtilized409
+    relation: BLOCKED_BY
+    invariant:
+      expect_status: 403
+
+  - source: Role_Anonymous
+    target: How_ApiDrawdownFrozenBlocked
+    relation: BLOCKED_BY
+    invariant:
+      expect_status: 403
+
+  - source: Role_Anonymous
+    target: How_ApiFacilityUnfreezeMarginBlocked
+    relation: BLOCKED_BY
+    invariant:
+      expect_status: 403
+
+  - source: Role_Anonymous
+    target: How_ApiCollateralSubstituteLtvBreach409
+    relation: BLOCKED_BY
+    invariant:
+      expect_status: 403
+
+  - source: Role_Checker
+    target: How_ApiFacilityFreezeOnly
+    edge_type: ApiCallEdge
+    relation: CALLS_API
+    actor: CHECKER
+
+  - source: Role_Maker
+    target: How_ApiFacilityFreezeOnly
+    relation: BLOCKED_BY
+    invariant:
+      expect_status: 403
+
+  - source: Role_Anonymous
+    target: How_ApiFacilityFreezeOnly
+    relation: BLOCKED_BY
+    invariant:
+      expect_status: 403
+
+  - source: Role_Maker
+    target: How_ApiLimitAmendProposeOnly
+    edge_type: ApiCallEdge
+    relation: CALLS_API
+    actor: MAKER
+
+  - source: Role_Checker
+    target: How_ApiLimitAmendProposeOnly
+    relation: BLOCKED_BY
+    invariant:
+      expect_status: 403
+
+  - source: Role_Anonymous
+    target: How_ApiLimitAmendProposeOnly
+    relation: BLOCKED_BY
+    invariant:
+      expect_status: 403
+
+  - source: Role_Checker
+    target: How_ApiFacilityUnfreezeOnly
+    edge_type: ApiCallEdge
+    relation: CALLS_API
+    actor: CHECKER
+
+  - source: Role_Maker
+    target: How_ApiFacilityUnfreezeOnly
+    relation: BLOCKED_BY
+    invariant:
+      expect_status: 403
+
+  - source: Role_Anonymous
+    target: How_ApiFacilityUnfreezeOnly
+    relation: BLOCKED_BY
+    invariant:
+      expect_status: 403

@@ -286,6 +286,199 @@ nodes:
     op: "non_empty"
     on_fail: {expect_status: 422}
 
+  - id: Req_RcfDrawdownDualControl
+    type: Requirement
+    standard: ACTUS
+
+  - id: Req_RcfDrawdownAndRepayRestoresHeadroom
+    type: Requirement
+    standard: ACTUS
+
+  - id: Req_TermRepayDoesNotRestoreHeadroom
+    type: Requirement
+    standard: ACTUS
+
+  - id: Req_LimitAmendDualControl
+    type: Requirement
+    standard: BIAN
+
+  - id: Rule_LimitAmendBelowUtilized409
+    type: Requirement
+
+  - id: Req_FacilityFreezeAndUnfreeze
+    type: Requirement
+    standard: BIAN
+
+  - id: Rule_DrawdownBlockedWhenFrozen409
+    type: Rule
+
+  - id: Req_CollateralRevalueAndMarginFreeze
+    type: Requirement
+    standard: FINOS_CDM
+
+  - id: Rule_UnfreezeBlockedDuringMarginCall409
+    type: Rule
+
+  - id: Req_CollateralSubstitutionDualControl
+    type: Requirement
+    standard: BIAN
+
+  - id: Rule_CollateralSubstituteLtvBreach409
+    type: Rule
+    standard: FINOS_CDM
+
+  - id: Req_UiPostApprovalCockpit
+    type: Requirement
+
+  - id: Rule_LimitAmendFacilityEnum
+    type: Rule
+    field: facility_id
+    op: "in"
+    allowed: ["FAC-TERM-01", "FAC-RCF-01"]
+    invalid: "FAC-UNKNOWN"
+    on_fail: {expect_status: 422}
+
+  - id: Rule_LimitAmendNewLimitMin
+    type: Rule
+    field: new_limit
+    op: ">="
+    param: requested_amount_min
+    on_fail: {expect_status: 422}
+
+  - id: Rule_LimitAmendAuthActionEnum
+    type: Rule
+    field: action
+    op: "in"
+    allowed: ["approve", "reject"]
+    invalid: "invalid_op"
+    on_fail: {expect_status: 422}
+
+  - id: Rule_FreezeFacilityEnum
+    type: Rule
+    field: facility_id
+    op: "in"
+    allowed: ["FAC-TERM-01", "FAC-RCF-01"]
+    invalid: "FAC-UNKNOWN"
+    on_fail: {expect_status: 422}
+
+  - id: Rule_UnfreezeFacilityEnum
+    type: Rule
+    field: facility_id
+    op: "in"
+    allowed: ["FAC-TERM-01", "FAC-RCF-01"]
+    invalid: "FAC-UNKNOWN"
+    on_fail: {expect_status: 422}
+
+  - id: Rule_RevalueAssetIdRequired
+    type: Rule
+    field: asset_id
+    op: "non_empty"
+    on_fail: {expect_status: 422}
+
+  - id: Rule_RevalueMarketValueMin
+    type: Rule
+    standard: FINOS_CDM
+    field: market_value
+    op: ">="
+    param: market_value_min
+    on_fail: {expect_status: 422}
+
+  - id: Rule_SubstituteReleaseAssetRequired
+    type: Rule
+    field: release_asset_id
+    op: "non_empty"
+    on_fail: {expect_status: 422}
+
+  - id: Rule_SubstituteNewAssetRequired
+    type: Rule
+    field: asset_id
+    op: "non_empty"
+    on_fail: {expect_status: 422}
+
+  - id: Rule_SubstituteAssetClassEnum
+    type: Rule
+    standard: FINOS_CDM
+    field: asset_class
+    op: "in"
+    allowed: ["SOVEREIGN_BOND", "INVESTMENT_GRADE_CORP", "CASH_USD"]
+    invalid: "EQUITY"
+    on_fail: {expect_status: 422}
+
+  - id: Rule_SubstituteCurrencyEnum
+    type: Rule
+    standard: FINOS_CDM
+    field: currency
+    op: "in"
+    allowed: ["USD", "EUR"]
+    invalid: "GBP"
+    on_fail: {expect_status: 422}
+
+  - id: Rule_SubstituteMarketValueMin
+    type: Rule
+    standard: FINOS_CDM
+    field: market_value
+    op: ">="
+    param: market_value_min
+    on_fail: {expect_status: 422}
+
+  - id: Rule_SubstituteRatingEnum
+    type: Rule
+    standard: FINOS_CDM
+    field: credit_rating
+    op: "in"
+    allowed: ["AAA", "AA+", "AA", "AA-", "A+", "A", "A-", "BBB+", "BBB"]
+    invalid: "CCC"
+    on_fail: {expect_status: 422}
+
+  - id: Rule_SubstituteMaturityMin
+    type: Rule
+    standard: FINOS_CDM
+    field: maturity_years
+    op: ">="
+    param: maturity_years_min
+    on_fail: {expect_status: 422}
+
+  - id: Rule_SubstituteAuthActionEnum
+    type: Rule
+    field: action
+    op: "in"
+    allowed: ["approve", "reject"]
+    invalid: "invalid_op"
+    on_fail: {expect_status: 422}
+
+  - id: Rule_LimitAmendAuthActionRequired
+    type: Rule
+    field: action
+    op: "non_empty"
+    on_fail: {expect_status: 422}
+
+  - id: Rule_FreezeFacilityRequired
+    type: Rule
+    field: facility_id
+    op: "non_empty"
+    on_fail: {expect_status: 422}
+
+  - id: Rule_UnfreezeFacilityRequired
+    type: Rule
+    field: facility_id
+    op: "non_empty"
+    on_fail: {expect_status: 422}
+
+  - id: Rule_SubstituteAuthActionRequired
+    type: Rule
+    field: action
+    op: "non_empty"
+    on_fail: {expect_status: 422}
+
+  - id: Rule_CollateralRevalue404
+    type: Rule
+
+  - id: Rule_LimitAmendAuthorize409
+    type: Rule
+
+  - id: Rule_CollateralSubstituteAuthorize409
+    type: Rule
+
 edges:
   - source: CorporateLoan
     target: LoanDisbursementGate
@@ -803,3 +996,250 @@ bindings:
       assert_payload:
         status: "FAILED"
         credit_score: 0
+
+  - what_id: Req_RcfDrawdownDualControl
+    how_targets: ["Role_Maker", "How_ApiRcfDrawdownPropose", "How_ApiRcfDrawdownAuthorize"]
+    channel: api
+    policy: any_how
+    invariant: {}
+
+  - what_id: Req_RcfDrawdownAndRepayRestoresHeadroom
+    how_targets: ["How_ApiRcfDrawdownPropose", "How_ApiRcfDrawdownAuthorize", "How_ApiRcfRepay", "How_ApiStateAfterRcfRepay"]
+    channel: api
+    policy: any_how
+    invariant:
+      expect_status: 200
+      assert_payload:
+        facilities.FAC-RCF-01.utilized: "250000.00"
+        facilities.FAC-RCF-01.available_headroom: "2750000.00"
+        facilities.FAC-RCF-01.revolving: true
+
+  - what_id: Req_TermRepayDoesNotRestoreHeadroom
+    how_targets: ["How_ApiDrawdown", "How_ApiTermRepay", "How_ApiStateAfterTermRepay"]
+    channel: api
+    policy: any_how
+    invariant:
+      expect_status: 200
+      assert_payload:
+        facilities.FAC-TERM-01.utilized: "1750000.00"
+        facilities.FAC-TERM-01.available_headroom: "0.00"
+        facilities.FAC-TERM-01.revolving: false
+
+  - what_id: Req_LimitAmendDualControl
+    how_targets: ["Role_Maker", "How_ApiLimitAmendPropose", "How_ApiLimitAmendAuthorize"]
+    channel: api
+    policy: any_how
+    invariant:
+      expect_status: 200
+
+  - what_id: Rule_LimitAmendBelowUtilized409
+    how_targets: ["Role_Maker", "How_ApiRcfDrawdownPropose", "How_ApiRcfDrawdownAuthorize", "How_ApiLimitAmendBelowUtilized409"]
+    channel: api
+    policy: any_how
+    invariant:
+      expect_status: 409
+
+  - what_id: Req_FacilityFreezeAndUnfreeze
+    how_targets: ["Role_Checker", "How_ApiFacilityFreeze", "How_ApiFacilityUnfreeze"]
+    channel: api
+    policy: any_how
+    invariant:
+      expect_status: 200
+
+  - what_id: Rule_DrawdownBlockedWhenFrozen409
+    how_targets: ["How_ApiFacilityFreeze", "How_ApiDrawdownFrozenBlocked"]
+    channel: api
+    policy: any_how
+    invariant:
+      expect_status: 409
+
+  - what_id: Req_CollateralRevalueAndMarginFreeze
+    how_targets: ["Role_Maker", "How_ApiCollateralRevalueBreach"]
+    channel: api
+    policy: any_how
+    invariant:
+      expect_status: 200
+      assert_payload:
+        margin_region_state: "MARGIN_CALL_PENDING"
+
+  - what_id: Rule_UnfreezeBlockedDuringMarginCall409
+    how_targets: ["How_ApiCollateralRevalueBreach", "How_ApiFacilityUnfreezeMarginBlocked"]
+    channel: api
+    policy: any_how
+    invariant:
+      expect_status: 409
+
+  - what_id: Req_CollateralSubstitutionDualControl
+    how_targets: ["Role_Maker", "How_ApiCollateralSubstitutePropose", "How_ApiCollateralSubstituteAuthorize"]
+    channel: api
+    policy: any_how
+    invariant:
+      expect_status: 200
+
+  - what_id: Rule_CollateralSubstituteLtvBreach409
+    how_targets: ["Role_Maker", "How_ApiCollateralSubstituteLtvBreach409"]
+    channel: api
+    policy: any_how
+    invariant:
+      expect_status: 409
+
+  - what_id: Req_UiPostApprovalCockpit
+    how_targets: ["Role_Maker", "How_UiLimitAmendPropose", "How_UiCollateralSubstitutePropose"]
+    channel: ui
+    policy: all_variants
+    invariant:
+      expect_text: "Active Role"
+
+  - what_id: Rule_LimitAmendFacilityEnum
+    how_targets: ["Role_Maker", "How_ApiLimitAmendProposeOnly"]
+    channel: api
+    policy: any_how
+    invariant:
+      expect_status: 200
+
+  - what_id: Rule_LimitAmendNewLimitMin
+    how_targets: ["Role_Maker", "How_ApiLimitAmendProposeOnly"]
+    channel: api
+    policy: any_how
+    invariant:
+      expect_status: 200
+
+  - what_id: Rule_LimitAmendAuthActionEnum
+    how_targets: ["Role_Maker", "How_ApiLimitAmendPropose", "How_ApiLimitAmendAuthorize"]
+    channel: api
+    policy: any_how
+    invariant:
+      expect_status: 200
+
+  - what_id: Rule_FreezeFacilityEnum
+    how_targets: ["Role_Checker", "How_ApiFacilityFreezeOnly"]
+    channel: api
+    policy: any_how
+    invariant:
+      expect_status: 200
+
+  - what_id: Rule_UnfreezeFacilityEnum
+    how_targets: ["Role_Checker", "How_ApiFacilityUnfreezeOnly"]
+    channel: api
+    policy: any_how
+    invariant:
+      expect_status: 200
+
+  - what_id: Rule_RevalueAssetIdRequired
+    how_targets: ["Role_Maker", "How_ApiCollateralRevalueBreach"]
+    channel: api
+    policy: any_how
+    invariant:
+      expect_status: 200
+
+  - what_id: Rule_RevalueMarketValueMin
+    how_targets: ["Role_Maker", "How_ApiCollateralRevalueBreach"]
+    channel: api
+    policy: any_how
+    invariant:
+      expect_status: 200
+
+  - what_id: Rule_SubstituteReleaseAssetRequired
+    how_targets: ["Role_Maker", "How_ApiCollateralSubstitutePropose"]
+    channel: api
+    policy: any_how
+    invariant:
+      expect_status: 200
+
+  - what_id: Rule_SubstituteNewAssetRequired
+    how_targets: ["Role_Maker", "How_ApiCollateralSubstitutePropose"]
+    channel: api
+    policy: any_how
+    invariant:
+      expect_status: 200
+
+  - what_id: Rule_SubstituteAssetClassEnum
+    how_targets: ["Role_Maker", "How_ApiCollateralSubstitutePropose"]
+    channel: api
+    policy: any_how
+    invariant:
+      expect_status: 200
+
+  - what_id: Rule_SubstituteCurrencyEnum
+    how_targets: ["Role_Maker", "How_ApiCollateralSubstitutePropose"]
+    channel: api
+    policy: any_how
+    invariant:
+      expect_status: 200
+
+  - what_id: Rule_SubstituteMarketValueMin
+    how_targets: ["Role_Maker", "How_ApiCollateralSubstitutePropose"]
+    channel: api
+    policy: any_how
+    invariant:
+      expect_status: 200
+
+  - what_id: Rule_SubstituteRatingEnum
+    how_targets: ["Role_Maker", "How_ApiCollateralSubstitutePropose"]
+    channel: api
+    policy: any_how
+    invariant:
+      expect_status: 200
+
+  - what_id: Rule_SubstituteMaturityMin
+    how_targets: ["Role_Maker", "How_ApiCollateralSubstitutePropose"]
+    channel: api
+    policy: any_how
+    invariant:
+      expect_status: 200
+
+  - what_id: Rule_SubstituteAuthActionEnum
+    how_targets: ["Role_Maker", "How_ApiCollateralSubstitutePropose", "How_ApiCollateralSubstituteAuthorize"]
+    channel: api
+    policy: any_how
+    invariant:
+      expect_status: 200
+
+  - what_id: Rule_LimitAmendAuthActionRequired
+    how_targets: ["Role_Maker", "How_ApiLimitAmendPropose", "How_ApiLimitAmendAuthorize"]
+    channel: api
+    policy: any_how
+    invariant:
+      expect_status: 200
+
+  - what_id: Rule_FreezeFacilityRequired
+    how_targets: ["Role_Checker", "How_ApiFacilityFreezeOnly"]
+    channel: api
+    policy: any_how
+    invariant:
+      expect_status: 200
+
+  - what_id: Rule_UnfreezeFacilityRequired
+    how_targets: ["Role_Checker", "How_ApiFacilityUnfreezeOnly"]
+    channel: api
+    policy: any_how
+    invariant:
+      expect_status: 200
+
+  - what_id: Rule_SubstituteAuthActionRequired
+    how_targets: ["Role_Maker", "How_ApiCollateralSubstitutePropose", "How_ApiCollateralSubstituteAuthorize"]
+    channel: api
+    policy: any_how
+    invariant:
+      expect_status: 200
+
+  - what_id: Rule_CollateralRevalue404
+    how_targets: ["Role_Maker", "How_ApiCollateralRevalue404"]
+    channel: api
+    policy: any_how
+    invariant:
+      expect_status: 404
+
+  - what_id: Rule_LimitAmendAuthorize409
+    how_targets: ["Role_Checker", "How_ApiLimitAmendAuthorize409"]
+    channel: api
+    policy: any_how
+    invariant:
+      expect_status: 409
+
+  - what_id: Rule_CollateralSubstituteAuthorize409
+    how_targets: ["Role_Checker", "How_ApiCollateralSubstituteAuthorize409"]
+    channel: api
+    policy: any_how
+    invariant:
+      expect_status: 409

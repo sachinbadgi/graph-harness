@@ -158,6 +158,48 @@
           "404": {"description": "Unknown bureau job"}
         }
       }
+    },
+    "/facility/limit/amend/propose": {
+      "post": {
+        "requestBody": {"content": {"application/json": {"schema": {"type": "object", "required": ["facility_id", "new_limit"], "properties": {"facility_id": {"type": "string", "enum": ["FAC-TERM-01", "FAC-RCF-01"]}, "new_limit": {"type": "number", "minimum": 1}}}}}},
+        "responses": {"200": {"description": "Limit amendment proposed"}, "403": {"description": "Forbidden"}, "409": {"description": "Limit below utilized balance"}, "422": {"description": "Invalid limit amendment"}}
+      }
+    },
+    "/facility/limit/amend/authorize": {
+      "post": {
+        "requestBody": {"content": {"application/json": {"schema": {"type": "object", "required": ["facility_id", "action"], "properties": {"facility_id": {"type": "string"}, "action": {"type": "string", "enum": ["approve", "reject"]}}}}}},
+        "responses": {"200": {"description": "Limit amendment authorized"}, "403": {"description": "Forbidden"}, "409": {"description": "Conflict"}, "422": {"description": "Invalid action"}}
+      }
+    },
+    "/facility/freeze": {
+      "post": {
+        "requestBody": {"content": {"application/json": {"schema": {"type": "object", "required": ["facility_id"], "properties": {"facility_id": {"type": "string", "enum": ["FAC-TERM-01", "FAC-RCF-01"]}}}}}},
+        "responses": {"200": {"description": "Facility frozen"}, "403": {"description": "Forbidden"}, "422": {"description": "Invalid facility_id"}}
+      }
+    },
+    "/facility/unfreeze": {
+      "post": {
+        "requestBody": {"content": {"application/json": {"schema": {"type": "object", "required": ["facility_id"], "properties": {"facility_id": {"type": "string", "enum": ["FAC-TERM-01", "FAC-RCF-01"]}}}}}},
+        "responses": {"200": {"description": "Facility unfrozen"}, "403": {"description": "Forbidden"}, "409": {"description": "Cannot unfreeze during margin call or LTV breach"}, "422": {"description": "Invalid facility_id"}}
+      }
+    },
+    "/collateral/revalue": {
+      "post": {
+        "requestBody": {"content": {"application/json": {"schema": {"type": "object", "required": ["asset_id", "market_value"], "properties": {"asset_id": {"type": "string"}, "market_value": {"type": "number", "minimum": 1}}}}}},
+        "responses": {"200": {"description": "Collateral revalued"}, "403": {"description": "Forbidden"}, "404": {"description": "Asset not found"}, "422": {"description": "Invalid market_value"}}
+      }
+    },
+    "/collateral/substitute/propose": {
+      "post": {
+        "requestBody": {"content": {"application/json": {"schema": {"type": "object", "required": ["release_asset_id", "asset_id", "asset_class", "currency", "market_value"], "properties": {"release_asset_id": {"type": "string"}, "asset_id": {"type": "string"}, "asset_class": {"type": "string", "enum": ["SOVEREIGN_BOND", "INVESTMENT_GRADE_CORP", "CASH_USD"]}, "currency": {"type": "string", "enum": ["USD", "EUR"]}, "market_value": {"type": "number", "minimum": 1}, "credit_rating": {"type": "string", "enum": ["AAA", "AA+", "AA", "AA-", "A+", "A", "A-", "BBB+", "BBB"]}, "maturity_years": {"type": "number", "minimum": 0.5}}}}}},
+        "responses": {"200": {"description": "Substitution proposed"}, "403": {"description": "Forbidden"}, "409": {"description": "Substitution would breach LTV"}, "422": {"description": "Ineligible replacement collateral"}}
+      }
+    },
+    "/collateral/substitute/authorize": {
+      "post": {
+        "requestBody": {"content": {"application/json": {"schema": {"type": "object", "required": ["release_asset_id", "action"], "properties": {"release_asset_id": {"type": "string"}, "action": {"type": "string", "enum": ["approve", "reject"]}}}}}},
+        "responses": {"200": {"description": "Substitution authorized"}, "403": {"description": "Forbidden"}, "409": {"description": "Conflict"}, "422": {"description": "Invalid action"}}
+      }
     }
   }
 }
