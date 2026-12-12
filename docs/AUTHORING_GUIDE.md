@@ -29,11 +29,13 @@ python -m symphony_svts.tooling.cli generate examples/app --out tests/generated
 ```
 
 ### Coverage Gate Matrix (Enforced by `cli coverage` & CI)
-Every spec directory must reach `1.0` across all four deterministic metrics in `compute_dual_coverage` (exported to `svts-report.json` / `svts-report.html` and gated in `.github/workflows/ci.yml`):
+Every spec directory must reach `1.0` across all six gated deterministic metrics in `compute_dual_coverage` (plus `sod_matrix_coverage`, `boundary_coverage`, `resilience_coverage`, and `temporal_matrix_coverage` when applicable, exported to `svts-report.json` / `svts-report.html` and gated in `.github/workflows/ci.yml`):
 - **`binding_satisfaction == 1.0`** (with `unbound_whats == []`): Every `What` node is bound and every `BindingModel` obligation is satisfied.
 - **`how_node_coverage == 1.0`** (`uncovered_how_nodes == []`): Every `How` node is exercised.
 - **`how_edge_coverage == 1.0`** (`uncovered_how_edges == []`): Every `How` transition is traversed.
 - **`rbac_matrix_coverage == 1.0`** (`rbac_gaps == []`): Every `Role × restricted Endpoint` pair is tested (allowed paths + `403` `PI` barriers).
+- **`auth_matrix_coverage == 1.0`** (`auth_gaps == []`): Every anonymous role against restricted endpoints is tested.
+- **`state_matrix_coverage == 1.0`** (`state_gaps == []`): Every declared `lifecycle` state transition is covered.
 
 ---
 
@@ -62,7 +64,7 @@ Only use `WHAT_TYPES` in `what.yaml`:
 - **`bindings` (`BindingModel`)**:
   - `what_id`: ID of a `What` node
   - `how_targets`: List of `How` node IDs that must appear in the selected path
-  - `channel`: `ui` | `api` | `hybrid`
+  - `channel`: `ui` | `api` | `hybrid` | `code`
   - `policy`: `any_how` (cost-minimized: picks cheapest channel) | `all_variants` (retains all bound paths; evaluates `how_targets` across the union of selected skeletons, supporting hybrid UI + API targets in one binding)
   - `inputs` *(optional)*: Per-node or flat payload overrides (e.g. `inputs: {How_ApiCheckout: {promo_code: "PROMO10"}}`)
   - `invariant` *(optional)*: `expect_text`, `expect_alert`, `expect_url`, `expect_status`, `assert_payload`

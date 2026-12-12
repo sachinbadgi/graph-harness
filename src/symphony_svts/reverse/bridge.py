@@ -1,7 +1,7 @@
 """Bridge helpers connecting reverse-engineering AST checks to tooling (drift, scaffold, report)."""
 
 from pathlib import Path
-from typing import Any, Dict, Optional
+from typing import Any, Callable, Dict, List, Optional
 import networkx as nx
 
 from symphony_svts.dual_graph import CODE_HOW_TYPES
@@ -10,7 +10,6 @@ from symphony_svts.reverse.extractors import extract_code_ir
 from symphony_svts.reverse.indexer import index_repository
 from symphony_svts.reverse.unit_codegen import generate_unit_tests
 from symphony_svts.schema import BindingModel, DomainSpec, write_spec_yaml
-from symphony_svts.tooling.lint import validate_code_how
 
 
 def detect_ast_drift(spec: DomainSpec, repo_root: str | Path) -> Dict[str, Any]:
@@ -34,14 +33,15 @@ def detect_ast_drift(spec: DomainSpec, repo_root: str | Path) -> Dict[str, Any]:
 
 
 def scaffold_from_codebase(
-    repo_root: str | Path, out_dir: Optional[str | Path] = None, domain: str = "ReverseEngineered"
+    repo_root: str | Path,
+    out_dir: Optional[str | Path] = None,
+    domain: str = "ReverseEngineered",
+    what_scaffolder: Optional[Callable[..., DomainSpec]] = None,
 ) -> Dict[str, DomainSpec]:
     """Extracts Python/Java ASTs into how.yaml, code_how.yaml, and starter what.yaml."""
-    from symphony_svts.tooling.scaffold import scaffold_what_from_how
-
     ir = extract_code_ir(repo_root)
     how_spec, code_how_spec = emit_how_specs(ir, domain=domain, out_dir=out_dir)
-    what_spec = scaffold_what_from_how(how_spec, out_path=None, domain=f"{domain}What")
+    what_spec = what_scaffolder(how_spec, out_path=None, domain=f"{domain}What") if what_scaffolder else DomainSpec(domain=f"{domain}What", nodes=[], edges=[])
     for n in code_how_spec.nodes:
         if n.get("type") in CODE_HOW_TYPES:
             wid = f"Req_{n['id']}"
@@ -52,11 +52,15 @@ def scaffold_from_codebase(
     return {"how": how_spec, "code_how": code_how_spec, "what": what_spec}
 
 
-def eval_code_coverage(spec: DomainSpec, repo_root: str | Path) -> Dict[str, Any]:
+def eval_code_coverage(
+    spec: DomainSpec,
+    repo_root: str | Path,
+    validator: Optional[Callable[[DomainSpec, str], List[str]]] = None,
+) -> Dict[str, Any]:
     """Evaluates code_how validation, functional code binding satisfaction, and AST span coverage."""
     code_nodes = [n for n in spec.nodes if n.get("type") in CODE_HOW_TYPES]
     code_ids = {n["id"] for n in code_nodes}
-    ch_errs = validate_code_how(spec, repo_root=str(repo_root))
+    ch_errs = validator(spec, str(repo_root)) if validator else []
     failed_ids = {e.split(":", 1)[0] for e in ch_errs} & code_ids
     ad = detect_ast_drift(spec, repo_root)
     code_bs = [b for b in spec.bindings if b.channel == "code"]

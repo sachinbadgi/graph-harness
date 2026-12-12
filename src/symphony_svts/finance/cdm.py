@@ -204,10 +204,9 @@ class HaircutMatrix:
     @classmethod
     def from_basel_yaml(cls, yaml_path: str) -> "HaircutMatrix":
         """Load regulatory base haircuts from a Basel III collateral types YAML file."""
-        from pathlib import Path
-        import yaml
+        from symphony_svts.schema import read_yaml
 
-        data = yaml.safe_load(Path(yaml_path).read_text(encoding="utf-8")) or {}
+        data = read_yaml(yaml_path)
         categories = {
             str(cat["id"]): Decimal(str(cat["base_haircut"]))
             for cat in data.get("categories", [])

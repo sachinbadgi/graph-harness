@@ -3,6 +3,7 @@
 import re
 from typing import Any, Dict, List, Tuple
 
+from symphony_svts.dual_graph import API_TYPES
 from symphony_svts.schema import DomainSpec, detect_openapi_drift
 
 
@@ -22,7 +23,7 @@ def detect_schema_boundary_gaps(spec: DomainSpec, openapi: Dict[str, Any]) -> Di
     asserted_fields: Dict[Tuple[str, str], set] = {}
     nodes_by_id = {n["id"]: n for n in spec.nodes}
     for n in spec.nodes:
-        if n.get("type") in ("Endpoint", "ApiEndpointState") and n.get("endpoint"):
+        if n.get("type") in (API_TYPES | {"BatchJobState"}) and n.get("endpoint"):
             key = (n["endpoint"], n.get("method", "get").lower())
             if isinstance(n.get("assert_payload"), dict):
                 asserted_fields.setdefault(key, set()).update(k.split(".")[0] for k in n["assert_payload"])

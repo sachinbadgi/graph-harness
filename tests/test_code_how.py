@@ -54,6 +54,7 @@ def test_code_how_channel_and_traceability(tmp_path: Path):
     assert cov["binding_satisfaction"] == 1.0
 
 
+
 def test_code_how_imports_edges_and_plugin_registry(tmp_path: Path, monkeypatch):
     """emit_how_specs emits IMPORTS edges, validate_code_how checks them, and plugins extend TypeRegistry."""
     from symphony_svts.dual_graph import TypeRegistry, build_dual_kg, load_plugins
@@ -97,11 +98,19 @@ def test_code_how_imports_edges_and_plugin_registry(tmp_path: Path, monkeypatch)
 
     # Untrusted plugin/adapter allowlist enforcement
     import pytest
+    from symphony_svts.codegen import compile_spec
     with pytest.raises(ValueError, match="Untrusted plugin"):
         load_plugins(["evil_mod:pwn"], trusted_prefixes=("symphony_svts.",))
+    evil_yaml = tmp_path / "evil.yaml"
+    evil_yaml.write_text("domain: Evil\nnodes:\n  - id: N1\n    type: ViewState\n    route: /\nedges: []\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="Untrusted plugin"):
+        compile_spec(str(evil_yaml), extra_plugins=("custom_plug:register",))
     bad_spec = DomainSpec(domain="Bad", nodes=[{"id": "A1", "type": "AdapterCheck", "adapter": "os:system"}], edges=[])
     with pytest.raises(ValueError, match="Untrusted adapter"):
         validate_code_how(bad_spec, repo_root=str(tmp_path))
+    ext_spec = DomainSpec(domain="Ext", nodes=[{"id": "A1", "type": "AdapterCheck", "adapter": "custom_plug:register"}], edges=[])
+    with pytest.raises(ValueError, match="Untrusted adapter"):
+        validate_code_how(ext_spec, repo_root=str(tmp_path))
 
     # What-bound CodeHow rule: pure structural CodeHow node + rule in What binding invariant
     pure_spec = DomainSpec(

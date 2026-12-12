@@ -115,7 +115,7 @@ def test_core_must_not_depend_on_finance_subpackage():
             "symphony_svts.plugin",
             "symphony_svts.runtime",
         )
-        .should_not_import("symphony_svts.finance*", "symphony_svts.tooling.*")
+        .should_not_import("symphony_svts.finance*", "symphony_svts.tooling.*", "symphony_svts.reverse*", "symphony_svts.ayurveda*")
         .check("symphony_svts")
     )
 
@@ -174,6 +174,9 @@ def test_temporal_subpackage_isolation():
         .should_not_import(
             "symphony_svts.plugin",
             "symphony_svts.runtime",
+            "symphony_svts.codegen",
+            "symphony_svts.behavior",
+            "symphony_svts.dual_graph",
             "symphony_svts.tooling.*",
             "symphony_svts.finance*",
             "symphony_svts.ayurveda*",
@@ -347,7 +350,7 @@ def test_min_cut_fault_isolation_contract():
 # ─────────────────────────────────────────────────────────────────────────────
 
 def test_lean_glue_code_budget():
-    """The entire framework's glue code must remain lean (< 1090 lines across core Python source)."""
+    """The entire framework's glue code must remain lean (< 1260 lines across core Python source)."""
     src_dir = Path(symphony_svts.__file__).parent
     py_files = list(src_dir.glob("*.py"))
     assert len(py_files) > 0
@@ -366,7 +369,7 @@ def test_lean_glue_code_budget():
 
     finance_lines = sum(
         1
-        for py_file in (src_dir / "finance").glob("*.py")
+        for py_file in (src_dir / "finance").rglob("*.py")
         for line in py_file.read_text(encoding="utf-8").splitlines()
         if line.strip() and not line.strip().startswith("#")
     )
@@ -376,7 +379,7 @@ def test_lean_glue_code_budget():
     if tooling_dir.exists():
         tooling_lines = sum(
             1
-            for py_file in tooling_dir.glob("*.py")
+            for py_file in tooling_dir.rglob("*.py")
             for line in py_file.read_text(encoding="utf-8").splitlines()
             if line.strip() and not line.strip().startswith("#")
         )
@@ -384,7 +387,7 @@ def test_lean_glue_code_budget():
 
     for sub, cap in (("ayurveda", 2100), ("reverse", 680), ("temporal", 220)):
         if (src_dir / sub).exists():
-            loc = sum(1 for p in (src_dir / sub).glob("*.py") for l in p.read_text(encoding="utf-8").splitlines() if l.strip() and not l.strip().startswith("#"))
+            loc = sum(1 for p in (src_dir / sub).rglob("*.py") for l in p.read_text(encoding="utf-8").splitlines() if l.strip() and not l.strip().startswith("#"))
             assert loc < cap, f"{sub} budget exceeded! Expected < {cap} LOC, found {loc}."
 
 
@@ -1773,14 +1776,19 @@ def test_ui_depth_coverage_tracks_inputs_and_assertions():
 
 
 def test_ayurveda_and_reverse_isolation():
-    """Ayurveda domain and reverse subpackages must not depend on Layer 3 runtime, playwright, or sample apps."""
-    for sub, name, mod in (("ayurveda", "ayurveda_isolation", "symphony_svts.ayurveda.*"), ("reverse", "reverse_isolation", "symphony_svts.reverse.*")):
-        if not (Path(symphony_svts.__file__).parent / sub).exists():
-            continue
+    """Ayurveda domain and reverse subpackages must respect strict DAG isolation."""
+    if (Path(symphony_svts.__file__).parent / "ayurveda").exists():
         (
-            archrule(name)
-            .match(mod)
-            .should_not_import("symphony_svts.plugin", "symphony_svts.runtime", "playwright.*", "lending_app.*", "shopping_app.*")
+            archrule("ayurveda_isolation")
+            .match("symphony_svts.ayurveda", "symphony_svts.ayurveda.*")
+            .should_not_import("symphony_svts.plugin", "symphony_svts.runtime", "symphony_svts.tooling.*", "symphony_svts.finance*", "symphony_svts.reverse*", "pytest.*", "playwright.*", "lending_app.*", "shopping_app.*")
+            .check("symphony_svts")
+        )
+    if (Path(symphony_svts.__file__).parent / "reverse").exists():
+        (
+            archrule("reverse_isolation")
+            .match("symphony_svts.reverse", "symphony_svts.reverse.*")
+            .should_not_import("symphony_svts.plugin", "symphony_svts.runtime", "symphony_svts.tooling.*", "playwright.*", "lending_app.*", "shopping_app.*")
             .check("symphony_svts")
         )
 

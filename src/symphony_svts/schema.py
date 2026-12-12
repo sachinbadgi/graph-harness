@@ -167,7 +167,7 @@ def load_spec_directory(directory: str, domain: str = "Domain", pattern: str = "
 def detect_openapi_drift(spec: DomainSpec, openapi: Dict[str, Any]) -> Dict[str, Any]:
     """Compares spec Endpoint/ApiEndpointState nodes and edge-bound endpoints against OpenAPI paths."""
     paths: Dict[str, Dict[str, Any]] = openapi.get("paths", {})
-    items = [n for n in spec.nodes if n.get("type") in ("Endpoint", "ApiEndpointState")] + [e for e in spec.edges if e.get("endpoint")]
+    items = [n for n in spec.nodes if n.get("type") in ("Endpoint", "ApiEndpointState", "BatchJobState")] + [e for e in spec.edges if e.get("endpoint")]
     pairs = list(dict.fromkeys((it["endpoint"], str(it.get("method", "get" if "type" in it else "post")).lower()) for it in items if not it.get("deferred") and it.get("endpoint")))
     missing = list(dict.fromkeys(ep for ep, _ in pairs if ep not in paths))
     mismatches = [{"endpoint": ep, "expected": m, "available": sorted(k.lower() for k in paths[ep])} for ep, m in pairs if ep in paths and m not in {k.lower() for k in paths[ep]}]

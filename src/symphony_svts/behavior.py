@@ -23,6 +23,7 @@ class RenderContext:
     roles: Dict[str, Any] = field(default_factory=dict)
     request_client: Optional[str] = None
     case_vars: Dict[str, Any] = field(default_factory=dict)
+    parametrize: bool = False
 
     def pop_edge_actor(self) -> Optional[str]: val, self.edge_actor = self.edge_actor, None; return val
 
@@ -161,7 +162,8 @@ NODE_HANDLERS["AuthSessionState"] = default_role_handler
 def _fmt_captured(text: str) -> str:
     if not re.search(r"\{([a-zA-Z_]\w*)\}", text):
         return json.dumps(text)
-    body = re.sub(r"\{([a-zA-Z_]\w*)\}", lambda m: "{captured['" + m.group(1) + "']}", text.replace('"', '\\"'))
+    escaped = text.replace("\\", "\\\\").replace('"', '\\"').replace("{", "{{").replace("}", "}}")
+    body = re.sub(r"\{\{([a-zA-Z_]\w*)\}\}", lambda m: "{captured['" + m.group(1) + "']}", escaped)
     return f'f"{body}"'
 
 
@@ -202,13 +204,13 @@ def default_endpoint_handler(node: Dict[str, Any], context: Any) -> str:
         if isinstance(cv.get("mcdc"), dict):
             data_val.update({k: v for k, v in cv["mcdc"].items() if k != "_expected_pass"})
     hdrs = dict(node.get("headers") or {})
-    if cv.get("as_of"):
-        hdrs.setdefault("X-As-Of-Date", str(cv["as_of"]))
+    if cv.get("as_of"): hdrs.setdefault("X-As-Of-Date", "__SVTS_AS_OF__" if context.get("parametrize") else str(cv["as_of"]))
+    hdrs_expr = repr(hdrs).replace("'__SVTS_AS_OF__'", "case_meta['as_of']") if (cv.get("as_of") and context.get("parametrize")) else repr(hdrs)
     hdr_str = " ".join(str(v).lower() for k, v in hdrs.items() if k.lower() == "content-type")
     is_json, is_form = "json" in hdr_str, "form-urlencoded" in hdr_str
     data_arg = repr(json.dumps(data_val)) if (is_json and isinstance(data_val, (dict, list))) else _fmt_expr(data_val)
     arg_name = "form" if (is_form and isinstance(data_val, dict)) else "data"
-    kwargs = (f', {arg_name}={data_arg}' if data_val is not None else "") + (f', headers={repr(hdrs)}' if hdrs and not is_form else "")
+    kwargs = (f', {arg_name}={data_arg}' if data_val is not None else "") + (f', headers={hdrs_expr}' if hdrs and not is_form else "")
     exp_status = node.get("expect_status")
     if node.get("_expect_not_ok"):
         status_line = "assert not response.ok"
@@ -249,7 +251,7 @@ def default_async_queue_handler(node: Dict[str, Any], context: Dict[str, Any]) -
     exp = json.dumps(node.get("expect_status_text", "completed"))
     iters = max(1, int(node.get("timeout_ms", 5000)) // 100)
     as_of = (context.get("case_vars") or {}).get("as_of")
-    hdr_kw = f", headers={repr({'X-As-Of-Date': str(as_of)})}" if as_of else ""
+    hdr_kw = (", headers={'X-As-Of-Date': case_meta['as_of']}" if (as_of and context.get("parametrize")) else (f", headers={repr({'X-As-Of-Date': str(as_of)})}" if as_of else ""))
     return f"for _ in range({iters}):\n    if {exp} in {req}.get({url}{hdr_kw}).text(): break\n    threading.Event().wait(0.1)\nassert {exp} in {req}.get({url}{hdr_kw}).text()"
 
 

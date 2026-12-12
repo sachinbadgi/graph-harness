@@ -54,6 +54,31 @@ nodes:
   - id: Rule_UiCollateralTarget2026
     type: Requirement
     when_id: Cutover_2026
+  - id: Rule_EsgScoreCutover2026
+    type: Rule
+    when_id: Cutover_2026
+    field: esg_score
+    op: ">="
+    min: 50
+    on_fail:
+      expect_status: 422
+  - id: Req_BatchSweepLegacy2019
+    type: Requirement
+    when_id: Epoch_Legacy2019
+  - id: Req_BatchSweepCutover2026
+    type: Requirement
+    when_id: Cutover_2026
+  - id: Req_HeadroomLegacy2019Clean
+    type: Requirement
+    when_id: Epoch_Legacy2019
+  - id: Req_HeadroomCutover2026Breach
+    type: Requirement
+    when_id: Cutover_2026
+  - id: Req_HeadroomQuarantineAndUiAlert
+    type: Requirement
+    when_id: Cutover_2026
+  - id: Req_BatchInfraFailDependencyGate
+    type: Requirement
 
 edges:
   - source: Epoch_Legacy2019
@@ -81,6 +106,7 @@ bindings:
       application_id: APP-TARGET-26
       requested_amount: 100000
       max_ltv_covenant: 0.75
+      esg_score: 75
   - what_id: Rule_BureauLegacyTaxOptional
     how_targets: [How_ApiBureauCheck]
     channel: api
@@ -100,6 +126,7 @@ bindings:
       application_id: APP-BUREAU-26
       requested_amount: 50000.0
       tax_id: "94-1234567"
+      esg_score: 75
   - what_id: Rule_BureauAsyncLegacy2019
     how_targets: [How_ApiBureauCheck, How_AsyncBureauStatus, How_ApiBureauStatus]
     channel: api
@@ -119,6 +146,7 @@ bindings:
       application_id: APP-BUREAU-26
       requested_amount: 50000.0
       tax_id: "94-1234567"
+      esg_score: 75
   - what_id: Rule_UiCollateralLegacy2019
     how_targets: [How_UiCollateralPropose]
     channel: ui
@@ -135,3 +163,80 @@ bindings:
       asset_id: UST-10Y-26
       asset_class: SOVEREIGN_BOND
       market_value: 1000000
+      esg_score: "75"
+  - what_id: Rule_EsgScoreCutover2026
+    how_targets: [How_ApiBianFacilityOnboard]
+    channel: api
+    when_id: Cutover_2026
+    invariant:
+      expect_status: 200
+    inputs:
+      application_id: APP-ESG-OK-26
+      requested_amount: 100000
+      max_ltv_covenant: 0.75
+      esg_score: 75
+  - what_id: Rule_EsgScoreCutover2026
+    how_targets: [How_ApiBureauCheck]
+    channel: api
+    when_id: Cutover_2026
+    invariant:
+      expect_status: 202
+    inputs:
+      application_id: APP-BUREAU-ESG-OK-26
+      requested_amount: 50000.0
+      tax_id: "94-1234567"
+      esg_score: 75
+  - what_id: Req_BatchSweepLegacy2019
+    how_targets: [How_ApiDrawdown, How_ApiShock, How_BatchCovenantSweep, How_ApiStateAfterSweep]
+    channel: api
+    when_id: Epoch_Legacy2019
+    invariant:
+      expect_status: 200
+      assert_payload:
+        batch_sweep.covenant_breaches: 0
+        batch_sweep.max_ltv_threshold: "0.90"
+  - what_id: Req_BatchSweepCutover2026
+    how_targets: [How_ApiDrawdown, How_ApiShock, How_BatchCovenantSweep, How_ApiStateAfterSweep]
+    channel: api
+    when_id: Cutover_2026
+    invariant:
+      expect_status: 200
+      assert_payload:
+        batch_sweep.covenant_breaches: 1
+        batch_sweep.max_ltv_threshold: "0.80"
+  - what_id: Req_HeadroomLegacy2019Clean
+    how_targets: [How_ApiProductFeedIngest, How_BatchCollateralReval, How_BatchHeadroomCalc, How_ApiHeadroomFailures]
+    channel: api
+    when_id: Epoch_Legacy2019
+    invariant:
+      expect_status: 200
+      assert_payload:
+        headroom_breaches: 0
+        quarantined_count: 0
+        core_data_clean: true
+  - what_id: Req_HeadroomCutover2026Breach
+    how_targets: [How_ApiProductFeedIngest, How_BatchCollateralReval, How_BatchHeadroomCalc, How_ApiHeadroomFailures]
+    channel: api
+    when_id: Cutover_2026
+    invariant:
+      expect_status: 200
+      assert_payload:
+        headroom_breaches: 1
+        quarantined_count: 0
+        core_data_clean: true
+  - what_id: Req_HeadroomQuarantineAndUiAlert
+    how_targets: [How_ApiProductFeedMixed, How_BatchCollateralReval, How_BatchHeadroomCalc, How_CockpitHeadroomAlert]
+    channel: hybrid
+    when_id: Cutover_2026
+    invariant:
+      expect_text: "HEADROOM_BREACH"
+  - what_id: Req_BatchInfraFailDependencyGate
+    how_targets: [How_ApiProductFeedInfraFail, How_ApiBatchCollateralRevalFail, How_ApiBatchHeadroomCalcBlocked, How_ApiHeadroomFailures]
+    channel: api
+    invariant:
+      expect_status: 200
+      assert_payload:
+        reval_status: "FAILED"
+        headroom_calc_status: "BLOCKED_DEPENDENCY"
+        core_data_clean: true
+        audit_log_count: "$number"

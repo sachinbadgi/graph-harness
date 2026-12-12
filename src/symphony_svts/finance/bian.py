@@ -104,12 +104,12 @@ class BianServiceDomain:
 
 def parse_bian_openapi(spec_path: Union[str, Path]) -> BianServiceDomain:
     """Parse a BIAN OpenAPI 3.x YAML specification."""
+    from symphony_svts.schema import read_yaml
     path = Path(spec_path)
     if not path.exists():
         raise FileNotFoundError(f"BIAN OpenAPI spec not found: {path}")
 
-    with open(path, "r", encoding="utf-8") as f:
-        data = yaml.safe_load(f) or {}
+    data = read_yaml(path)
 
     info = data.get("info", {})
     name = info.get("title", path.stem)

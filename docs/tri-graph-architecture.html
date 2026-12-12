@@ -131,7 +131,7 @@
     <header>
       <div>
         <h1>SYMPHONY-SVTS — Tri-Graph (What &times; How &times; When) Architecture</h1>
-        <p class="subtitle">Optional <code>When</code> Overlay &middot; Zero-Config 2-Graph Fast Path for Simple Apps &middot; Zero-LLM Core &middot; Core LOC 1186 / 1200</p>
+        <p class="subtitle">Optional <code>When</code> Overlay &middot; Zero-Config 2-Graph Fast Path for Simple Apps &middot; Zero-LLM Core &middot; Core LOC 1258 / 1260</p>
       </div>
       <div class="filter-bar" role="group" aria-label="Filter by change type">
         <button class="filter-btn active" data-filter="all">All</button>
@@ -156,7 +156,7 @@
         <section class="layer-box">
           <div class="layer-header">
             <div class="layer-title">Layer 3 &middot; Specs, Tooling &amp; Execution Runtime</div>
-            <span class="layer-rule">Tooling LOC: 480 / 490 &middot; CLI &amp; Coverage Gates</span>
+            <span class="layer-rule">Tooling LOC: 502 / 520 &middot; CLI &amp; Coverage Gates</span>
           </div>
           <div class="cards">
             <div class="mod-card" data-status="add" data-key="when_specs">
@@ -183,7 +183,7 @@
         <section class="layer-box">
           <div class="layer-header">
             <div class="layer-title">Layer 2 &middot; Tri-Graph Projection, Schema, Behavior &amp; Codegen</div>
-            <span class="layer-rule">Core LOC: 1186 / 1200 (new <code>temporal/</code> avoids Core bloat)</span>
+            <span class="layer-rule">Core LOC: 1258 / 1260 (new <code>temporal/</code> &lt; 220 avoids Core bloat)</span>
           </div>
           <div class="cards">
             <div class="mod-card" data-status="add" data-key="temporal_pkg">
@@ -268,7 +268,7 @@
         <div class="meta">Select a card to see Current vs. Proposed Tri-Graph change</div>
         <ul id="inspector-list">
           <li><strong>Clean Scope:</strong> Focused strictly on the <code>What &times; How &times; When</code> core architecture (no unrelated domain clutter).</li>
-          <li><strong>Why <code>temporal/</code>:</strong> Core is at <code>1186 / 1200</code> LOC, so putting <code>G_when</code> in its own subpackage keeps Core lean.</li>
+          <li><strong>Why <code>temporal/</code>:</strong> Core is at <code>1258 / 1260</code> LOC, so putting <code>G_when</code> in its own subpackage (<code>126 / 220</code>) keeps Core lean.</li>
           <li><strong>Edge-Tagged Behaviors:</strong> Existing <code>BehaviorRegistry</code> hooks stay intact and become baseline-scoped across <code>When</code> transitions.</li>
         </ul>
       </aside>

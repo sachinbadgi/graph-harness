@@ -52,6 +52,7 @@ def pytest_addoption(parser: Any) -> None:
     parser.addoption("--out", action="store", default="tests/generated", help="Directory to save generated tests")
     parser.addoption("--trace-out", action="store", default=None, help="Path to write JSONL execution trace logs")
     parser.addoption("--registry", action="append", default=[], help="Plugin module:func ref(s) to register handlers/types")
+    parser.addoption("--allow-untrusted-plugins", action="store_true", default=False, help="Allow --registry plugins outside symphony_svts.*")
 
 
 @pytest.fixture(scope="session")
@@ -63,17 +64,17 @@ def pytest_configure(config: Any) -> None:
     for m in TOPOLOGY_MARKERS.values(): config.addinivalue_line("markers", f"{m}: SVTS topology marker")
     if not (spec_path := config.getoption("--spec")): return
     strict, coverage, openapi_path = bool(config.getoption("--strict-spec")), config.getoption("--coverage"), config.getoption("--check-drift")
+    extra_plugins, allow_untrusted = tuple(config.getoption("--registry") or ()), bool(config.getoption("--allow-untrusted-plugins"))
     if openapi_path:
         import json
-        spec_obj, _, _ = compile_spec(spec_path, strict=False, coverage=coverage)
+        spec_obj, _, _ = compile_spec(spec_path, strict=False, coverage=coverage, extra_plugins=extra_plugins, allow_untrusted_plugins=allow_untrusted)
         drift = detect_openapi_drift(spec_obj, json.loads(Path(openapi_path).read_text(encoding="utf-8")))
         if drift["has_drift"] and strict: raise ValueError(f"OpenAPI drift detected: {drift}")
-    extra_plugins = tuple(config.getoption("--registry") or ())
     if config.getoption("--generate-only") or config.getoption("--emit-tests"):
-        generate_tests(spec_path, output_dir=config.getoption("--out"), strict=strict, coverage=coverage, extra_plugins=extra_plugins)
+        generate_tests(spec_path, output_dir=config.getoption("--out"), strict=strict, coverage=coverage, extra_plugins=extra_plugins, allow_untrusted_plugins=allow_untrusted)
         if config.getoption("--generate-only"): config.option.collectonly = True
     else:
-        spec, skeletons, roles = compile_spec(spec_path, strict=strict, coverage=coverage, extra_plugins=extra_plugins)
+        spec, skeletons, roles = compile_spec(spec_path, strict=strict, coverage=coverage, extra_plugins=extra_plugins, allow_untrusted_plugins=allow_untrusted)
         if (story_path := config.getoption("--story")): skeletons = filter_skeletons_by_story(skeletons, story_path)
         config._svts_compiled = (spec, skeletons, roles, coverage)
 
@@ -89,7 +90,7 @@ def pytest_generate_tests(metafunc: Any) -> None:
     spec, skeletons, roles, coverage = compiled
     cases = []
     for skel in skeletons:
-        for case in expand_skeleton_cases(skel, coverage=coverage):
+        for case in expand_skeleton_cases(skel, coverage=coverage, temporal_baselines=spec.temporal_baselines):
             cases.append({"skeleton": skel, "spec": spec, "roles": roles, **case})
     metafunc.parametrize("svts_case", cases, ids=[f"{c['skeleton'].topology.value}_{c['skeleton'].name}_c{c['count']}" for c in cases])
 

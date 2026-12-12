@@ -433,5 +433,59 @@ def test_core_malformed_negatives_for_full_coverage():
     assert "" in full_inputs and None in full_inputs and "   " in full_inputs
 
 
+def test_batch_openapi_drift_non_mutating_minimizer_and_template_parametrize(monkeypatch):
+    """Verify BatchJobState OpenAPI drift, non-mutating minimize_dual_tests, template-level parametrize, and entry_point gating."""
+    import ast
+    from types import SimpleNamespace
+    import pytest
+    from symphony_svts import dual_graph
+    from symphony_svts.behavior import _fmt_captured
+    from symphony_svts.codegen import render_skeleton_test
+    from symphony_svts.schema import BindingModel, DomainSpec, detect_openapi_drift
+    from symphony_svts.tooling.drift import detect_schema_boundary_gaps
+
+    # 1. BatchJobState OpenAPI drift & schema boundary scanning
+    spec = DomainSpec(
+        domain="BatchDrift",
+        nodes=[
+            {"id": "Req_B", "type": "Requirement"},
+            {"id": "B1", "type": "BatchJobState", "endpoint": "/batch/run", "method": "post", "command": ["echo", "ok"]},
+        ],
+        edges=[],
+        bindings=[BindingModel(what_id="Req_B", how_targets=["B1"], invariant={"expect_status": 200})],
+    )
+    openapi = {"paths": {"/batch/run": {"post": {"responses": {"200": {"description": "OK"}}}}}}
+    assert not detect_openapi_drift(spec, openapi)["has_drift"]
+    assert not detect_schema_boundary_gaps(spec, openapi)["has_gaps"]
+
+    # 2. minimize_dual_tests does not mutate input TopologySkeleton.answer_set in-place
+    g_what, g_how = dual_graph.build_dual_kg(spec)
+    orig_ans = {"target": "B1"}
+    skel = TopologySkeleton(TopologyPattern.ONE_P, "b1", ["B1"], set(), orig_ans, [spec.nodes[1]], [])
+    selected = dual_graph.minimize_dual_tests(g_how, spec.bindings, [skel], g_what=g_what)
+    assert "merged_invariants" not in orig_ans
+    assert "merged_invariants" in selected[0].answer_set
+
+    # 3. Template-level parametrize works with multi_role + _fmt_captured escapes braces/backslashes safely
+    assert _fmt_captured(r'{"id": {item_id}} \ ok') == 'f"{{\\"id\\": {captured[\'item_id\']}}} \\\\ ok"'
+    ep_skel = TopologySkeleton(
+        TopologyPattern.ONE_P, "ep", ["R1", "E1"], {("R1", "E1")}, {},
+        [{"id": "R1", "type": "Role", "role": "MAKER"}, {"id": "E1", "type": "ApiEndpointState", "endpoint": "/e", "method": "post"}],
+        [{"source": "R1", "target": "E1", "actor": "MAKER"}],
+    )
+    code = render_skeleton_test(
+        ep_skel, roles={"MAKER": {"role": "MAKER", "storage_state": "m.json"}},
+        case_vars={"as_of": "2026-01-01"}, parametrize_cases=[{"when_id": "C26", "as_of": "2026-01-01", "inputs": None}],
+    )
+    ast.parse(code)
+    assert "@pytest.mark.parametrize(\"case_meta\"" in code and "case_meta['as_of']" in code and "case_meta)" in code
+
+    # 4. entry_points gating rejects untrusted domain plugins
+    monkeypatch.setattr(dual_graph, "entry_points", lambda group: [SimpleNamespace(value="evil_pkg:reg")])
+    with pytest.raises(ValueError, match="Untrusted plugin entry point"):
+        dual_graph.load_plugins((), trusted_prefixes=("symphony_svts.",))
+
+
+
 
 
