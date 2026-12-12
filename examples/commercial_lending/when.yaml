@@ -1,0 +1,137 @@
+temporal_baselines:
+  Epoch_Legacy2019:
+    clock_anchor: "2019-06-01"
+  Cutover_2026:
+    clock_anchor: "2026-01-01"
+
+nodes:
+  - id: Epoch_Legacy2019
+    type: Epoch
+    as_of: "2019-01-01"
+  - id: Cutover_2026
+    type: Cutover
+    as_of: "2026-01-01"
+  - id: Rule_LegacyMaxLtv
+    type: Rule
+    when_id: Epoch_Legacy2019
+    field: max_ltv_covenant
+    op: "<="
+    max: 0.90
+    on_fail:
+      expect_status: 422
+  - id: Rule_TargetMaxLtv
+    type: Rule
+    when_id: Cutover_2026
+    field: max_ltv_covenant
+    op: "<="
+    max: 0.80
+    on_fail:
+      expect_status: 422
+  - id: Rule_BureauLegacyTaxOptional
+    type: Rule
+    when_id: Epoch_Legacy2019
+    field: requested_amount
+    op: ">="
+    min: 1000.0
+    on_fail:
+      expect_status: 422
+  - id: Rule_BureauTargetTaxRequired
+    type: Rule
+    when_id: Cutover_2026
+    field: tax_id
+    op: non_empty
+    on_fail:
+      expect_status: 422
+  - id: Rule_BureauAsyncLegacy2019
+    type: Requirement
+    when_id: Epoch_Legacy2019
+  - id: Rule_BureauAsyncTarget2026
+    type: Requirement
+    when_id: Cutover_2026
+  - id: Rule_UiCollateralLegacy2019
+    type: Requirement
+    when_id: Epoch_Legacy2019
+  - id: Rule_UiCollateralTarget2026
+    type: Requirement
+    when_id: Cutover_2026
+
+edges:
+  - source: Epoch_Legacy2019
+    target: Cutover_2026
+    relation: PRECEDES
+
+bindings:
+  - what_id: Rule_LegacyMaxLtv
+    how_targets: [How_ApiBianFacilityOnboard]
+    channel: api
+    when_id: Epoch_Legacy2019
+    invariant:
+      expect_status: 200
+    inputs:
+      application_id: APP-LEGACY-19
+      requested_amount: 100000
+      max_ltv_covenant: 0.85
+  - what_id: Rule_TargetMaxLtv
+    how_targets: [How_ApiBianFacilityOnboard]
+    channel: api
+    when_id: Cutover_2026
+    invariant:
+      expect_status: 200
+    inputs:
+      application_id: APP-TARGET-26
+      requested_amount: 100000
+      max_ltv_covenant: 0.75
+  - what_id: Rule_BureauLegacyTaxOptional
+    how_targets: [How_ApiBureauCheck]
+    channel: api
+    when_id: Epoch_Legacy2019
+    invariant:
+      expect_status: 202
+    inputs:
+      application_id: APP-BUREAU-19
+      requested_amount: 5000.0
+  - what_id: Rule_BureauTargetTaxRequired
+    how_targets: [How_ApiBureauCheck]
+    channel: api
+    when_id: Cutover_2026
+    invariant:
+      expect_status: 202
+    inputs:
+      application_id: APP-BUREAU-26
+      requested_amount: 50000.0
+      tax_id: "94-1234567"
+  - what_id: Rule_BureauAsyncLegacy2019
+    how_targets: [How_ApiBureauCheck, How_AsyncBureauStatus, How_ApiBureauStatus]
+    channel: api
+    when_id: Epoch_Legacy2019
+    invariant:
+      expect_status: 200
+    inputs:
+      application_id: APP-BUREAU-19
+      requested_amount: 5000.0
+  - what_id: Rule_BureauAsyncTarget2026
+    how_targets: [How_ApiBureauCheck, How_AsyncBureauStatus, How_ApiBureauStatus]
+    channel: api
+    when_id: Cutover_2026
+    invariant:
+      expect_status: 200
+    inputs:
+      application_id: APP-BUREAU-26
+      requested_amount: 50000.0
+      tax_id: "94-1234567"
+  - what_id: Rule_UiCollateralLegacy2019
+    how_targets: [How_UiCollateralPropose]
+    channel: ui
+    when_id: Epoch_Legacy2019
+    inputs:
+      asset_id: UST-10Y-19
+      asset_class: SOVEREIGN_BOND
+      market_value: 1000000
+  - what_id: Rule_UiCollateralTarget2026
+    how_targets: [How_UiCollateralPropose]
+    channel: ui
+    when_id: Cutover_2026
+    inputs:
+      asset_id: UST-10Y-26
+      asset_class: SOVEREIGN_BOND
+      market_value: 1000000

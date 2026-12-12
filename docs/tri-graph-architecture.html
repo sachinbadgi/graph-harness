@@ -1,0 +1,465 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SYMPHONY-SVTS — Tri-Graph (What × How × When) Architecture</title>
+  <style>
+    :root {
+      --bg: #0b1020;
+      --surface: #12192e;
+      --surface-2: #18223d;
+      --border: #283558;
+      --text: #e6ecf8;
+      --muted: #94a3b8;
+      --emerald: #34d399;
+      --sky: #38bdf8;
+      --rose: #fb7185;
+      --indigo: #818cf8;
+      --amber: #fbbf24;
+      --slate: #64748b;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      background: radial-gradient(circle at top right, #162244, var(--bg) 55%);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    .container { max-width: 1340px; margin: 0 auto; padding: 26px 24px 48px; }
+    header {
+      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center;
+      gap: 16px; border-bottom: 1px solid var(--border); padding-bottom: 18px; margin-bottom: 20px;
+    }
+    h1 { margin: 0; font-size: 1.5rem; letter-spacing: -0.02em; }
+    .subtitle { margin: 4px 0 0; color: var(--muted); font-size: 0.88rem; }
+    .filter-bar { display: flex; gap: 8px; flex-wrap: wrap; }
+    .filter-btn {
+      background: var(--surface); border: 1px solid var(--border); color: var(--muted);
+      padding: 7px 13px; border-radius: 999px; cursor: pointer; font-size: 0.8rem; font-weight: 600;
+      transition: all 0.15s ease;
+    }
+    .filter-btn:hover { color: var(--text); border-color: var(--sky); }
+    .filter-btn.active { background: rgba(56,189,248,0.16); color: var(--text); border-color: var(--sky); }
+    .legend { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 18px; font-size: 0.8rem; }
+    .pill {
+      display: inline-flex; align-items: center; gap: 7px; padding: 4px 11px;
+      border-radius: 999px; background: var(--surface); border: 1px solid var(--border);
+    }
+    .dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+    .dot-add { background: var(--emerald); }
+    .dot-mod { background: var(--sky); }
+    .dot-del { background: var(--rose); }
+    .dot-keep { background: var(--slate); }
+
+    .main-grid { display: grid; grid-template-columns: 1fr 350px; gap: 20px; align-items: start; }
+    @media (max-width: 1024px) { .main-grid { grid-template-columns: 1fr; } }
+    .stack { display: flex; flex-direction: column; gap: 14px; }
+
+    .layer-box {
+      background: rgba(18, 25, 46, 0.9); border: 1px solid var(--border);
+      border-radius: 14px; padding: 15px 17px;
+    }
+    .layer-header {
+      display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap;
+      gap: 8px; margin-bottom: 11px;
+    }
+    .layer-title { font-size: 0.96rem; font-weight: 700; display: flex; align-items: center; gap: 8px; }
+    .layer-rule { font-size: 0.76rem; color: var(--muted); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+    .badge {
+      font-size: 0.68rem; text-transform: uppercase; letter-spacing: 0.06em;
+      padding: 2px 8px; border-radius: 6px; font-weight: 700;
+    }
+    .b-add { background: rgba(52,211,153,0.18); color: var(--emerald); }
+    .b-mod { background: rgba(56,189,248,0.18); color: var(--sky); }
+    .b-del { background: rgba(251,113,133,0.18); color: var(--rose); }
+    .b-keep { background: rgba(100,116,139,0.22); color: #cbd5e1; }
+
+    .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 10px; }
+    .mod-card {
+      background: var(--surface-2); border: 1px solid var(--border); border-radius: 10px;
+      padding: 11px 13px; cursor: pointer; transition: transform 0.14s ease, border-color 0.14s ease;
+    }
+    .mod-card:hover { transform: translateY(-2px); }
+    .mod-card.selected { box-shadow: 0 0 0 1px currentColor; }
+    .mod-card[data-status="add"] { border-color: rgba(52,211,153,0.45); }
+    .mod-card[data-status="add"].selected { border-color: var(--emerald); color: var(--emerald); }
+    .mod-card[data-status="modify"] { border-color: rgba(56,189,248,0.45); }
+    .mod-card[data-status="modify"].selected { border-color: var(--sky); color: var(--sky); }
+    .mod-card[data-status="delete"] { border-color: rgba(251,113,133,0.5); background: rgba(251,113,133,0.06); }
+    .mod-card[data-status="delete"].selected { border-color: var(--rose); color: var(--rose); }
+    .mod-card[data-status="keep"] { border-color: rgba(100,116,139,0.35); opacity: 0.9; }
+    .mod-card[data-status="keep"].selected { border-color: #cbd5e1; }
+    .mod-card.hidden { display: none; }
+
+    .mod-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 5px; }
+    .mod-name { font-weight: 700; font-size: 0.9rem; color: var(--text); }
+    .mod-desc { font-size: 0.78rem; color: var(--muted); }
+    .mod-tags { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 8px; }
+    .tag {
+      font-size: 0.68rem; padding: 2px 7px; border-radius: 5px;
+      background: rgba(255,255,255,0.05); color: #cbd5e1;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+    .arrow-row { text-align: center; color: var(--muted); font-size: 0.76rem; margin: -4px 0; }
+    .arrow-pill {
+      display: inline-block; padding: 2px 10px; border-radius: 999px;
+      background: var(--surface); border: 1px solid var(--border);
+    }
+
+    .side-panel {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 14px;
+      padding: 17px; position: sticky; top: 18px;
+    }
+    .side-panel h2 { margin: 0 0 6px; font-size: 1rem; }
+    .side-panel .meta { font-size: 0.78rem; color: var(--sky); margin-bottom: 10px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+    .side-panel ul { margin: 0; padding-left: 17px; font-size: 0.83rem; color: var(--muted); }
+    .side-panel li { margin-bottom: 8px; }
+    .side-panel code { color: #e2e8f0; background: rgba(255,255,255,0.07); padding: 1px 5px; border-radius: 4px; font-size: 0.78rem; }
+
+    .flow-wrap {
+      margin-top: 18px; background: var(--surface); border: 1px solid var(--border);
+      border-radius: 14px; padding: 16px; overflow-x: auto;
+    }
+    .flow-title { font-size: 0.95rem; font-weight: 700; margin: 0 0 10px; color: var(--text); }
+    code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div>
+        <h1>SYMPHONY-SVTS — Tri-Graph (What &times; How &times; When) Architecture</h1>
+        <p class="subtitle">Optional <code>When</code> Overlay &middot; Zero-Config 2-Graph Fast Path for Simple Apps &middot; Zero-LLM Core &middot; Core LOC 1186 / 1200</p>
+      </div>
+      <div class="filter-bar" role="group" aria-label="Filter by change type">
+        <button class="filter-btn active" data-filter="all">All</button>
+        <button class="filter-btn" data-filter="add">Add</button>
+        <button class="filter-btn" data-filter="modify">Modify</button>
+        <button class="filter-btn" data-filter="delete">Delete / Deprecate</button>
+        <button class="filter-btn" data-filter="keep">Keep Unchanged</button>
+      </div>
+    </header>
+
+    <div class="legend">
+      <span class="pill"><span class="dot dot-add"></span><strong>ADD</strong> New module or capability</span>
+      <span class="pill"><span class="dot dot-mod"></span><strong>MODIFY</strong> Existing module updated for <code>When</code></span>
+      <span class="pill"><span class="dot dot-del"></span><strong>DELETE</strong> Obsolete behavior / assumption</span>
+      <span class="pill"><span class="dot dot-keep"></span><strong>KEEP</strong> Unchanged core &amp; domain layers</span>
+    </div>
+
+    <div class="main-grid">
+      <div class="stack">
+
+        <!-- Layer 3: Tooling, Runtime & Specs -->
+        <section class="layer-box">
+          <div class="layer-header">
+            <div class="layer-title">Layer 3 &middot; Specs, Tooling &amp; Execution Runtime</div>
+            <span class="layer-rule">Tooling LOC: 480 / 490 &middot; CLI &amp; Coverage Gates</span>
+          </div>
+          <div class="cards">
+            <div class="mod-card" data-status="add" data-key="when_specs">
+              <div class="mod-top"><span class="mod-name">when*.yaml (Optional)</span><span class="badge b-add">ADD</span></div>
+              <div class="mod-desc">Optional overlay for POs/BAs: omitted for simple apps (defaults to 1 eternal baseline); used only for migrations or versioned rules.</div>
+              <div class="mod-tags"><span class="tag">Optional Overlay</span><span class="tag">examples/*/when.yaml</span></div>
+            </div>
+            <div class="mod-card" data-status="modify" data-key="report_lint">
+              <div class="mod-top"><span class="mod-name">tooling/report.py &amp; lint.py</span><span class="badge b-mod">MODIFY</span></div>
+              <div class="mod-desc">Add <code>temporal_matrix_coverage</code> (epochs &times; states &times; sources) and validate <code>when_id</code> / <code>effective_window</code> refs.</div>
+              <div class="mod-tags"><span class="tag">L3 Tooling</span></div>
+            </div>
+            <div class="mod-card" data-status="keep" data-key="runtime_reverse">
+              <div class="mod-top"><span class="mod-name">plugin.py, runtime.py, reverse/</span><span class="badge b-keep">KEEP</span></div>
+              <div class="mod-desc">Pytest plugin, execution trace logger, and reverse-engineering indexer remain unchanged.</div>
+              <div class="mod-tags"><span class="tag">L3 Runtime</span></div>
+            </div>
+          </div>
+        </section>
+
+        <div class="arrow-row"><span class="arrow-pill">&darr; L3 invokes L2 Compilation, Temporal Slicing &amp; Codegen &darr;</span></div>
+
+        <!-- Layer 2: Schema, Tri-Graph, Behavior & Codegen -->
+        <section class="layer-box">
+          <div class="layer-header">
+            <div class="layer-title">Layer 2 &middot; Tri-Graph Projection, Schema, Behavior &amp; Codegen</div>
+            <span class="layer-rule">Core LOC: 1186 / 1200 (new <code>temporal/</code> avoids Core bloat)</span>
+          </div>
+          <div class="cards">
+            <div class="mod-card" data-status="add" data-key="temporal_pkg">
+              <div class="mod-top"><span class="mod-name">temporal/ (Optional G_when)</span><span class="badge b-add">ADD</span></div>
+              <div class="mod-desc">Activated only when <code>when*.yaml</code> is present; slices <code>(G_what(t), G_how(t))</code> and diffs epochs without bloating simple apps.</div>
+              <div class="mod-tags"><span class="tag">New Subpackage</span><span class="tag">Zero-LLM</span></div>
+            </div>
+            <div class="mod-card" data-status="modify" data-key="migration_handler">
+              <div class="mod-top"><span class="mod-name">behavior.py (Reuse BatchJobState)</span><span class="badge b-mod">MODIFY</span></div>
+              <div class="mod-desc">Reuse existing <code>BatchJobState</code> &amp; <code>Endpoint</code> for <code>seed &rarr; migrate &rarr; reconcile</code>; forward <code>as_of</code> &amp; parity oracles (+6 LOC).</div>
+              <div class="mod-tags"><span class="tag">Reuse BatchJobState</span><span class="tag">Edge-Tagged</span></div>
+            </div>
+            <div class="mod-card" data-status="modify" data-key="schema_dual">
+              <div class="mod-top"><span class="mod-name">schema.py &amp; dual_graph.py</span><span class="badge b-mod">MODIFY</span></div>
+              <div class="mod-desc">Optional <code>when_id</code> / <code>effective_window</code>; if omitted, <code>build_dual_kg()</code> runs the existing 2-graph fast path unchanged.</div>
+              <div class="mod-tags"><span class="tag">Core L2</span><span class="tag">Backward-Compatible</span></div>
+            </div>
+            <div class="mod-card" data-status="modify" data-key="codegen_clock">
+              <div class="mod-top"><span class="mod-name">codegen.py (Clock &amp; Cohorts)</span><span class="badge b-mod">MODIFY</span></div>
+              <div class="mod-desc">Inject deterministic <code>as_of</code> headers, <code>page.clock.install()</code>, and parametrize <code>what_cases</code> across historical epochs.</div>
+              <div class="mod-tags"><span class="tag">Core L2</span></div>
+            </div>
+          </div>
+        </section>
+
+        <div class="arrow-row"><span class="arrow-pill">&darr; L2 delegates Pure Graph &amp; FSM Solving to L1 &darr;</span></div>
+
+        <!-- Layer 1: Pure Graph Engine & Solver -->
+        <section class="layer-box">
+          <div class="layer-header">
+            <div class="layer-title">Layer 1 &middot; Pure NetworkX Graph &amp; Solver</div>
+            <span class="layer-rule">Pure NetworkX &middot; Zero upper-layer imports</span>
+          </div>
+          <div class="cards">
+            <div class="mod-card" data-status="modify" data-key="solver_fsm">
+              <div class="mod-top"><span class="mod-name">solver.py (Time-Scoped FSM)</span><span class="badge b-mod">MODIFY</span></div>
+              <div class="mod-desc">Evaluate <code>verify_state_observability()</code> &amp; <code>verify_trajectory_sod()</code> per <code>When</code> baseline and across state-bridge edges.</div>
+              <div class="mod-tags"><span class="tag">Core L1</span></div>
+            </div>
+            <div class="mod-card" data-status="keep" data-key="graph_core">
+              <div class="mod-top"><span class="mod-name">graph.py</span><span class="badge b-keep">KEEP</span></div>
+              <div class="mod-desc">In-memory DiGraph builder, DAG cycle validation, liveness checks, and min-cut fault diagnosis remain unchanged.</div>
+              <div class="mod-tags"><span class="tag">Core L1</span></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Deletions / Deprecations + Architecture Guardrails -->
+        <section class="layer-box">
+          <div class="layer-header">
+            <div class="layer-title">Obsolete Behavior (Delete / Deprecate) &amp; Guardrails</div>
+            <span class="layer-rule">Enforced in <code>tests/test_architecture.py</code></span>
+          </div>
+          <div class="cards">
+            <div class="mod-card" data-status="delete" data-key="del_wallclock">
+              <div class="mod-top"><span class="mod-name">Implicit time.time()</span><span class="badge b-del">DELETE</span></div>
+              <div class="mod-desc">Remove hardcoded <code>int(time.time())</code> in <code>generate_dynamic_data()</code>; all timestamps come from <code>When</code> / <code>clock_anchor</code>.</div>
+              <div class="mod-tags"><span class="tag">codegen.py</span></div>
+            </div>
+            <div class="mod-card" data-status="delete" data-key="del_global_fsm">
+              <div class="mod-top"><span class="mod-name">Global-Only FSM Assumption</span><span class="badge b-del">DELETE</span></div>
+              <div class="mod-desc">Keep <code>DomainSpec.lifecycle</code> &amp; <code>sod_config</code> working as-is for simple apps; only retire the hard assumption that they can never vary by <code>When</code>.</div>
+              <div class="mod-tags"><span class="tag">schema.py</span><span class="tag">report.py</span></div>
+            </div>
+            <div class="mod-card" data-status="modify" data-key="arch_tests">
+              <div class="mod-top"><span class="mod-name">tests/test_architecture.py</span><span class="badge b-mod">MODIFY</span></div>
+              <div class="mod-desc">Add <code>temporal/</code> isolation <code>archrule</code> and LOC budget so Core stays strictly decoupled from domains.</div>
+              <div class="mod-tags"><span class="tag">pytest-archon</span></div>
+            </div>
+            <div class="mod-card" data-status="keep" data-key="domains_apps">
+              <div class="mod-top"><span class="mod-name">finance/ &amp; Sample Apps</span><span class="badge b-keep">KEEP</span></div>
+              <div class="mod-desc"><code>finance/</code> (including <code>actus.py</code> day-count math), <code>shopping_app/</code>, and <code>lending_app/</code> stay isolated from Core.</div>
+              <div class="mod-tags"><span class="tag">Isolated SUTs</span></div>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <!-- Inspector Sidebar -->
+      <aside class="side-panel" id="inspector">
+        <h2>Click any component card</h2>
+        <div class="meta">Select a card to see Current vs. Proposed Tri-Graph change</div>
+        <ul id="inspector-list">
+          <li><strong>Clean Scope:</strong> Focused strictly on the <code>What &times; How &times; When</code> core architecture (no unrelated domain clutter).</li>
+          <li><strong>Why <code>temporal/</code>:</strong> Core is at <code>1186 / 1200</code> LOC, so putting <code>G_when</code> in its own subpackage keeps Core lean.</li>
+          <li><strong>Edge-Tagged Behaviors:</strong> Existing <code>BehaviorRegistry</code> hooks stay intact and become baseline-scoped across <code>When</code> transitions.</li>
+        </ul>
+      </aside>
+    </div>
+
+    <!-- Compilation Pipeline SVG -->
+    <div class="flow-wrap">
+      <div class="flow-title">Tri-Graph Compilation &amp; Verification Pipeline (<code>What &times; How &times; When</code>)</div>
+      <svg viewBox="0 0 1120 260" width="100%" height="auto" xmlns="http://www.w3.org/2000/svg" style="min-width: 820px;">
+        <defs>
+          <marker id="arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+            <path d="M 0 1 L 10 5 L 0 9 z" fill="#818cf8" />
+          </marker>
+        </defs>
+        <g font-family="-apple-system, sans-serif" font-size="13" fill="#e6ecf8">
+          <rect x="15" y="25" width="175" height="86" rx="10" fill="#18223d" stroke="#34d399" stroke-width="1.5"/>
+          <text x="102" y="54" text-anchor="middle" font-weight="700">1. Specs (What + How)</text>
+          <text x="102" y="74" text-anchor="middle" fill="#94a3b8" font-size="11">+ optional when*.yaml</text>
+          <text x="102" y="92" text-anchor="middle" fill="#34d399" font-size="11">0 config if single-era</text>
+
+          <rect x="225" y="25" width="185" height="86" rx="10" fill="#18223d" stroke="#34d399" stroke-width="1.5"/>
+          <text x="317" y="54" text-anchor="middle" font-weight="700">2. Dual / Tri-KG Router</text>
+          <text x="317" y="74" text-anchor="middle" fill="#94a3b8" font-size="11">No When &rarr; 2-Graph Fast Path</text>
+          <text x="317" y="92" text-anchor="middle" fill="#34d399" font-size="11">When &rarr; temporal/ slice</text>
+
+          <rect x="445" y="25" width="195" height="86" rx="10" fill="#18223d" stroke="#38bdf8" stroke-width="1.5"/>
+          <text x="542" y="54" text-anchor="middle" font-weight="700">3. Time-Scoped Solver</text>
+          <text x="542" y="74" text-anchor="middle" fill="#94a3b8" font-size="11">1p..pi + RBAC + Per-Epoch FSM</text>
+          <text x="542" y="92" text-anchor="middle" fill="#38bdf8" font-size="11">MODIFY: solver.py</text>
+
+          <rect x="675" y="25" width="200" height="86" rx="10" fill="#18223d" stroke="#38bdf8" stroke-width="1.5"/>
+          <text x="775" y="54" text-anchor="middle" font-weight="700">4. Clock &amp; Batch StepIR</text>
+          <text x="775" y="74" text-anchor="middle" fill="#94a3b8" font-size="11">as_of + MigrationBatch + Parity</text>
+          <text x="775" y="92" text-anchor="middle" fill="#38bdf8" font-size="11">MODIFY: behavior + codegen</text>
+
+          <rect x="910" y="25" width="195" height="86" rx="10" fill="#18223d" stroke="#fbbf24" stroke-width="1.5"/>
+          <text x="1007" y="54" text-anchor="middle" font-weight="700">5. Pytest-Playwright</text>
+          <text x="1007" y="74" text-anchor="middle" fill="#94a3b8" font-size="11">Deterministic Clock + Reconcile</text>
+          <text x="1007" y="92" text-anchor="middle" fill="#fbbf24" font-size="11">ast.parse() verified</text>
+
+          <rect x="225" y="155" width="285" height="76" rx="10" fill="#12192e" stroke="#38bdf8" stroke-width="1.5"/>
+          <text x="367" y="182" text-anchor="middle" font-weight="700" fill="#38bdf8">Lint &amp; Temporal Drift Gate</text>
+          <text x="367" y="201" text-anchor="middle" fill="#94a3b8" font-size="11">Validates when_id, effective_window, &amp; schema diffs</text>
+          <text x="367" y="218" text-anchor="middle" fill="#94a3b8" font-size="11">MODIFY: tooling/lint.py</text>
+
+          <rect x="575" y="155" width="320" height="76" rx="10" fill="#12192e" stroke="#34d399" stroke-width="1.5"/>
+          <text x="735" y="182" text-anchor="middle" font-weight="700" fill="#34d399">100% Dual + Temporal Coverage Gate</text>
+          <text x="735" y="201" text-anchor="middle" fill="#94a3b8" font-size="11">Binding, Node, Edge, RBAC, Lifecycle@When, Epochs = 1.0</text>
+          <text x="735" y="218" text-anchor="middle" fill="#94a3b8" font-size="11">ADD: temporal_matrix_coverage in report.py</text>
+        </g>
+
+        <line x1="190" y1="68" x2="223" y2="68" stroke="#818cf8" stroke-width="2" marker-end="url(#arr)" />
+        <line x1="410" y1="68" x2="443" y2="68" stroke="#818cf8" stroke-width="2" marker-end="url(#arr)" />
+        <line x1="640" y1="68" x2="673" y2="68" stroke="#818cf8" stroke-width="2" marker-end="url(#arr)" />
+        <line x1="875" y1="68" x2="908" y2="68" stroke="#818cf8" stroke-width="2" marker-end="url(#arr)" />
+        <path d="M 102 111 L 102 193 L 223 193" fill="none" stroke="#38bdf8" stroke-width="1.5" stroke-dasharray="5,4" marker-end="url(#arr)" />
+        <path d="M 542 111 L 542 193 L 573 193" fill="none" stroke="#34d399" stroke-width="1.5" stroke-dasharray="5,4" marker-end="url(#arr)" />
+      </svg>
+    </div>
+  </div>
+
+  <script>
+    const DETAILS = {
+      when_specs: {
+        title: "ADD · when*.yaml (Optional Overlay)",
+        meta: "Layer 3 Input · Omitted for Simple Apps",
+        items: [
+          "Zero overhead for POs/BAs on standard online apps: omitting when*.yaml defaults to a single eternal baseline.",
+          "Used only when an app needs multi-epoch versioning, historical data migration, or effective-dated rules.",
+          "Models Epoch, Baseline, Cutover nodes and PRECEDES / SUPERSEDES / MERGES_INTO lineage."
+        ]
+      },
+      report_lint: {
+        title: "MODIFY · tooling/report.py & lint.py",
+        meta: "Layer 3 Tooling · 480 / 490 LOC",
+        items: [
+          "Adds temporal_matrix_coverage (verified against executed skeleton what_cases, not just YAML bindings) to svts-report.json.",
+          "Lints when_id references, non-overlapping effective_window ranges, and migration aggregate oracles."
+        ]
+      },
+      runtime_reverse: {
+        title: "KEEP · plugin.py, runtime.py, reverse/",
+        meta: "Layer 3 · No Structural Changes Needed",
+        items: [
+          "Pytest plugin hook, ExecutionTraceLogger, and Tree-sitter reverse-engineering pipeline stay intact."
+        ]
+      },
+      temporal_pkg: {
+        title: "ADD · temporal/ (G_when Engine)",
+        meta: "New Subpackage · Keeps Core < 1200 LOC",
+        items: [
+          "Builds G_when DAG and projects active (G_what(t), G_how(t)) slices per baseline.",
+          "Computes structural diffs between Baseline_old and Baseline_new to identify affected rules and data cohorts."
+        ]
+      },
+      migration_handler: {
+        title: "MODIFY · behavior.py (Reuse BatchJobState)",
+        meta: "Layer 2 · ~+6 LOC (No New Node Type)",
+        items: [
+          "Reuses existing BatchJobState, AsyncQueueState, and Endpoint handlers instead of adding MigrationBatch/ReconciliationState.",
+          "Forwards X-As-Of-Date on Endpoint & AsyncQueueState polls, and SVTS_AS_OF / SVTS_INPUTS on BatchJobState."
+        ]
+      },
+      schema_dual: {
+        title: "MODIFY · schema.py & dual_graph.py",
+        meta: "Layer 2 · Core Schema & Projection",
+        items: [
+          "Adds optional when_id and effective_window fields on BindingModel and nodes.",
+          "Includes when_id in set-cover obligation keys (_ob_keys) so identical what_id/how_targets across different epochs are never conflated.",
+          "Extends build_dual_kg() to accept G_when baseline slices before running minimize_dual_tests()."
+        ]
+      },
+      codegen_clock: {
+        title: "MODIFY · codegen.py (Deterministic Clock)",
+        meta: "Layer 2 · Test Synthesis",
+        items: [
+          "Replaces wall-clock timestamps with seeded as_of / clock_anchor values.",
+          "Emits X-As-Of-Date headers, page.clock.install(time=...), and groups --parametrize cases by (expect_ok, expect_status, bool(as_of)) so positive/negative/null-header cases never mix."
+        ]
+      },
+      solver_fsm: {
+        title: "MODIFY · solver.py (Time-Scoped FSM & SoD)",
+        meta: "Layer 1 · Pure NetworkX",
+        items: [
+          "Evaluates verify_state_observability() and verify_trajectory_sod() per When baseline.",
+          "Supports cross-epoch state-bridge transitions (e.g., Legacy_InFlight -> Target_Review)."
+        ]
+      },
+      graph_core: {
+        title: "KEEP · graph.py",
+        meta: "Layer 1 · Pure NetworkX",
+        items: [
+          "build_kg(), validate_dag(), verify_liveness(), and diagnose_failure() remain unchanged."
+        ]
+      },
+      del_wallclock: {
+        title: "DELETE · Implicit Wall-Clock time.time()",
+        meta: "Remove from codegen.py",
+        items: [
+          "Removes hardcoded int(time.time()) in generate_dynamic_data().",
+          "All generated timestamps must be deterministic from When / clock_anchor."
+        ]
+      },
+      del_global_fsm: {
+        title: "DELETE / RELAX · Global-Only FSM Assumption",
+        meta: "schema.py + report.py · Backward-Compatible",
+        items: [
+          "DomainSpec.lifecycle and sod_config continue to work unchanged for single-baseline apps.",
+          "Only removes the rigid assumption that FSMs and SoD can never be overridden per When baseline."
+        ]
+      },
+      arch_tests: {
+        title: "MODIFY · tests/test_architecture.py",
+        meta: "ArchUnit Guardrails",
+        items: [
+          "Adds pytest-archon isolation rules and LOC budget for the new temporal/ subpackage.",
+          "Preserves zero-LLM and domain-agnosticism invariants."
+        ]
+      },
+      domains_apps: {
+        title: "KEEP · finance/ & Sample Apps",
+        meta: "Isolated Extensions & SUTs",
+        items: [
+          "finance/ (bian, actus, cdm, fibo), shopping_app/, and lending_app/ remain isolated from Core."
+        ]
+      }
+    };
+
+    document.querySelectorAll(".filter-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".filter-btn").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        const f = btn.dataset.filter;
+        document.querySelectorAll(".mod-card").forEach(c => {
+          c.classList.toggle("hidden", f !== "all" && c.dataset.status !== f);
+        });
+      });
+    });
+
+    const panel = document.getElementById("inspector");
+    document.querySelectorAll(".mod-card").forEach(card => {
+      card.addEventListener("click", () => {
+        document.querySelectorAll(".mod-card").forEach(c => c.classList.remove("selected"));
+        card.classList.add("selected");
+        const d = DETAILS[card.dataset.key];
+        if (!d) return;
+        panel.querySelector("h2").textContent = d.title;
+        panel.querySelector(".meta").textContent = d.meta;
+        document.getElementById("inspector-list").innerHTML = d.items.map(i => `<li>${i}</li>`).join("");
+      });
+    });
+  </script>
+</body>
+</html>

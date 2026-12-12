@@ -201,11 +201,14 @@ def default_endpoint_handler(node: Dict[str, Any], context: Any) -> str:
             data_val[node.get("boundary_field", "value")] = cv["boundary_value"]
         if isinstance(cv.get("mcdc"), dict):
             data_val.update({k: v for k, v in cv["mcdc"].items() if k != "_expected_pass"})
-    hdr_str = " ".join(str(v).lower() for k, v in (node.get("headers") or {}).items() if k.lower() == "content-type")
+    hdrs = dict(node.get("headers") or {})
+    if cv.get("as_of"):
+        hdrs.setdefault("X-As-Of-Date", str(cv["as_of"]))
+    hdr_str = " ".join(str(v).lower() for k, v in hdrs.items() if k.lower() == "content-type")
     is_json, is_form = "json" in hdr_str, "form-urlencoded" in hdr_str
     data_arg = repr(json.dumps(data_val)) if (is_json and isinstance(data_val, (dict, list))) else _fmt_expr(data_val)
     arg_name = "form" if (is_form and isinstance(data_val, dict)) else "data"
-    kwargs = (f', {arg_name}={data_arg}' if data_val is not None else "") + (f', headers={repr(node["headers"])}' if "headers" in node and not is_form else "")
+    kwargs = (f', {arg_name}={data_arg}' if data_val is not None else "") + (f', headers={repr(hdrs)}' if hdrs and not is_form else "")
     exp_status = node.get("expect_status")
     if node.get("_expect_not_ok"):
         status_line = "assert not response.ok"
@@ -231,6 +234,10 @@ NODE_HANDLERS["ApiEndpointState"] = default_endpoint_handler
 def default_batch_handler(node: Dict[str, Any], context: Dict[str, Any]) -> str:
     cmd = node.get("command") or ["true"]
     assert isinstance(cmd, list) and all(isinstance(x, str) for x in cmd), "BatchJobState command must be list[str]"
+    cv = context.get("case_vars") or {}
+    if cv.get("as_of") or cv.get("inputs"):
+        extra = {**({"SVTS_AS_OF": str(cv["as_of"])} if cv.get("as_of") else {}), **({"SVTS_INPUTS": json.dumps(cv["inputs"])} if cv.get("inputs") else {})}
+        return f"import os, subprocess\nsubprocess.run({repr(cmd)}, check=True, env={{**os.environ, **{repr(extra)}}})"
     return f"import subprocess\nsubprocess.run({repr(cmd)}, check=True)"
 
 
@@ -241,7 +248,9 @@ def default_async_queue_handler(node: Dict[str, Any], context: Dict[str, Any]) -
     url = _fmt_captured(node.get("poll_endpoint", "/api/state"))
     exp = json.dumps(node.get("expect_status_text", "completed"))
     iters = max(1, int(node.get("timeout_ms", 5000)) // 100)
-    return f"for _ in range({iters}):\n    if {exp} in {req}.get({url}).text(): break\n    threading.Event().wait(0.1)\nassert {exp} in {req}.get({url}).text()"
+    as_of = (context.get("case_vars") or {}).get("as_of")
+    hdr_kw = f", headers={repr({'X-As-Of-Date': str(as_of)})}" if as_of else ""
+    return f"for _ in range({iters}):\n    if {exp} in {req}.get({url}{hdr_kw}).text(): break\n    threading.Event().wait(0.1)\nassert {exp} in {req}.get({url}{hdr_kw}).text()"
 
 
 @register_node_handler("ExternalService")

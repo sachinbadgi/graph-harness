@@ -115,6 +115,8 @@ def register_finance_plugin(behavior_reg: Any, type_reg: Any) -> None:
     def _enrich(spec: Any) -> None:
         cons = extract_standard_constraints("standards")["fields"]
         for k, v in (("requested_amount_min", 1.0), ("market_value_min", 1.0), ("maturity_years_min", 0.5), ("max_ltv_covenant_max", 1.0), ("cure_amount_min", 0.0)): spec.params.setdefault(k, v)
+        for ep_id, cfg in (spec.temporal_baselines or {}).items():
+            cfg.setdefault("params", {}).setdefault("max_ltv_covenant_max", 0.90 if "2019" in ep_id or "legacy" in ep_id.lower() else 0.80)
         defaults = {"credit_rating": (["AAA", "AA+", "AA", "AA-", "A+", "A", "A-", "BBB+", "BBB"], "CCC"), "currency": (["USD", "EUR"], "JPY"), "asset_class": (["SOVEREIGN_BOND", "CORPORATE_BOND", "CASH"], "CRYPTO"), "application_id": (["APP-ONBOARD-01"], "")}
         for n in spec.nodes:
             if n.get("type") == "Rule" and n.get("field") in defaults and not n.get("allowed"):
