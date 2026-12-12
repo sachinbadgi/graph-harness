@@ -7,7 +7,10 @@
 
 ## Repository Map
 - `src/symphony_svts/` — Core engine (`graph.py`, `solver.py`, `dual_graph.py`, `schema.py`, `behavior.py`, `codegen.py`, `plugin.py`, `runtime.py`)
+- `src/symphony_svts/temporal/` — `G_when` temporal slicing & epoch diffing (`when_graph.py`, `diff.py`)
 - `src/symphony_svts/tooling/` — CLI & developer tools (`cli.py`, `scaffold.py`, `lint.py`, `report.py`, `drift.py`)
+- `src/symphony_svts/reverse/` — AST reverse-engineering & `CodeHow` bridge (`indexer.py`, `extractors.py`, `emitter.py`, `bridge.py`, `unit_codegen.py`)
+- `src/symphony_svts/finance/` & `src/symphony_svts/ayurveda/` — Isolated domain extension subpackages (registered via `symphony_svts.domains` entry points / `TypeRegistry`; never imported by Core or Tooling)
 - `examples/shopping/` — Decoupled Dual-Graph sample (`how.yaml` + `what_base.yaml`, `what_thorough.yaml`, `what_rules.yaml`)
 - `examples/commercial_lending/` — Decoupled Commercial Lending Dual-Graph sample (`how.yaml` + `what.yaml`, `1.0` coverage & RBAC)
 - `examples/commercial_lending_fullstack_spec.yaml` — Legacy monolithic lending spec (referenced by `tests/test_architecture.py`)
@@ -41,7 +44,11 @@
    ```bash
    .venv/bin/pytest tests/test_architecture.py tests/test_finance_architecture.py tests/test_ayurveda_architecture.py tests/test_dual_graph_optimization.py tests/test_framework_refinements.py -q
    ```
-   Note: `test_lean_glue_code_budget` enforces strict LOC limits: `< 1200` on `src/symphony_svts/*.py`, `< 490` on `tooling/`, `< 680` on `reverse/`, `< 985` on `finance/`, and `< 2100` on `ayurveda/`.
+   Note: `test_lean_glue_code_budget` enforces strict LOC limits: `< 1260` on `src/symphony_svts/*.py`, `< 520` on `tooling/`, `< 680` on `reverse/`, `< 985` on `finance/`, `< 2100` on `ayurveda/`, and `< 220` on `temporal/`.
+
+## Architecture Terminology
+- **SVTS Tri-Graph (`What` ↔ `TestHow`/`CodeHow` ↔ `When`):** Deterministic test-synthesis graph (`G_what` requirements/rules, `G_how` UI/API/Code mechanics, `G_when` temporal epochs). Note: `docs/Evolve-on-Graph (EoG)...md` describes an upstream LLM-guided `G_macro ↔ G_micro` knowledge-graph research architecture, which is separate from the zero-LLM deterministic SVTS engine.
+- **Canonical Topology Motifs:** `1p`/`2p`/`3p` (1/2/3-hop paths), `2i` (convergent multi-predecessor intersection), `ip` (multi-branch path), `pi` (path into negative/RBAC `403` barrier).
 
 ## Architectural Decisions & Trade-offs
 - **Chosen — Table-Driven Schema Validation & Explicit `lifecycle` (`schema.py`, `tooling/report.py`):** `REQUIRED_NODE_FIELDS` and `_HTTP_METHODS` validate core `HOW_TYPES` (`Endpoint`/`ApiEndpointState`, `ExternalService`, `AsyncQueueState`) post-merge in `validate_nodes()` / `load_spec()`, `NodeModel`/`EdgeModel` keep `extra="allow"` so partial modular specs and custom node types remain composable, and `DomainSpec` declares `lifecycle: Optional[Dict[str, Any]] = None` (propagated by `merge_specs`) so `compute_dual_coverage` evaluates `state_matrix_coverage` rather than returning `1.0` vacuously.
@@ -49,5 +56,5 @@
 - **Chosen — Live E2E CI Gate (`.github/workflows/ci.yml`):** CI gates `auth_matrix_coverage` and `state_matrix_coverage` at `1.0` and executes generated Playwright suites against live `shopping_app` (`27/27`) and `lending_app` (`97/97`) servers.
 - **Chosen — Linter Assertion Separation (`tooling/lint.py`):** `lint_spec_directory()` rejects `assert_payload`, `expect_text`, and `expect_alert` on `how*.yaml` nodes so business oracles stay unified in `What` `bindings[].invariant` rather than splitting across `How` and `What`.
 - **Not Chosen — 17-Type Pydantic Discriminated Unions:** Rejected `Field(discriminator="type")` with `extra="forbid"` because it breaks omitted `type` defaults, anchor-only `{id}` merge stubs, and custom extension nodes while adding ~120–180 LOC for little downstream typing gain.
-- **Not Chosen — Full Python AST Codegen Compiler:** Explicitly rejected replacing Jinja2/string-based codegen with an AST builder; doing so would require rewriting all `behavior.py` handlers and break the lean glue-code budget (`< 1200` core LOC). `StepIR` + `ast.parse()` verification provide structural safety without the rewrite.
-- **Deferred:** Forwarding `ui_types`/`api_types` from `TypeRegistry` into `verify_state_observability()` in `solver.py` (while `role_type` and `is_negative_edge()` are now wired).
+- **Not Chosen — Full Python AST Codegen Compiler:** Explicitly rejected replacing Jinja2/string-based codegen with an AST builder; doing so would require rewriting all `behavior.py` handlers and break the lean glue-code budget (`< 1260` core LOC). `StepIR` + `ast.parse()` verification provide structural safety without the rewrite.
+- **Resolved:** `ui_types`/`api_types` and `role_type` from `TypeRegistry` are now forwarded into `verify_state_observability()` and `compile_spec()` (`codegen.py`), `is_negative_edge()` is wired, and untrusted `--registry` / `validate_code_how` adapter imports require explicit `--allow-untrusted-plugins` / `--allow-untrusted-adapters`.

@@ -5,12 +5,13 @@ from jinja2 import Environment, FileSystemLoader
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
-from symphony_svts.dual_graph import _ob_keys, build_dual_kg, find_unbound_whats, match_binding
+from symphony_svts.dual_graph import TypeRegistry, _ob_keys, build_dual_kg, find_unbound_whats, load_plugins, match_binding
 from symphony_svts.graph import build_kg, diagnose_failure
 from symphony_svts.reverse.bridge import eval_code_coverage
 from symphony_svts.schema import DomainSpec, read_yaml
 from symphony_svts.solver import TopologySkeleton, verify_state_observability, verify_trajectory_sod
 from symphony_svts.tooling.drift import detect_openapi_drift, detect_schema_boundary_gaps
+from symphony_svts.tooling.lint import validate_code_how
 
 
 def _ui_depth_stats(spec: DomainSpec) -> tuple[int, int, List[str]]:
@@ -47,9 +48,10 @@ def collect_po_todos(spec: DomainSpec, spec_dir: Optional[str] = None) -> List[s
     return todos
 
 
-def compute_dual_coverage(spec: DomainSpec, skeletons: List[TopologySkeleton], openapi: Optional[Dict[str, Any]] = None, spec_dir: Optional[str] = None, repo_root: Optional[str] = None) -> Dict[str, Any]:
+def compute_dual_coverage(spec: DomainSpec, skeletons: List[TopologySkeleton], openapi: Optional[Dict[str, Any]] = None, spec_dir: Optional[str] = None, repo_root: Optional[str] = None, type_reg: Optional[TypeRegistry] = None) -> Dict[str, Any]:
     """Computes high-signal dual-graph coverage: What bindings, How nodes/edges, and RBAC matrix."""
-    g_what, g_how = build_dual_kg(spec)
+    treg = type_reg or load_plugins(spec.plugins, trusted_prefixes=("symphony_svts.",))[1]
+    g_what, g_how = build_dual_kg(spec, types=treg)
     unsat = [
         {"what_id": b.what_id, "channel": b.channel, "how_targets": b.how_targets}
         for b in spec.bindings
@@ -58,14 +60,14 @@ def compute_dual_coverage(spec: DomainSpec, skeletons: List[TopologySkeleton], o
     how_nodes, how_edges = set(g_how.nodes()), set(g_how.edges())
     cov_nodes = {n for s in skeletons for n in s.path} & how_nodes
     cov_edges = {e for s in skeletons for e in s.edges} & how_edges
-    roles = [n.get("role") or n["id"] for n in spec.nodes if n.get("type") == "Role"]
-    restricted = [n["id"] for n in spec.nodes if n.get("type") in ("Endpoint", "ApiEndpointState") and n.get("allowed_roles")]
+    roles = [n.get("role") or n["id"] for n in spec.nodes if n.get("type") == treg.role_type]
+    restricted = [n["id"] for n in spec.nodes if n.get("type") in treg.api_types and n.get("allowed_roles")]
     rbac_pairs = {(r, ep) for r in roles for ep in restricted}
     rbac_cov = ({(n.get("role") or n["id"], ep["id"]) for s in skeletons for n in s.step_nodes if n.get("type") == "Role" for ep in s.step_nodes}
                 | {(e["actor"], e["target"]) for s in skeletons for e in s.step_edges if e.get("actor")}) & rbac_pairs
     n_b, n_n, n_e, n_r = sum(1 for b in spec.bindings if b.channel != "code"), len(how_nodes), len(how_edges), len(rbac_pairs)
     ui_edges = {(u, v) for u, v, d in g_how.edges(data=True) if d.get("edge_type") == "UiActionEdge"}
-    anon_roles = [n.get("role") or n["id"] for n in spec.nodes if n.get("type") == "Role" and str(n.get("role", "")).upper() == "ANONYMOUS"]
+    anon_roles = [n.get("role") or n["id"] for n in spec.nodes if n.get("type") == treg.role_type and str(n.get("role", "")).upper() == "ANONYMOUS"]
     auth_pairs = {(r, ep) for r in anon_roles for ep in restricted}
     auth_cov = rbac_cov & auth_pairs
     lc = spec.lifecycle or {}
@@ -105,11 +107,11 @@ def compute_dual_coverage(spec: DomainSpec, skeletons: List[TopologySkeleton], o
     if openapi is not None:
         sg = detect_schema_boundary_gaps(spec, openapi); tot = sg["total_contract_checks"]
         res["schema_boundary_gaps"], res["api_contract_depth_coverage"] = sg, (sg["covered_contract_checks"] / tot if tot else 1.0)
-    if repo_root is not None: res.update(eval_code_coverage(spec, repo_root))
+    if repo_root is not None: res.update(eval_code_coverage(spec, repo_root, validator=validate_code_how))
     return res
 
 
-def write_svts_report(spec: DomainSpec, skeletons: List[TopologySkeleton], failed_nodes: Optional[List[str]] = None, out_dir: str = "build/reports", cov: Optional[Dict[str, Any]] = None) -> Dict[str, Path]:
+def write_svts_report(spec: DomainSpec, skeletons: List[TopologySkeleton], failed_nodes: Optional[List[str]] = None, out_dir: str = "build/reports", cov: Optional[Dict[str, Any]] = None, type_reg: Optional[TypeRegistry] = None) -> Dict[str, Path]:
     """Writes svts-report.json and svts-report.html with Story/Binding <-> Edge <-> Test traceability."""
     diags: Dict[str, Any] = {}
     if failed_nodes:

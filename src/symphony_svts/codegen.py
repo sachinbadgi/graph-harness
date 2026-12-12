@@ -11,7 +11,7 @@ import warnings
 from jinja2 import Template
 
 from symphony_svts.behavior import BehaviorRegistry, RenderContext, get_node_behavior, get_relation_behavior
-from symphony_svts.dual_graph import HOW_EDGE_COSTS, HOW_TYPES, WHAT_TYPES, TypeRegistry, build_dual_kg, find_unbound_whats, load_plugins, minimize_dual_tests, propagate_what_meta
+from symphony_svts.dual_graph import API_TYPES, HOW_EDGE_COSTS, HOW_TYPES, UI_TYPES, WHAT_TYPES, TypeRegistry, build_dual_kg, find_unbound_whats, load_plugins, minimize_dual_tests, propagate_what_meta
 from symphony_svts.graph import build_kg, verify_liveness
 from symphony_svts.schema import DomainSpec, load_spec, normalize_rules
 from symphony_svts.solver import TopologyPattern, TopologySkeleton, compute_prime_paths, is_negative_edge, minimize_tests, sample_topologies, synthesize_mcdc_2i, synthesize_pairwise_cases, verify_state_observability
@@ -28,7 +28,10 @@ from playwright.sync_api import Page, expect
 {% if not has_body %}
 @pytest.mark.skip(reason="No behavior handler registered")
 {% endif %}
-def test_svts_{{ skeleton.topology.value }}_{{ safe_name }}({{ ((["new_context"] if multi_role else []) + (["page: Page"] if needs_browser else (["playwright"] if api_only else [])) + (["svts_local_stub"] if local_stub else []) + extra_fixtures) | join(", ") }}):
+{% if parametrize_repr %}
+@pytest.mark.parametrize("case_meta", {{ parametrize_repr }})
+{% endif %}
+def test_svts_{{ skeleton.topology.value }}_{{ safe_name }}({{ ((["new_context"] if multi_role else []) + (["page: Page"] if needs_browser else (["playwright"] if api_only else [])) + (["svts_local_stub"] if local_stub else []) + (["case_meta"] if parametrize_repr else []) + extra_fixtures) | join(", ") }}):
     \"\"\"Verification for path: {{ skeleton.path }}\"\"\"
 {% if has_capture %}
     captured = {}
@@ -180,13 +183,13 @@ def build_step_ir(skeleton: TopologySkeleton, ctx: Optional[RenderContext] = Non
     return steps
 
 
-def render_skeleton_test(skeleton: TopologySkeleton, reset_endpoint: Optional[str] = None, count: int = 1, expect_ok: bool = True, roles: Optional[Dict[str, Any]] = None, base_url: Optional[str] = None, case_vars: Optional[Dict[str, Any]] = None, registry: Optional[BehaviorRegistry] = None) -> str:
+def render_skeleton_test(skeleton: TopologySkeleton, reset_endpoint: Optional[str] = None, count: int = 1, expect_ok: bool = True, roles: Optional[Dict[str, Any]] = None, base_url: Optional[str] = None, case_vars: Optional[Dict[str, Any]] = None, registry: Optional[BehaviorRegistry] = None, parametrize_cases: Optional[List[Dict[str, Any]]] = None) -> str:
     local_stub = any(n.get("type") == "ExternalService" and n.get("local_stub") for n in skeleton.step_nodes)
-    needs_browser = any(n.get("type") in ("ViewState", "ScreenState", "ModalState", "AuthSessionState", "Role", "Endpoint") or (n.get("type") == "ExternalService" and not n.get("local_stub")) or (n.get("actor") and not (roles or {}).get(n["actor"], {}).get("storage_state")) for n in skeleton.step_nodes) or any(e.get("actor") and not (roles or {}).get(e["actor"], {}).get("storage_state") for e in skeleton.step_edges)
+    needs_browser = any(n.get("type") in (UI_TYPES | {"AuthSessionState", "Role", "Endpoint"}) or (n.get("type") == "ExternalService" and not n.get("local_stub")) or (n.get("actor") and not (roles or {}).get(n["actor"], {}).get("storage_state")) for n in skeleton.step_nodes) or any(e.get("actor") and not (roles or {}).get(e["actor"], {}).get("storage_state") for e in skeleton.step_edges)
     api_only = not needs_browser and any(n.get("type") in ("ApiEndpointState", "AsyncQueueState") or (n.get("type") == "ExternalService" and n.get("local_stub")) for n in skeleton.step_nodes)
     has_capture = any("capture" in n or "capture_text" in n or re.search(r"\{[a-zA-Z_]\w*\}", " ".join(str(n.get(k, "")) for k in ("endpoint", "data", "fill", "within", "poll_endpoint"))) for n in skeleton.step_nodes)
     multi_role = len({n.get("actor") or n.get("role") or n["id"] for n in skeleton.step_nodes + skeleton.step_edges if n.get("type") == "Role" or n.get("actor")}) > 1 or any(r.get("storage_state") for r in (roles or {}).values())
-    ctx = RenderContext(skeleton=skeleton, multi_role=multi_role, roles=roles or {}, request_client="api" if api_only else None, case_vars=case_vars or {})
+    ctx = RenderContext(skeleton=skeleton, multi_role=multi_role, roles=roles or {}, request_client="api" if api_only else None, case_vars=case_vars or {}, parametrize=bool(parametrize_cases))
     steps = build_step_ir(skeleton, ctx, count=count, expect_ok=expect_ok, case_vars=case_vars, registry=registry)
     barrier = get_relation_behavior(skeleton.answer_set, ctx, registry=registry)
     case_inv = (case_vars or {}).get("case_invariant")
@@ -199,7 +202,7 @@ def render_skeleton_test(skeleton: TopologySkeleton, reset_endpoint: Optional[st
     body_blob = "\n".join([*(s.code for s in steps if s.code), barrier])
     extra_fixtures = list(dict.fromkeys(skeleton.answer_set.get("_plugin_fixtures") or []))
     seed_endpoints = list(dict.fromkeys(n["seed_endpoint"] for n in skeleton.step_nodes if n.get("seed_endpoint")))
-    return _TEST_TEMPLATE.render(skeleton=skeleton, safe_name=re.sub(r"[^a-zA-Z0-9_]", "_", skeleton.name), steps=steps, barrier_code=barrier, marker=TOPOLOGY_MARKERS.get(skeleton.topology.value, skeleton.topology.value), reset_endpoint=reset_endpoint, seed_endpoints=seed_endpoints, extra_fixtures=extra_fixtures, multi_role=multi_role, needs_browser=needs_browser, api_only=api_only, local_stub=local_stub, has_capture=has_capture, teardowns=teardowns, has_body=has_body, base_url=base_url, needs_functools="functools." in body_blob, needs_threading="threading." in body_blob)
+    return _TEST_TEMPLATE.render(skeleton=skeleton, safe_name=re.sub(r"[^a-zA-Z0-9_]", "_", skeleton.name), steps=steps, barrier_code=barrier, marker=TOPOLOGY_MARKERS.get(skeleton.topology.value, skeleton.topology.value), reset_endpoint=reset_endpoint, seed_endpoints=seed_endpoints, extra_fixtures=extra_fixtures, multi_role=multi_role, needs_browser=needs_browser, api_only=api_only, local_stub=local_stub, has_capture=has_capture, teardowns=teardowns, has_body=has_body, base_url=base_url, needs_functools="functools." in body_blob, needs_threading="threading." in body_blob, parametrize_repr=(repr(parametrize_cases) if parametrize_cases else ""))
 
 
 def expand_skeleton_cases(skel: TopologySkeleton, coverage: str = "edge", temporal_baselines: Optional[Dict[str, Dict[str, Any]]] = None) -> List[Dict[str, Any]]:
@@ -256,16 +259,16 @@ def _prime_skeletons(g: Any, existing: List[TopologySkeleton]) -> List[TopologyS
     return pi_and_rbac + primes
 
 
-def compile_spec(spec_path: str, strict: bool = False, coverage: str = "edge", max_skeletons: Optional[int] = None, registry: Optional[BehaviorRegistry] = None, extra_plugins: Tuple[str, ...] = (), type_reg: Optional[TypeRegistry] = None) -> Tuple[DomainSpec, List[TopologySkeleton], Dict[str, Any]]:
+def compile_spec(spec_path: str, strict: bool = False, coverage: str = "edge", max_skeletons: Optional[int] = None, registry: Optional[BehaviorRegistry] = None, extra_plugins: Tuple[str, ...] = (), type_reg: Optional[TypeRegistry] = None, allow_untrusted_plugins: bool = False) -> Tuple[DomainSpec, List[TopologySkeleton], Dict[str, Any]]:
     """Loads spec YAML or directory, validates via Pydantic, builds KG, and synthesizes topologies per coverage policy."""
     spec = load_spec(spec_path, strict=strict)
     _, treg = load_plugins(spec.plugins, behavior_reg=registry, type_reg=type_reg, trusted_prefixes=("symphony_svts.",))
-    if extra_plugins: _, treg = load_plugins(extra_plugins, behavior_reg=registry, type_reg=treg)
+    if extra_plugins: _, treg = load_plugins(extra_plugins, behavior_reg=registry, type_reg=treg, trusted_prefixes=(None if allow_untrusted_plugins else ("symphony_svts.",)))
     for hook in treg.spec_hooks: hook(spec)
     if treg.spec_hooks: normalize_rules(spec, force=True)
-    roles = {n.get("role") or n["id"]: n for n in spec.nodes if n.get("type") == "Role"}
+    roles = {n.get("role") or n["id"]: n for n in spec.nodes if n.get("type") == treg.role_type}
     g = build_kg(spec.nodes, spec.edges, allow_cycles=True)
-    obs = verify_state_observability(spec.nodes, spec.edges)
+    obs = verify_state_observability(spec.nodes, spec.edges, ui_types=tuple(treg.ui_types), api_types=tuple(treg.api_types))
     terminals = [n["id"] for n in spec.nodes if n.get("is_terminal")]
     live = verify_liveness(g, terminals) if terminals else {"is_live": True}
     issues = (([f"silent transitions: {obs['silent_transitions']}"] if obs["silent_transitions"] else [])
@@ -277,11 +280,10 @@ def compile_spec(spec_path: str, strict: bool = False, coverage: str = "edge", m
         if unbound:
             issues.append(f"unbound What nodes: {unbound}")
     for ep_id in (spec.temporal_baselines or {}):
-        ep_obs = verify_state_observability(spec.nodes, spec.edges, epoch_id=ep_id)
+        ep_obs = verify_state_observability(spec.nodes, spec.edges, ui_types=tuple(treg.ui_types), api_types=tuple(treg.api_types), epoch_id=ep_id)
         if ep_obs["silent_transitions"]:
             issues.append(f"[{ep_id}] silent transitions: {ep_obs['silent_transitions']}")
-        if spec.bindings:
-            build_dual_kg(spec, types=treg if custom_types else None, epoch_id=ep_id)
+        if spec.bindings and (ep_unb := find_unbound_whats(build_dual_kg(spec, types=treg if custom_types else None, epoch_id=ep_id)[0], [b for b in spec.bindings if not b.when_id or b.when_id == ep_id])): issues.append(f"[{ep_id}] unbound What nodes: {ep_unb}")
     if issues:
         msg = f"{spec_path}: " + "; ".join(issues)
         if strict:
@@ -308,9 +310,9 @@ def emit_pytest_module(out_dir: str | Path, filename: str, code: str) -> Path:
     assert target.is_relative_to(out), f"Unsafe test path: {target}"
     ast.parse(code); target.write_text(code, encoding="utf-8"); return target
 
-def generate_tests(spec_path: str, output_dir: str = "tests/", strict: bool = False, coverage: str = "edge", registry: Optional[BehaviorRegistry] = None, max_skeletons: Optional[int] = None, extra_plugins: Tuple[str, ...] = (), parametrize: bool = False) -> List[str]:
+def generate_tests(spec_path: str, output_dir: str = "tests/", strict: bool = False, coverage: str = "edge", registry: Optional[BehaviorRegistry] = None, max_skeletons: Optional[int] = None, extra_plugins: Tuple[str, ...] = (), parametrize: bool = False, allow_untrusted_plugins: bool = False) -> List[str]:
     reg = registry or BehaviorRegistry.default().fork()
-    spec, skeletons, roles = compile_spec(spec_path, strict=strict, coverage=coverage, max_skeletons=max_skeletons, registry=reg, extra_plugins=extra_plugins)
+    spec, skeletons, roles = compile_spec(spec_path, strict=strict, coverage=coverage, max_skeletons=max_skeletons, registry=reg, extra_plugins=extra_plugins, allow_untrusted_plugins=allow_untrusted_plugins)
     generated = []
     for skel in skeletons:
         cases = expand_skeleton_cases(skel, coverage=coverage, temporal_baselines=spec.temporal_baselines)
@@ -321,14 +323,10 @@ def generate_tests(spec_path: str, output_dir: str = "tests/", strict: bool = Fa
                 groups.setdefault((c["count"], c["expect_ok"], (c.get("case_invariant") or {}).get("expect_status"), bool(c.get("as_of"))), []).append(c)
             for g_idx, grp in enumerate(groups.values()):
                 gsuf = f"_g{g_idx}" if len(groups) > 1 else ""
-                rendered = render_skeleton_test(skel, reset_endpoint=spec.reset_endpoint, count=grp[0]["count"], expect_ok=grp[0]["expect_ok"], roles=roles, base_url=spec.base_url, case_vars=grp[0], registry=reg)
-                if len(grp) > 1:
-                    if grp[0].get("as_of"):
-                        rendered = rendered.replace(repr(grp[0]["as_of"]), "case_meta['as_of']")
-                    if grp[0].get("inputs"):
-                        rendered = re.sub(r"data='(\{[^']*\})'", lambda m: f"data=__import__('json').dumps({{**{m.group(1)}, **case_meta['inputs']}})", rendered).replace(repr(grp[0]["inputs"]), "case_meta['inputs']")
-                    param_hdr = f"@pytest.mark.parametrize('case_meta', {repr([{k: c.get(k) for k in ('when_id', 'as_of', 'inputs')} for c in grp])})\n"
-                    rendered = rendered.replace("def test_svts_", f"{param_hdr}def test_svts_", 1).replace("(page: Page):", "(page: Page, case_meta):", 1).replace("(playwright):", "(playwright, case_meta):", 1)
+                p_cases = [{k: c.get(k) for k in ("when_id", "as_of", "inputs")} for c in grp] if len(grp) > 1 else None
+                rendered = render_skeleton_test(skel, reset_endpoint=spec.reset_endpoint, count=grp[0]["count"], expect_ok=grp[0]["expect_ok"], roles=roles, base_url=spec.base_url, case_vars=grp[0], registry=reg, parametrize_cases=p_cases)
+                if p_cases and grp[0].get("inputs"):
+                    rendered = re.sub(r"data='(\{[^']*\})'", lambda m: f"data=__import__('json').dumps({{**{m.group(1)}, **case_meta['inputs']}})", rendered).replace(repr(grp[0]["inputs"]), "case_meta['inputs']")
                 generated.append(str(emit_pytest_module(output_dir, f"test_svts_{skel.topology.value}_{safe_n}{gsuf}.py", rendered)))
             continue
         for idx, case in enumerate(cases):

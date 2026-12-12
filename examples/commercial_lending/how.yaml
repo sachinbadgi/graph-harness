@@ -218,6 +218,16 @@ nodes:
     allowed_roles: ["CHECKER"]
     expect_status: 200
 
+  - id: How_ApiValuationResolve_Premature_409
+    type: ApiEndpointState
+    actor: "CHECKER"
+    endpoint: "/collateral/valuation/escalate/resolve"
+    method: "post"
+    data:
+      action: "approve"
+      resolution_note: "Premature attempt"
+    expect_status: 409
+
   - id: How_UiDrawdownPropose
     type: ScreenState
     actor: MAKER
@@ -254,6 +264,7 @@ nodes:
         - {name: currency, label: "Currency", type: select, value: "USD"}
         - {name: credit_rating, label: "Credit Rating (Optional)", type: text, value: "AAA"}
         - {name: maturity_years, label: "Maturity (Years, Optional)", type: text, value: "5.0"}
+        - {name: esg_score, label: "ESG Score (Optional)", type: text, value: "75"}
       submit_button: "Submit Collateral Proposal"
     aria_snapshot: |
       - heading "Commercial Lending & Collateral Cockpit"
@@ -425,6 +436,87 @@ nodes:
     method: "get"
     expect_status: 200
 
+  - id: How_BatchCovenantSweep
+    type: BatchJobState
+    endpoint: "/batch/covenant-sweep"
+    method: "post"
+    command: ["python3", "-c", "import os, urllib.request; req = urllib.request.Request('http://127.0.0.1:8000/batch/covenant-sweep', data=b'', method='POST', headers={'X-As-Of-Date': os.environ.get('SVTS_AS_OF', '')}); urllib.request.build_opener(urllib.request.ProxyHandler({})).open(req).read()"]
+
+  - id: How_ApiStateAfterSweep
+    type: ApiEndpointState
+    endpoint: "/api/state"
+    method: "get"
+    expect_status: 200
+
+  - id: How_ApiProductFeedIngest
+    type: ApiEndpointState
+    endpoint: "/external/product-feed"
+    method: "post"
+    seed_endpoint: "/drawdown"
+    data:
+      records:
+        - {facility_id: "CR-001", utilization_delta: 200000, collateral_market_factor: 0.90}
+    expect_status: 200
+
+  - id: How_ApiProductFeedMixed
+    type: ApiEndpointState
+    endpoint: "/external/product-feed"
+    method: "post"
+    seed_endpoint: "/drawdown"
+    data:
+      records:
+        - {facility_id: "CR-001", utilization_delta: 200000, collateral_market_factor: 0.90}
+        - {facility_id: "BAD-01", utilization_delta: -500, collateral_market_factor: 0.0}
+    expect_status: 200
+
+  - id: How_ApiProductFeedInfraFail
+    type: ApiEndpointState
+    endpoint: "/external/product-feed"
+    method: "post"
+    seed_endpoint: "/drawdown"
+    data:
+      simulate_infra_failure: true
+      records:
+        - {facility_id: "CR-001", utilization_delta: 200000, collateral_market_factor: 0.90}
+    expect_status: 200
+
+  - id: How_BatchCollateralReval
+    type: BatchJobState
+    endpoint: "/batch/collateral-reval"
+    method: "post"
+    command: ["python3", "-c", "import os, urllib.request; req = urllib.request.Request('http://127.0.0.1:8000/batch/collateral-reval', data=b'', method='POST', headers={'X-As-Of-Date': os.environ.get('SVTS_AS_OF', '')}); urllib.request.build_opener(urllib.request.ProxyHandler({})).open(req).read()"]
+
+  - id: How_BatchHeadroomCalc
+    type: BatchJobState
+    endpoint: "/batch/headroom-calc"
+    method: "post"
+    command: ["python3", "-c", "import os, urllib.request; req = urllib.request.Request('http://127.0.0.1:8000/batch/headroom-calc', data=b'', method='POST', headers={'X-As-Of-Date': os.environ.get('SVTS_AS_OF', '')}); urllib.request.build_opener(urllib.request.ProxyHandler({})).open(req).read()"]
+
+  - id: How_ApiBatchCollateralRevalFail
+    type: ApiEndpointState
+    endpoint: "/batch/collateral-reval"
+    method: "post"
+    expect_status: 503
+
+  - id: How_ApiBatchHeadroomCalcBlocked
+    type: ApiEndpointState
+    endpoint: "/batch/headroom-calc"
+    method: "post"
+    expect_status: 409
+
+  - id: How_ApiHeadroomFailures
+    type: ApiEndpointState
+    endpoint: "/api/headroom/failures"
+    method: "get"
+    expect_status: 200
+
+  - id: How_CockpitHeadroomAlert
+    type: ScreenState
+    actor: MAKER
+    route: "/dashboard"
+    aria_snapshot: |
+      - heading "Commercial Lending & Collateral Cockpit"
+
 edges:
   - source: Role_Maker
     target: How_ApiBianFacilityOnboard
@@ -528,6 +620,56 @@ edges:
 
   - source: How_ApiShock
     target: How_ApiRepay
+    edge_type: ApiCallEdge
+    relation: CALLS_API
+
+  - source: How_ApiShock
+    target: How_BatchCovenantSweep
+    edge_type: ApiCallEdge
+    relation: CALLS_API
+
+  - source: How_BatchCovenantSweep
+    target: How_ApiStateAfterSweep
+    edge_type: ApiCallEdge
+    relation: CALLS_API
+
+  - source: How_ApiProductFeedIngest
+    target: How_BatchCollateralReval
+    edge_type: ApiCallEdge
+    relation: CALLS_API
+
+  - source: How_BatchCollateralReval
+    target: How_BatchHeadroomCalc
+    edge_type: ApiCallEdge
+    relation: CALLS_API
+
+  - source: How_BatchHeadroomCalc
+    target: How_ApiHeadroomFailures
+    edge_type: ApiCallEdge
+    relation: CALLS_API
+
+  - source: How_ApiProductFeedMixed
+    target: How_BatchCollateralReval
+    edge_type: ApiCallEdge
+    relation: CALLS_API
+
+  - source: How_BatchHeadroomCalc
+    target: How_CockpitHeadroomAlert
+    edge_type: UiActionEdge
+    relation: TRANSITIONS_TO
+
+  - source: How_ApiProductFeedInfraFail
+    target: How_ApiBatchCollateralRevalFail
+    edge_type: ApiCallEdge
+    relation: CALLS_API
+
+  - source: How_ApiBatchCollateralRevalFail
+    target: How_ApiBatchHeadroomCalcBlocked
+    edge_type: ApiCallEdge
+    relation: CALLS_API
+
+  - source: How_ApiBatchHeadroomCalcBlocked
+    target: How_ApiHeadroomFailures
     edge_type: ApiCallEdge
     relation: CALLS_API
 
@@ -763,6 +905,11 @@ edges:
     relation: BLOCKED_BY
     invariant:
       expect_status: 403
+
+  - source: Role_Checker
+    target: How_ApiValuationResolve_Premature_409
+    edge_type: ApiCallEdge
+    relation: CALLS_API
 
   - source: Role_Checker
     target: How_ApiReleaseAuthorize_PENDING_APPROVAL_Blocked

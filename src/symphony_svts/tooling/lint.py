@@ -5,7 +5,7 @@ from pathlib import Path
 from typing import Any, Dict, List
 from pytest_archon import archrule
 
-from symphony_svts.dual_graph import CODE_HOW_TYPES, HOW_TYPES, WHAT_TYPES, TypeRegistry, load_plugins
+from symphony_svts.dual_graph import API_TYPES, CODE_HOW_TYPES, HOW_TYPES, WHAT_TYPES, TypeRegistry, load_plugins
 from symphony_svts.schema import DomainSpec, read_yaml, _CONFLICT_KEYS
 
 
@@ -13,7 +13,7 @@ def _check_matrices(seen: Dict[str, Dict[str, Any]], edges: List[Any], bindings:
     errs: List[str] = []
     anon_ids = [nid for nid, n in seen.items() if n.get("type") == "Role" and str(n.get("role", "")).upper() == "ANONYMOUS"]
     blocked = {(e.get("source"), e.get("target")) for _, e in edges if e.get("relation") == "BLOCKED_BY"}
-    restricted = [nid for nid, n in seen.items() if n.get("type") in ("Endpoint", "ApiEndpointState") and n.get("allowed_roles")]
+    restricted = [nid for nid, n in seen.items() if n.get("type") in API_TYPES and n.get("allowed_roles")]
     if strict_completeness and restricted and not anon_ids:
         errs.append("Auth matrix gap: allowed_roles used without ANONYMOUS Role")
     if anon_ids:
@@ -46,9 +46,7 @@ def lint_spec_directory(directory: str, pattern: str = "**/*.yaml", strict_compl
     """Detects conflicting node definitions and matrix completeness gaps across modular story YAML files."""
     seen, sources, edges, bindings, lifecycles, errors, when_ids = {}, {}, [], [], [], [], set()
     treg, loaded_plugins = TypeRegistry(), set()
-    if (Path(__file__).resolve().parents[3] / "standards" / "fibo").is_dir():
-        load_plugins(("symphony_svts.finance.fibo:register_finance_plugin",), type_reg=treg, trusted_prefixes=("symphony_svts.",))
-        loaded_plugins.add("symphony_svts.finance.fibo:register_finance_plugin")
+    load_plugins((), type_reg=treg, trusted_prefixes=("symphony_svts.",))
     for path in sorted(Path(directory).glob(pattern)):
         raw = read_yaml(path)
         spec = DomainSpec(domain=raw.get("domain", path.stem), **{k: v for k, v in raw.items() if k != "domain"})
@@ -78,9 +76,9 @@ def lint_spec_directory(directory: str, pattern: str = "**/*.yaml", strict_compl
             layer = str(raw.get("layer") or "").lower()
             is_how = layer == "how" or (not layer and path.stem.startswith("how"))
             is_what = layer == "what" or (not layer and path.stem.startswith("what"))
-            if is_how and ntype in WHAT_TYPES:
+            if is_how and ntype in treg.what_types:
                 errors.append(f"{path}: What node '{nid}' ({ntype}) in how spec")
-            elif is_what and ntype in HOW_TYPES:
+            elif is_what and ntype in treg.how_types:
                 errors.append(f"{path}: How node '{nid}' ({ntype}) in what spec")
             if is_how and any(k in n for k in ("assert_payload", "expect_text", "expect_alert")):
                 errors.append(f"{path}: How node '{nid}' embeds What assertion key")
@@ -93,17 +91,21 @@ def lint_spec_directory(directory: str, pattern: str = "**/*.yaml", strict_compl
     return errors
 
 
-def validate_code_how(spec: DomainSpec, repo_root: str = ".", trusted_prefixes: Optional[Tuple[str, ...]] = None) -> List[str]:
+def validate_code_how(spec: DomainSpec, repo_root: str = ".", trusted_prefixes: Optional[Tuple[str, ...]] = ("symphony_svts.",), allow_untrusted_adapters: bool = False) -> List[str]:
     """Validates ArchModule, TechStackGuard, DesignPatternCheck, StructuralBudget, and custom adapters."""
     root, errs = Path(repo_root).resolve(), []
-    if str(root) not in sys.path: sys.path.insert(0, str(root))
+    prefixes = None if allow_untrusted_adapters else trusted_prefixes
     bound = {t: b.invariant for b in spec.bindings if b.channel == "code" and b.invariant for t in b.how_targets}
     for raw_n in spec.nodes:
         n = {**raw_n, **bound.get(raw_n["id"], {})}; nid, nt = n["id"], n.get("type")
         if n.get("adapter"):
             mod, fn = n["adapter"].split(":", 1)
-            if mod.split(".")[0] in {"os", "subprocess", "sys", "builtins", "shutil", "socket"} or (trusted_prefixes and not mod.startswith(trusted_prefixes)): raise ValueError(f"Untrusted adapter module {mod!r}")
-            errs.extend(getattr(importlib.import_module(mod), fn)(n, root, spec))
+            if mod.split(".")[0] in {"os", "subprocess", "sys", "builtins", "shutil", "socket"} or (prefixes and not mod.startswith(prefixes)): raise ValueError(f"Untrusted adapter module {mod!r}")
+            added = str(root) not in sys.path
+            if added: sys.path.insert(0, str(root))
+            try: errs.extend(getattr(importlib.import_module(mod), fn)(n, root, spec))
+            finally:
+                if added and str(root) in sys.path: sys.path.remove(str(root))
         elif nt in ("ArchModule", "TechStackGuard") and (n.get("may_import") or n.get("should_not_import")):
             imp_edges = [e["target"] for e in spec.edges if e.get("source") == nid and "IMPORTS" in (e.get("relation"), e.get("edge_type"))]
             if imp_edges:
@@ -113,7 +115,12 @@ def validate_code_how(spec: DomainSpec, repo_root: str = ".", trusted_prefixes: 
                 r = archrule(nid).match(n["module"])
                 r = r.may_import(*n["may_import"]) if n.get("may_import") else r
                 r = r.should_not_import(*n["should_not_import"]) if n.get("should_not_import") else r
-                try: r.check(n.get("root_package") or n["module"].split(".")[0])
+                try:
+                    added = str(root) not in sys.path
+                    if added: sys.path.insert(0, str(root))
+                    try: r.check(n.get("root_package") or n["module"].split(".")[0])
+                    finally:
+                        if added and str(root) in sys.path: sys.path.remove(str(root))
                 except AssertionError as exc: errs.append(f"{nid}: {exc}")
         elif nt == "DesignPatternCheck":
             src = (root / n["file"]).read_text(encoding="utf-8")

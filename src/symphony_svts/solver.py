@@ -183,28 +183,27 @@ def compute_coverage(g: nx.DiGraph, skeletons: List[TopologySkeleton]) -> Dict[s
 
 def compute_prime_paths(g: nx.DiGraph, cutoff: int = 8, max_paths: Optional[int] = None) -> List[List[str]]:
     """SVTS Spec v2.4: Computes maximal simple paths using SCC condensation to bound cyclic blowup."""
-    cond = nx.condensation(g)
-    prime: List[List[str]] = []
+    cond, prime = nx.condensation(g), []
+    cap = max_paths * 4 if max_paths is not None else None
+    for s in g.nodes():
+        for t in g.nodes():
+            if s != t:
+                for p in nx.all_simple_paths(g, s, t, cutoff=cutoff):
+                    prime.append(p)
+                    if cap and len(prime) >= cap: break
+            if cap and len(prime) >= cap: break
+        if cap and len(prime) >= cap: break
     if len(cond) < len(g):
-        for s in g.nodes():
-            for t in g.nodes():
-                if s != t:
-                    for p in nx.all_simple_paths(g, s, t, cutoff=cutoff):
-                        prime.append(p)
-                        if max_paths is not None and len(prime) >= max_paths * 4: break
-                if max_paths is not None and len(prime) >= max_paths * 4: break
-            if max_paths is not None and len(prime) >= max_paths * 4: break
         for c in nx.simple_cycles(g):
             prime.extend((c[i:] + c[:i] + [c[i]]) for i in range(len(c)))
-            if max_paths is not None and len(prime) >= max_paths * 4: break
-    else:
-        prime = [p for s in g.nodes() for t in g.nodes() if s != t for p in nx.all_simple_paths(g, s, t, cutoff=cutoff)]
+            if cap and len(prime) >= cap: break
     prime.sort(key=len, reverse=True)
-    maximal: List[List[str]] = []
+    maximal, seen_p = [], set()
     for p in prime:
         if max_paths is not None and len(maximal) >= max_paths: break
-        if not any(len(p) < len(m) and any(m[i:i + len(p)] == p for i in range(len(m) - len(p) + 1)) for m in maximal) and p not in maximal:
-            maximal.append(p)
+        tp = tuple(p)
+        if tp not in seen_p and not any(len(p) < len(m) and any(m[i:i + len(p)] == p for i in range(len(m) - len(p) + 1)) for m in maximal):
+            maximal.append(p); seen_p.add(tp)
     return maximal
 
 

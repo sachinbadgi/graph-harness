@@ -68,8 +68,8 @@
     },
     "/collateral/valuation/escalate/resolve": {
       "post": {
-        "requestBody": {"content": {"application/json": {"schema": {"type": "object", "properties": {"action": {"type": "string", "enum": ["approve", "reject"]}}}}}},
-        "responses": {"200": {"description": "OK"}, "403": {"description": "Forbidden"}}
+        "requestBody": {"content": {"application/json": {"schema": {"type": "object", "required": ["resolution_note"], "properties": {"action": {"type": "string", "enum": ["approve", "reject"]}, "resolution_note": {"type": "string", "minLength": 1}}}}}},
+        "responses": {"200": {"description": "OK"}, "403": {"description": "Forbidden"}, "409": {"description": "Conflict"}, "422": {"description": "Validation Error"}}
       }
     },
     "/CommercialLoan/CollateralAdministration/CR-001/Collateral/Create": {
@@ -98,7 +98,8 @@
                   "requested_amount": {"type": "number"},
                   "market_value": {"type": "number"},
                   "maturity_years": {"type": "number"},
-                  "max_ltv_covenant": {"type": "number"}
+                  "max_ltv_covenant": {"type": "number"},
+                  "esg_score": {"type": "integer", "minimum": 0, "maximum": 100}
                 }
               }
             }
@@ -138,7 +139,7 @@
     },
     "/external/bureau/check": {
       "post": {
-        "requestBody": {"content": {"application/json": {"schema": {"type": "object", "required": ["application_id", "requested_amount"], "properties": {"application_id": {"type": "string"}, "requested_amount": {"type": "number", "minimum": 1}}}}}},
+        "requestBody": {"content": {"application/json": {"schema": {"type": "object", "required": ["application_id", "requested_amount"], "properties": {"application_id": {"type": "string"}, "requested_amount": {"type": "number", "minimum": 1}, "esg_score": {"type": "integer", "minimum": 0, "maximum": 100}}}}}},
         "responses": {
           "202": {
             "description": "Bureau check queued",
@@ -157,6 +158,34 @@
           },
           "404": {"description": "Unknown bureau job"}
         }
+      }
+    },
+    "/batch/covenant-sweep": {
+      "post": {
+        "responses": {
+          "200": {"description": "EOD covenant sweep completed"}
+        }
+      }
+    },
+    "/external/product-feed": {
+      "post": {
+        "requestBody": {"content": {"application/json": {"schema": {"type": "object", "properties": {"records": {"type": "array"}, "simulate_infra_failure": {"type": "boolean"}}}}}},
+        "responses": {"200": {"description": "Feed staged"}}
+      }
+    },
+    "/batch/collateral-reval": {
+      "post": {
+        "responses": {"200": {"description": "Reval completed"}, "503": {"description": "Batch infra failure rolled back"}}
+      }
+    },
+    "/batch/headroom-calc": {
+      "post": {
+        "responses": {"200": {"description": "Headroom calc completed"}, "409": {"description": "Blocked by failed/incomplete upstream batch"}}
+      }
+    },
+    "/api/headroom/failures": {
+      "get": {
+        "responses": {"200": {"description": "Headroom failures and quarantine summary"}}
       }
     }
   }

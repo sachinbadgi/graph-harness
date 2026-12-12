@@ -1,5 +1,6 @@
 """Typed Dual-Graph Engine: Zero-copy What/How views and cost-weighted set-cover."""
 
+import copy
 from dataclasses import dataclass, field
 from importlib import import_module
 from importlib.metadata import entry_points
@@ -12,7 +13,9 @@ from symphony_svts.solver import TopologyPattern, TopologySkeleton
 
 CORE_WHAT_TYPES: Set[str] = {"Requirement", "Rule", "BusinessEntity", "ConvergenceGate", "AlertBarrier"}
 WHAT_TYPES: Set[str] = CORE_WHAT_TYPES | {"ServiceDomain", "ContractState", "ControlRecord", "ContractEvent", "ReferenceData", "EligibilityRule"}
-HOW_TYPES: Set[str] = {"AuthSessionState", "ScreenState", "ViewState", "ModalState", "ApiEndpointState", "Endpoint", "ExternalService", "Role", "BatchJobState", "AsyncQueueState"}
+API_TYPES: Set[str] = {"Endpoint", "ApiEndpointState"}
+UI_TYPES: Set[str] = {"ViewState", "ScreenState", "ModalState"}
+HOW_TYPES: Set[str] = {"AuthSessionState", "ExternalService", "Role", "BatchJobState", "AsyncQueueState"} | API_TYPES | UI_TYPES
 CODE_HOW_TYPES: Set[str] = {"ArchModule", "TechStackGuard", "DesignPatternCheck", "StructuralBudget"}
 HOW_EDGE_COSTS: Dict[str, float] = {"ApiCallEdge": 1.0, "GuardEdge": 0.0, "EnvMutationEdge": 5.0, "UiActionEdge": 10.0}
 
@@ -29,12 +32,18 @@ class TypeRegistry:
     scaffold_hooks: List[Any] = field(default_factory=list)
     node_fixtures: Dict[str, List[str]] = field(default_factory=dict)
     role_type: str = "Role"
+    ui_types: Set[str] = field(default_factory=lambda: UI_TYPES | {"Screen", "Role", "Actor"})
+    api_types: Set[str] = field(default_factory=lambda: set(API_TYPES))
 
 
 def load_plugins(refs: Iterable[str] = (), behavior_reg: Any = None, type_reg: Optional[TypeRegistry] = None, trusted_prefixes: Optional[Tuple[str, ...]] = None) -> Tuple[Any, TypeRegistry]:
     """Loads domain/app plugins from entry_points('symphony_svts.domains') and 'mod:fn' refs."""
     treg = type_reg or TypeRegistry()
-    for ep in entry_points(group="symphony_svts.domains"): ep.load()(behavior_reg, treg)
+    for ep in entry_points(group="symphony_svts.domains"):
+        ep_mod = ep.value.split(":", 1)[0]
+        if trusted_prefixes is not None and not ep_mod.startswith(trusted_prefixes):
+            raise ValueError(f"Untrusted plugin entry point {ep_mod!r}; allowed prefixes: {trusted_prefixes}")
+        ep.load()(behavior_reg, treg)
     for ref in refs:
         mod, fn = ref.split(":", 1)
         if trusted_prefixes is not None and not mod.startswith(trusted_prefixes):
@@ -56,7 +65,7 @@ def build_dual_kg(
     g = build_kg(spec.nodes, spec.edges, allow_cycles=True)
     for u, v, data in g.edges(data=True):
         if "cost" not in data:
-            base = costs.get(data.get("edge_type", ""), 1.0 if g.nodes[v].get("type", "") in ("Endpoint", "ApiEndpointState") else 10.0)
+            base = costs.get(data.get("edge_type", ""), 1.0 if g.nodes[v].get("type", "") in treg.api_types else 10.0)
             actor_u, actor_v = g.nodes[u].get("actor"), g.nodes[v].get("actor")
             data["cost"] = base + (5.0 if actor_u and actor_v and actor_u != actor_v else 0.0)
     g_what = nx.subgraph_view(g, filter_node=lambda n: g.nodes[n].get("type") in what_types)
@@ -68,8 +77,8 @@ def build_dual_kg(
 
 
 def _skeleton_channel(skel: TopologySkeleton) -> str:
-    has_ui = any(n.get("type") in ("ViewState", "ScreenState", "ModalState") for n in skel.step_nodes)
-    has_api = any(n.get("type") in ("Endpoint", "ApiEndpointState", "ExternalService", "BatchJobState", "AsyncQueueState") for n in skel.step_nodes)
+    has_ui = any(n.get("type") in UI_TYPES for n in skel.step_nodes)
+    has_api = any(n.get("type") in (API_TYPES | {"ExternalService", "BatchJobState", "AsyncQueueState"}) for n in skel.step_nodes)
     return "hybrid" if (has_ui and has_api) else ("api" if has_api else "ui")
 
 
@@ -107,16 +116,17 @@ def minimize_dual_tests(
     for skel in selected:
         obligations -= _matches(skel)[1]
 
-    cached = [(s, *_matches(s), max(g_how.edge_subgraph(s.edges).size(weight="cost"), 1.0)) for s in remaining]
+    cached = [(s, *_matches(s), max(sum(g_how.edges[e].get("cost", 1.0) for e in s.edges if g_how.has_edge(*e)), 1.0)) for s in remaining]
     while obligations and cached:
         scored = [(len(gain) / cost, s, matched, gain, idx) for idx, (s, matched, keys, cost) in enumerate(cached) if (gain := keys & obligations)]
         if not scored:
             break
         _, best, matched, gain, best_idx = max(scored, key=lambda x: x[0])
+        best = copy.copy(best); best.answer_set = {**best.answer_set}
         gain_matched = [b for b in matched if _ob_keys(b, coverage) & gain]
         invs = [b.invariant for b in gain_matched if b.invariant and not b.inputs]
         if invs:
-            best.answer_set.setdefault("merged_invariants", []).extend(invs)
+            best.answer_set["merged_invariants"] = [*best.answer_set.get("merged_invariants", []), *invs]
         what_cases = [{"inputs": b.inputs, "invariant": b.invariant, **({"when_id": b.when_id} if b.when_id else {})} for b in gain_matched if b.inputs or b.when_id]
         if what_cases:
             best.answer_set["what_cases"] = what_cases

@@ -31,7 +31,10 @@ def scaffold_from_openapi(openapi: Dict[str, Any], out_path: Optional[str] = Non
     return spec
 
 
-from symphony_svts.reverse.bridge import scaffold_from_codebase  # noqa: E402,F401
+def scaffold_from_codebase(repo_root: str | Path, out_path: Optional[str | Path] = None, out_dir: Optional[str | Path] = None, domain: str = "ReverseEngineered") -> Dict[str, DomainSpec]:
+    """Scaffolds how.yaml, code_how.yaml, and starter what.yaml from a repository."""
+    from symphony_svts.reverse.bridge import scaffold_from_codebase as _reverse_scaffold
+    return _reverse_scaffold(repo_root, out_dir=(out_dir or out_path), domain=domain, what_scaffolder=scaffold_what_from_how)
 
 
 def _infer_dyn_type(name: str) -> Optional[str]:
@@ -43,7 +46,7 @@ def _infer_dyn_type(name: str) -> Optional[str]:
 
 def scaffold_what_from_how(how_spec: DomainSpec, out_path: Optional[str] = None, domain: str = "ScaffoldedWhat", standards_dir: Optional[str] = None) -> DomainSpec:
     """Generates a starter What graph + BindingModels, enriched with standards/, factors, and dynamic_schema."""
-    from symphony_svts.dual_graph import TypeRegistry, load_plugins
+    from symphony_svts.dual_graph import API_TYPES, TypeRegistry, load_plugins
 
     targets = [n for n in how_spec.nodes if n.get("type", "ViewState") != "Role"]
     nodes: List[Dict[str, Any]] = []
@@ -55,9 +58,9 @@ def scaffold_what_from_how(how_spec: DomainSpec, out_path: Optional[str] = None,
         if dyn: req["dynamic_schema"] = dyn
         if fac: req["factors"] = fac
         nodes.append(req)
-    bindings = [{"what_id": f"Req_{n['id']}", "how_targets": [n["id"]], "channel": "api" if n.get("type") in ("Endpoint", "ApiEndpointState") else "ui", "policy": "any_how"} for n in targets]
-    if standards_dir and (Path(standards_dir) / "fibo").is_dir():
-        _, treg = load_plugins(("symphony_svts.finance.fibo:register_finance_plugin",), type_reg=TypeRegistry(), trusted_prefixes=("symphony_svts.",))
+    bindings = [{"what_id": f"Req_{n['id']}", "how_targets": [n["id"]], "channel": "api" if n.get("type") in API_TYPES else "ui", "policy": "any_how"} for n in targets]
+    if standards_dir:
+        _, treg = load_plugins((), type_reg=TypeRegistry(), trusted_prefixes=("symphony_svts.",))
         for hook in treg.scaffold_hooks: hook(standards_dir, nodes)
     for n in how_spec.nodes:
         for f in (f for f in n.get("form", {}).get("fields", []) if f.get("type") in ("select", "number") and not any(r.get("field") == f["name"] for r in nodes)):

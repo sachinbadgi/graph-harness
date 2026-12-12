@@ -849,6 +849,10 @@ class LendingAppModel:
                 <label for="maturity_years">Maturity (Years, Optional)</label>
                 <input type="text" inputmode="decimal" id="maturity_years" name="maturity_years" placeholder="5.0" />
             </div>
+            <div style="margin: 8px 0;">
+                <label for="esg_score">ESG Score (Optional)</label>
+                <input type="text" inputmode="numeric" id="esg_score" name="esg_score" placeholder="75" />
+            </div>
             <div style="margin: 12px 0;">
                 <button type="submit">{collateral_submit_text}</button>
             </div>
@@ -896,6 +900,10 @@ class LendingAppModel:
             <div style="margin: 8px 0;">
                 <label for="maturity_years">Maturity (Years, Optional)</label>
                 <input type="text" inputmode="decimal" id="maturity_years" name="maturity_years" placeholder="5.0" />
+            </div>
+            <div style="margin: 8px 0;">
+                <label for="esg_score">ESG Score (Optional)</label>
+                <input type="text" inputmode="numeric" id="esg_score" name="esg_score" placeholder="75" />
             </div>
             <div style="margin: 12px 0;">
                 <button type="submit">{collateral_submit_text}</button>
@@ -983,6 +991,9 @@ class LendingAppModel:
 
     {pending_html}
 
+    {"".join(f'<div style="background:#fef2f2;border:1px solid #dc2626;padding:10px;margin:10px 0;"><strong>{html.escape(f["status"])}</strong>: Facility {html.escape(f["facility_id"])} Shortfall ${html.escape(f["shortfall"])} (Quarantined: {len(getattr(self, "quarantined_records", []))})</div>' for f in getattr(self, "headroom_failures", []))}
+    {f'<div style="background:#fff7ed;border:1px solid #ea580c;padding:8px;margin:8px 0;">Batch Reval: <strong>{html.escape(getattr(self, "reval_status", "IDLE"))}</strong> | Headroom Calc: <strong>{html.escape(getattr(self, "headroom_calc_status", "IDLE"))}</strong> | Quarantined: <strong>{len(getattr(self, "quarantined_records", []))}</strong></div>' if getattr(self, "reval_status", "IDLE") != "IDLE" or getattr(self, "quarantined_records", []) else ""}
+
     {collateral_form_html}
 
     {audit_html}
@@ -1058,9 +1069,24 @@ class LendingAppHandler(BaseHTTPRequestHandler):
             self.send_header("Location", "/login")
             self.send_header("Set-Cookie", "session_role=; Path=/; Max-Age=0")
             self.end_headers()
+        elif parsed.path == "/api/headroom/failures":
+            failures = getattr(self.model, "headroom_failures", [])
+            quarantined = getattr(self.model, "quarantined_records", [])
+            self._send_json({
+                "headroom_breaches": len(failures),
+                "failures": failures,
+                "quarantined_count": len(quarantined),
+                "quarantined_records": quarantined,
+                "reval_status": getattr(self.model, "reval_status", "IDLE"),
+                "headroom_calc_status": getattr(self.model, "headroom_calc_status", "IDLE"),
+                "core_data_clean": getattr(self.model, "core_data_clean", True),
+                "audit_log_count": len(self.model.audit_log),
+            }, status=200)
         elif parsed.path == "/api/state":
             state = self.model.get_state()
             state["standard_refs"] = {"bian_domain": "CollateralAssetAdministration", "cdm_schedule": self.model.schedule.schedule_id, "actus_contract_type": "PAM"}
+            if getattr(self.model, "batch_sweep", None) is not None:
+                state["batch_sweep"] = self.model.batch_sweep
             self._send_json(state, status=200)
         elif parsed.path == "/external/collateral":
             ext = getattr(self.model, "external_collateral", None)
@@ -1420,6 +1446,9 @@ class LendingAppHandler(BaseHTTPRequestHandler):
             if action not in ("approve", "reject"):
                 self._send_json({"error": f"Invalid action: {action}"}, status=422)
                 return
+            if not str(params.get("resolution_note") or "").strip():
+                self._send_json({"error": "resolution_note is required"}, status=422)
+                return
             ok, msg = self.model.resolve_escalated_margin(role=role)
             self._send_json({"ok": ok, "message": msg, "margin_region_state": self.model.margin_region_state}, status=200 if ok else 409)
             return
@@ -1431,7 +1460,12 @@ class LendingAppHandler(BaseHTTPRequestHandler):
             max_ltv = Decimal(str(data.get("max_ltv_covenant", "0.75")))
             as_of = (self.headers.get("X-As-Of-Date") or "").strip()
             max_cap = Decimal("0.80") if as_of >= "2026-01-01" else (Decimal("0.90") if as_of.startswith("2019") else Decimal("1"))
-            if not app_id or notional < 1 or not (0 < max_ltv <= max_cap):
+            esg_raw = data.get("esg_score")
+            try:
+                esg_ok = as_of < "2026-01-01" or (esg_raw is not None and not isinstance(esg_raw, bool) and 50 <= float(esg_raw) <= 100)
+            except (TypeError, ValueError):
+                esg_ok = False
+            if not app_id or notional < 1 or not (0 < max_ltv <= max_cap) or not esg_ok:
                 self._send_json({"error": "Invalid facility onboarding parameters"}, status=422)
                 return
             asset = None
@@ -1480,7 +1514,12 @@ class LendingAppHandler(BaseHTTPRequestHandler):
                 req_amt = -1.0
             as_of = (self.headers.get("X-As-Of-Date") or "").strip()
             tax_missing = as_of >= "2026-01-01" and not str(params.get("tax_id") or "").strip()
-            if not app_id or req_amt < 1.0 or tax_missing:
+            esg_raw = params.get("esg_score")
+            try:
+                esg_ok = as_of < "2026-01-01" or (esg_raw is not None and not isinstance(esg_raw, bool) and 50 <= float(esg_raw) <= 100)
+            except (TypeError, ValueError):
+                esg_ok = False
+            if not app_id or req_amt < 1.0 or tax_missing or not esg_ok:
                 self._send_json({"error": "Invalid bureau check payload"}, status=422)
                 return
             jobs = getattr(self.model, "bureau_jobs", {})
@@ -1494,10 +1533,95 @@ class LendingAppHandler(BaseHTTPRequestHandler):
             self._send_json({"job_id": jid, "status": "PENDING"}, status=202)
             return
 
+        elif parsed.path == "/external/product-feed":
+            data, _ = self._parse_body(preserve_types=True)
+            staged, quarantined = [], []
+            for rec in (data.get("records") or []):
+                fid = str(rec.get("facility_id") or "").strip() if isinstance(rec, dict) else ""
+                try:
+                    u_delta = float(rec.get("utilization_delta", -1))
+                    m_factor = float(rec.get("collateral_market_factor", 0))
+                    valid = bool(fid) and u_delta >= 0 and 0 < m_factor <= 2.0
+                except (TypeError, ValueError):
+                    valid = False
+                (staged if valid else quarantined).append(rec)
+            self.model.product_feed_staged = staged
+            self.model.quarantined_records = quarantined
+            self.model.simulate_reval_infra_fail = bool(data.get("simulate_infra_failure"))
+            self.model.reval_status = "IDLE"
+            self.model.headroom_calc_status = "IDLE"
+            self.model.headroom_failures = []
+            self.model.core_data_clean = True
+            self.model._record_audit("EXTERNAL_FEED", "INGEST_PRODUCT_FEED", f"Staged {len(staged)} records, quarantined {len(quarantined)}")
+            self._send_json({"staged": len(staged), "quarantined": len(quarantined)}, status=200)
+            return
+
+        elif parsed.path == "/batch/collateral-reval":
+            if getattr(self.model, "simulate_reval_infra_fail", False):
+                self.model.reval_status = "FAILED"
+                self.model.reval_effective_limit = None
+                self.model.core_data_clean = True
+                self.model._record_audit("BATCH_1", "COLLATERAL_REVAL_FAILED", "Infra failure rolled back cleanly")
+                self._send_json({"error": "Batch collateral revaluation infrastructure failure (rolled back)"}, status=503)
+                return
+            as_of = (self.headers.get("X-As-Of-Date") or "").strip()
+            thresh = Decimal("0.80") if as_of >= "2026-01-01" else (Decimal("0.90") if as_of.startswith("2019") else Decimal("0.75"))
+            staged = getattr(self.model, "product_feed_staged", [])
+            factor = Decimal(str(staged[-1]["collateral_market_factor"])) if staged else Decimal("1.0")
+            u_delta = Decimal(str(sum(float(r["utilization_delta"]) for r in staged)))
+            net_val = Decimal(str(self.model.evaluate_gate().net_collateral_value)) * factor
+            self.model.reval_effective_limit = (net_val * thresh).quantize(Decimal("0.01"))
+            self.model.staged_utilization_delta = u_delta
+            self.model.reval_status = "COMPLETED"
+            self.model._record_audit("BATCH_1", "COLLATERAL_REVAL_OK", f"Effective limit ${self.model.reval_effective_limit}")
+            self._send_json({"status": "COMPLETED", "effective_limit": str(self.model.reval_effective_limit)}, status=200)
+            return
+
+        elif parsed.path == "/batch/headroom-calc":
+            if getattr(self.model, "reval_status", "IDLE") != "COMPLETED":
+                self.model.headroom_calc_status = "BLOCKED_DEPENDENCY"
+                self.model.core_data_clean = True
+                self.model._record_audit("BATCH_2", "HEADROOM_BLOCKED", "Upstream Batch 1 FAILED/incomplete")
+                self._send_json({"error": "Upstream Batch 1 (collateral-reval) has not completed"}, status=409)
+                return
+            eff_limit = self.model.reval_effective_limit
+            drawn = self.model.loan_state.nominal_value if (self.model.is_drawn and self.model.loan_state) else Decimal("0.00")
+            total_util = drawn + getattr(self.model, "staged_utilization_delta", Decimal("0.00"))
+            headroom = (eff_limit - total_util).quantize(Decimal("0.01"))
+            failures = []
+            if headroom < Decimal("0.00"):
+                failures.append({"facility_id": "CR-001", "status": "HEADROOM_BREACH", "shortfall": f"{abs(headroom):.2f}"})
+            self.model.headroom_failures = failures
+            self.model.headroom_calc_status = "COMPLETED"
+            self.model._record_audit("BATCH_2", "HEADROOM_CALC_OK", f"Headroom ${headroom}, breaches={len(failures)}")
+            self._send_json({"status": "COMPLETED", "headroom": str(headroom), "headroom_breaches": len(failures)}, status=200)
+            return
+
+        elif parsed.path == "/batch/covenant-sweep":
+            as_of = (self.headers.get("X-As-Of-Date") or "").strip()
+            thresh = Decimal("0.80") if as_of >= "2026-01-01" else (Decimal("0.90") if as_of.startswith("2019") else Decimal("0.75"))
+            ltv = self.model.evaluate_gate().current_ltv
+            breaches = 1 if ltv > thresh else 0
+            res = {"swept": True, "covenant_breaches": breaches, "max_ltv_threshold": f"{thresh:.2f}"}
+            self.model.batch_sweep = res
+            self.model._record_audit("BATCH_SWEEP", "COVENANT_SWEEP", f"breaches={breaches}, threshold={thresh:.2f}")
+            self._send_json(res, status=200)
+            return
+
         elif parsed.path == "/reset":
             self.model.reset()
             self.model.external_collateral = None
             self.model.bureau_jobs = {}
+            self.model.batch_sweep = None
+            self.model.product_feed_staged = []
+            self.model.quarantined_records = []
+            self.model.simulate_reval_infra_fail = False
+            self.model.reval_status = "IDLE"
+            self.model.headroom_calc_status = "IDLE"
+            self.model.headroom_failures = []
+            self.model.reval_effective_limit = None
+            self.model.staged_utilization_delta = Decimal("0.00")
+            self.model.core_data_clean = True
             referer = self.headers.get("Referer", "")
             redirect_target = "/dashboard" if "/dashboard" in referer else "/"
             self.send_response(303)

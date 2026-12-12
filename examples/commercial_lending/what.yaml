@@ -124,6 +124,15 @@ nodes:
     invalid: "invalid_op"
     on_fail: {expect_status: 422}
 
+  - id: Rule_ValuationResolveNoteRequired
+    type: Rule
+    field: resolution_note
+    op: non_empty
+    on_fail: {expect_status: 422}
+
+  - id: Req_ValuationResolvePremature409
+    type: Requirement
+
   - id: Rule_CollateralAuthActionEnum
     type: Rule
     field: action
@@ -131,6 +140,15 @@ nodes:
     allowed: ["approve", "reject"]
     invalid: "invalid_op"
     on_fail: {expect_status: 422}
+
+  - id: Rule_ValuationResolveNoteRequired
+    type: Rule
+    field: resolution_note
+    op: non_empty
+    on_fail: {expect_status: 422}
+
+  - id: Req_ValuationResolvePremature409
+    type: Requirement
 
   - id: Rule_CollateralProposeAssetClass
     type: Rule
@@ -178,6 +196,15 @@ nodes:
     allowed: ["approve", "reject"]
     invalid: "invalid_op"
     on_fail: {expect_status: 422}
+
+  - id: Rule_ValuationResolveNoteRequired
+    type: Rule
+    field: resolution_note
+    op: non_empty
+    on_fail: {expect_status: 422}
+
+  - id: Req_ValuationResolvePremature409
+    type: Requirement
 
   - id: Rule_UiCollateralMaturityMin
     type: Rule
@@ -241,6 +268,15 @@ nodes:
     allowed: ["approve", "reject"]
     invalid: "invalid_op"
     on_fail: {expect_status: 422}
+
+  - id: Rule_ValuationResolveNoteRequired
+    type: Rule
+    field: resolution_note
+    op: non_empty
+    on_fail: {expect_status: 422}
+
+  - id: Req_ValuationResolvePremature409
+    type: Requirement
 
   - id: Rule_DrawdownRejectReasonRequired
     type: Rule
@@ -459,7 +495,7 @@ bindings:
         collateral.total_net_value: "2940000.00"
 
   - what_id: Req_ValuationRetryAndEscalateResolve
-    how_targets: ["How_ApiShock", "How_ApiValuationRetry", "How_ApiValuationRetrySecond", "How_ApiStateEscalated"]
+    how_targets: ["How_ApiDrawdown", "How_ApiShock", "How_ApiValuationRetry", "How_ApiValuationRetrySecond", "How_ApiStateEscalated"]
     channel: api
     policy: any_how
     invariant:
@@ -469,9 +505,12 @@ bindings:
         valuation_retries: 2
 
   - what_id: Req_ValuationResolve
-    how_targets: ["How_ApiShock", "How_ApiValuationRetry", "How_ApiValuationRetrySecond", "How_ApiValuationResolve"]
+    how_targets: ["How_ApiDrawdown", "How_ApiShock", "How_ApiValuationRetry", "How_ApiValuationRetrySecond", "How_ApiValuationResolve"]
     channel: api
     policy: any_how
+    inputs:
+      action: "approve"
+      resolution_note: "Verified independent appraisal"
     invariant:
       expect_status: 200
 
@@ -719,11 +758,29 @@ bindings:
       expect_status: 200
 
   - what_id: Rule_ValuationResolveActionEnum
-    how_targets: ["How_ApiShock", "How_ApiValuationRetry", "How_ApiValuationRetrySecond", "How_ApiValuationResolve"]
+    how_targets: ["How_ApiDrawdown", "How_ApiShock", "How_ApiValuationRetry", "How_ApiValuationRetrySecond", "How_ApiValuationResolve"]
+    channel: api
+    policy: any_how
+    inputs:
+      action: "approve"
+      resolution_note: "Verified independent appraisal"
+    invariant:
+      expect_status: 200
+  - what_id: Rule_ValuationResolveNoteRequired
+    how_targets: ["How_ApiDrawdown", "How_ApiShock", "How_ApiValuationRetry", "How_ApiValuationRetrySecond", "How_ApiValuationResolve"]
+    channel: api
+    policy: any_how
+    inputs:
+      action: "approve"
+      resolution_note: "Verified independent appraisal"
+    invariant:
+      expect_status: 200
+  - what_id: Req_ValuationResolvePremature409
+    how_targets: ["How_ApiValuationResolve_Premature_409"]
     channel: api
     policy: any_how
     invariant:
-      expect_status: 200
+      expect_status: 409
 
   - what_id: Rule_DrawdownRejectReasonRequired
     how_targets: ["Role_Maker", "How_ApiDrawdownPropose", "How_ApiDrawdownReject"]
