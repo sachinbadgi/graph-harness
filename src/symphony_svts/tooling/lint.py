@@ -44,7 +44,7 @@ def _check_matrices(seen: Dict[str, Dict[str, Any]], edges: List[Any], bindings:
 
 def lint_spec_directory(directory: str, pattern: str = "**/*.yaml", strict_completeness: bool = False) -> List[str]:
     """Detects conflicting node definitions and matrix completeness gaps across modular story YAML files."""
-    seen, sources, edges, bindings, lifecycles, errors = {}, {}, [], [], [], []
+    seen, sources, edges, bindings, lifecycles, errors, when_ids = {}, {}, [], [], [], [], set()
     treg, loaded_plugins = TypeRegistry(), set()
     if (Path(__file__).resolve().parents[3] / "standards" / "fibo").is_dir():
         load_plugins(("symphony_svts.finance.fibo:register_finance_plugin",), type_reg=treg, trusted_prefixes=("symphony_svts.",))
@@ -60,7 +60,11 @@ def lint_spec_directory(directory: str, pattern: str = "**/*.yaml", strict_compl
         bindings.extend((path, b) for b in spec.bindings)
         if raw.get("lifecycle"):
             lifecycles.append(raw["lifecycle"])
+        if spec.temporal_baselines:
+            when_ids.update(spec.temporal_baselines.keys())
         for n in spec.nodes:
+            if n.get("type") in {"Epoch", "Baseline", "Cutover", "EffectiveWindow"}:
+                when_ids.add(n["id"])
             nid = n["id"]
             if nid not in seen:
                 seen[nid] = dict(n)
@@ -83,6 +87,8 @@ def lint_spec_directory(directory: str, pattern: str = "**/*.yaml", strict_compl
             errors.extend(err for hook in treg.lint_hooks if (err := hook(n, path)))
     errors.extend(f"{p}: Dangling edge {e.get('source')} -> {e.get('target')}" for p, e in edges if e.get("source") not in seen or e.get("target") not in seen)
     errors.extend(f"{p}: Dangling binding {b.what_id} -> {b.how_targets}" for p, b in bindings if b.what_id not in seen or any(t not in seen for t in b.how_targets))
+    errors.extend(f"{sources[nid]}: Unknown when_id '{n['when_id']}' on '{nid}'" for nid, n in seen.items() if n.get("when_id") and n["when_id"] not in when_ids)
+    errors.extend(f"{p}: Unknown when_id '{b.when_id}' on binding '{b.what_id}'" for p, b in bindings if b.when_id and b.when_id not in when_ids)
     errors.extend(_check_matrices(seen, edges, bindings, lifecycles, strict_completeness=strict_completeness))
     return errors
 

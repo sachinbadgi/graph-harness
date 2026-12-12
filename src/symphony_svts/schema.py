@@ -49,6 +49,8 @@ class BindingModel(BaseModel):
     policy: Literal["any_how", "all_variants"] = "any_how"
     invariant: Optional[Dict[str, Any]] = None
     inputs: Optional[Dict[str, Any]] = None
+    when_id: Optional[str] = None
+    effective_window: Optional[List[str]] = None
 
 
 class DomainSpec(BaseModel):
@@ -66,6 +68,7 @@ class DomainSpec(BaseModel):
     max_skeletons: Optional[int] = None
     plugins: List[str] = Field(default_factory=list)
     params: Dict[str, Any] = Field(default_factory=dict)
+    temporal_baselines: Optional[Dict[str, Dict[str, Any]]] = None
 
     @field_validator("nodes", mode="before")
     @classmethod
@@ -100,12 +103,14 @@ def merge_specs(*specs: DomainSpec, domain: str = "Domain", strict: bool = False
     max_skeletons: Optional[int] = None
     edge_costs: Dict[str, float] = {}
     plugins: List[str] = []; params: Dict[str, Any] = {}
+    temporal_baselines: Dict[str, Dict[str, Any]] = {}
     for spec in specs:
         if "base_url" in spec.model_fields_set and spec.base_url: base_url = spec.base_url
         reset_endpoint, sod_config, lifecycle = spec.reset_endpoint or reset_endpoint, spec.sod_config or sod_config, spec.lifecycle or lifecycle
         if spec.max_skeletons is not None: max_skeletons = spec.max_skeletons
         if spec.edge_costs: edge_costs.update(spec.edge_costs)
         if spec.params: params.update(spec.params)
+        if spec.temporal_baselines: temporal_baselines.update(spec.temporal_baselines)
         plugins.extend(p for p in spec.plugins if p not in plugins); bindings.extend(spec.bindings)
         for n in spec.nodes:
             nid, existing = n["id"], nodes_by_id.get(n["id"])
@@ -116,7 +121,7 @@ def merge_specs(*specs: DomainSpec, domain: str = "Domain", strict: bool = False
                 nodes_by_id[nid] = {**existing, **n}
         edges.extend(spec.edges)
     if strict and conflicts: raise ValueError("; ".join(conflicts))
-    return DomainSpec(domain=domain, base_url=base_url, reset_endpoint=reset_endpoint, sod_config=sod_config, lifecycle=lifecycle, max_skeletons=max_skeletons, edge_costs=edge_costs or None, plugins=plugins, params=params, nodes=list(nodes_by_id.values()), edges=edges, bindings=bindings)
+    return DomainSpec(domain=domain, base_url=base_url, reset_endpoint=reset_endpoint, sod_config=sod_config, lifecycle=lifecycle, max_skeletons=max_skeletons, edge_costs=edge_costs or None, plugins=plugins, params=params, temporal_baselines=temporal_baselines or None, nodes=list(nodes_by_id.values()), edges=edges, bindings=bindings)
 
 
 def validate_nodes(nodes: List[Dict[str, Any]]) -> None:

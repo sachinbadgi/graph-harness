@@ -4,75 +4,23 @@
       "description": "Many-to-many binding connecting a What requirement/rule to How execution targets.",
       "properties": {
         "what_id": {
-          "type": "string",
-          "enum": [
-            "CorporateLoan",
-            "DisbursedLoanActive",
-            "LoanDisbursementGate",
-            "Req_CockpitAndLogout",
-            "Req_CollateralCancel",
-            "Req_CollateralCreateValid",
-            "Req_CollateralDualControl",
-            "Req_DrawdownCancel",
-            "Req_DrawdownDualControl",
-            "Req_DrawdownShockRepay",
-            "Req_OpenApiAndState",
-            "Req_ReleaseDualControl",
-            "Req_UiDrawdownCancel",
-            "Req_UiDrawdownDualControl",
-            "Req_ValuationResolve",
-            "Req_ValuationRetryAndEscalateResolve",
-            "Rule_BlockedReleaseOnLtvBreach",
-            "Rule_CollateralRejectIneligible",
-            "Rule_DrawdownRejected",
-            "Rule_ReleasePendingBlocked",
-            "Rule_UiDrawdownAndCure"
-          ]
+          "title": "What Id",
+          "type": "string"
         },
         "how_targets": {
-          "type": "array",
           "items": {
-            "type": "string",
-            "enum": [
-              "How_ApiCollateralAuthorize",
-              "How_ApiCollateralCancel",
-              "How_ApiCollateralCreate",
-              "How_ApiCollateralPropose",
-              "How_ApiDrawdown",
-              "How_ApiDrawdownAuthorize",
-              "How_ApiDrawdownCancel",
-              "How_ApiDrawdownPropose",
-              "How_ApiDrawdownReject",
-              "How_ApiOpenApi",
-              "How_ApiReleaseAuthorize",
-              "How_ApiReleaseAuthorize_PENDING_APPROVAL_Blocked",
-              "How_ApiReleasePropose",
-              "How_ApiRepay",
-              "How_ApiShock",
-              "How_ApiState",
-              "How_ApiStateAfterCollateral",
-              "How_ApiStateEscalated",
-              "How_ApiValuationResolve",
-              "How_ApiValuationRetry",
-              "How_ApiValuationRetrySecond",
-              "How_Cockpit",
-              "How_CockpitCured",
-              "How_Logout",
-              "How_UiDrawdownAuthorize",
-              "How_UiDrawdownCancel",
-              "How_UiDrawdownPropose",
-              "Role_Anonymous",
-              "Role_Checker",
-              "Role_Maker"
-            ]
-          }
+            "type": "string"
+          },
+          "title": "How Targets",
+          "type": "array"
         },
         "channel": {
           "default": "api",
           "enum": [
             "ui",
             "api",
-            "hybrid"
+            "hybrid",
+            "code"
           ],
           "title": "Channel",
           "type": "string"
@@ -111,6 +59,33 @@
           ],
           "default": null,
           "title": "Inputs"
+        },
+        "when_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "When Id"
+        },
+        "effective_window": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Effective Window"
         }
       },
       "required": [
@@ -160,20 +135,28 @@
             "enum": [
               "AlertBarrier",
               "ApiEndpointState",
+              "ArchModule",
               "AsyncQueueState",
               "AuthSessionState",
               "BatchJobState",
               "BusinessEntity",
+              "ContractEvent",
               "ContractState",
+              "ControlRecord",
               "ConvergenceGate",
+              "DesignPatternCheck",
+              "EligibilityRule",
               "Endpoint",
               "ExternalService",
               "ModalState",
+              "ReferenceData",
               "Requirement",
               "Role",
               "Rule",
               "ScreenState",
               "ServiceDomain",
+              "StructuralBudget",
+              "TechStackGuard",
               "ViewState"
             ]
           }
@@ -191,122 +174,17 @@
         ],
         "properties": {
           "source": {
-            "type": "string",
-            "enum": [
-              "CorporateLoan",
-              "DisbursedLoanActive",
-              "How_ApiCollateralAuthorize",
-              "How_ApiCollateralCancel",
-              "How_ApiCollateralCreate",
-              "How_ApiCollateralPropose",
-              "How_ApiDrawdown",
-              "How_ApiDrawdownAuthorize",
-              "How_ApiDrawdownCancel",
-              "How_ApiDrawdownPropose",
-              "How_ApiDrawdownReject",
-              "How_ApiOpenApi",
-              "How_ApiReleaseAuthorize",
-              "How_ApiReleaseAuthorize_PENDING_APPROVAL_Blocked",
-              "How_ApiReleasePropose",
-              "How_ApiRepay",
-              "How_ApiShock",
-              "How_ApiState",
-              "How_ApiStateAfterCollateral",
-              "How_ApiStateEscalated",
-              "How_ApiValuationResolve",
-              "How_ApiValuationRetry",
-              "How_ApiValuationRetrySecond",
-              "How_Cockpit",
-              "How_CockpitCured",
-              "How_Logout",
-              "How_UiDrawdownAuthorize",
-              "How_UiDrawdownCancel",
-              "How_UiDrawdownPropose",
-              "LoanDisbursementGate",
-              "Req_CockpitAndLogout",
-              "Req_CollateralCancel",
-              "Req_CollateralCreateValid",
-              "Req_CollateralDualControl",
-              "Req_DrawdownCancel",
-              "Req_DrawdownDualControl",
-              "Req_DrawdownShockRepay",
-              "Req_OpenApiAndState",
-              "Req_ReleaseDualControl",
-              "Req_UiDrawdownCancel",
-              "Req_UiDrawdownDualControl",
-              "Req_ValuationResolve",
-              "Req_ValuationRetryAndEscalateResolve",
-              "Role_Anonymous",
-              "Role_Checker",
-              "Role_Maker",
-              "Rule_BlockedReleaseOnLtvBreach",
-              "Rule_CollateralRejectIneligible",
-              "Rule_DrawdownRejected",
-              "Rule_ReleasePendingBlocked",
-              "Rule_UiDrawdownAndCure"
-            ]
+            "type": "string"
           },
           "target": {
-            "type": "string",
-            "enum": [
-              "CorporateLoan",
-              "DisbursedLoanActive",
-              "How_ApiCollateralAuthorize",
-              "How_ApiCollateralCancel",
-              "How_ApiCollateralCreate",
-              "How_ApiCollateralPropose",
-              "How_ApiDrawdown",
-              "How_ApiDrawdownAuthorize",
-              "How_ApiDrawdownCancel",
-              "How_ApiDrawdownPropose",
-              "How_ApiDrawdownReject",
-              "How_ApiOpenApi",
-              "How_ApiReleaseAuthorize",
-              "How_ApiReleaseAuthorize_PENDING_APPROVAL_Blocked",
-              "How_ApiReleasePropose",
-              "How_ApiRepay",
-              "How_ApiShock",
-              "How_ApiState",
-              "How_ApiStateAfterCollateral",
-              "How_ApiStateEscalated",
-              "How_ApiValuationResolve",
-              "How_ApiValuationRetry",
-              "How_ApiValuationRetrySecond",
-              "How_Cockpit",
-              "How_CockpitCured",
-              "How_Logout",
-              "How_UiDrawdownAuthorize",
-              "How_UiDrawdownCancel",
-              "How_UiDrawdownPropose",
-              "LoanDisbursementGate",
-              "Req_CockpitAndLogout",
-              "Req_CollateralCancel",
-              "Req_CollateralCreateValid",
-              "Req_CollateralDualControl",
-              "Req_DrawdownCancel",
-              "Req_DrawdownDualControl",
-              "Req_DrawdownShockRepay",
-              "Req_OpenApiAndState",
-              "Req_ReleaseDualControl",
-              "Req_UiDrawdownCancel",
-              "Req_UiDrawdownDualControl",
-              "Req_ValuationResolve",
-              "Req_ValuationRetryAndEscalateResolve",
-              "Role_Anonymous",
-              "Role_Checker",
-              "Role_Maker",
-              "Rule_BlockedReleaseOnLtvBreach",
-              "Rule_CollateralRejectIneligible",
-              "Rule_DrawdownRejected",
-              "Rule_ReleasePendingBlocked",
-              "Rule_UiDrawdownAndCure"
-            ]
+            "type": "string"
           },
           "relation": {
             "type": "string",
             "enum": [
               "BLOCKED_BY",
               "CALLS_API",
+              "CONTRASTS_WITH",
               "ENFORCES",
               "REQUIRES",
               "TRANSITIONS_TO"
@@ -364,6 +242,46 @@
       ],
       "default": null,
       "title": "Lifecycle"
+    },
+    "max_skeletons": {
+      "anyOf": [
+        {
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Max Skeletons"
+    },
+    "plugins": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Plugins",
+      "type": "array"
+    },
+    "params": {
+      "additionalProperties": true,
+      "title": "Params",
+      "type": "object"
+    },
+    "temporal_baselines": {
+      "anyOf": [
+        {
+          "additionalProperties": {
+            "additionalProperties": true,
+            "type": "object"
+          },
+          "type": "object"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Temporal Baselines"
     }
   },
   "required": [

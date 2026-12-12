@@ -240,8 +240,12 @@ def verify_state_observability(
     nodes: List[Dict[str, Any]], edges: List[Dict[str, Any]],
     ui_types: Tuple[str, ...] = ("ViewState", "Screen", "Role", "Actor"),
     api_types: Tuple[str, ...] = ("Endpoint", "ApiEndpointState"),
+    epoch_id: Optional[str] = None,
 ) -> Dict[str, Any]:
     """SVTS Spec v2.4 Chow's FSM Output Law: Enforces non-empty lambda(q, a)."""
+    if epoch_id is not None:
+        nodes = [n for n in nodes if n.get("when_id") in (None, epoch_id)]
+        edges = [e for e in edges if e.get("when_id") in (None, epoch_id)]
     nmap = {n["id"]: {**n.get("properties", {}), **n} for n in nodes}
     ui_edges = [e for e in edges if nmap.get(e.get("source"), {}).get("type") in ui_types]
     silent = []

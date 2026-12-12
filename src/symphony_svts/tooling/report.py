@@ -89,6 +89,9 @@ def compute_dual_coverage(spec: DomainSpec, skeletons: List[TopologySkeleton], o
     b_cov = sum(1 for n in con_whats if len({bool((b.invariant or {}).get("expect_status", 200) < 400) for b in spec.bindings if b.what_id == n["id"]}) >= 2 or ((n.get("oracle") or n.get("on_fail")) and any((b.invariant or {}).get("expect_status", 200) < 400 for b in spec.bindings if b.what_id == n["id"])))
     ext_nodes = [n["id"] for n in spec.nodes if n.get("type") == "ExternalService" and n.get("expect_resilience")]
     ext_cov = sum(1 for eid in ext_nodes if any(eid in s.path and ((s.answer_set.get("invariant") or {}).get("expect_status", 200) >= 500 or any((c.get("invariant") or {}).get("expect_status", 200) >= 500 for c in s.answer_set.get("what_cases", []))) for s in skeletons))
+    tb = spec.temporal_baselines or {}
+    cov_epochs = {c["when_id"] for s in skeletons for c in (s.answer_set.get("what_cases") or []) if c.get("when_id")} | {n["when_id"] for s in skeletons for n in s.step_nodes if n.get("when_id")}
+    t_gaps = sorted(set(tb) - cov_epochs)
     res: Dict[str, Any] = {
         "what_nodes": g_what.number_of_nodes(), "unbound_whats": find_unbound_whats(g_what, spec.bindings), "unbound_hows": sorted(n for n, d in g_how.nodes(data=True) if d.get("type") != "Role" and n not in {t for b in spec.bindings for t in b.how_targets}),
         "binding_satisfaction": (n_b - len(unsat)) / n_b if n_b else 1.0, "unsatisfied_bindings": unsat,
@@ -96,7 +99,8 @@ def compute_dual_coverage(spec: DomainSpec, skeletons: List[TopologySkeleton], o
         "ui_edge_coverage": len(cov_edges & ui_edges) / len(ui_edges) if ui_edges else 1.0, "ui_depth_coverage": ui_cov / ui_tot if ui_tot else 1.0, "all_variants_bindings": sum(1 for b in spec.bindings if b.policy == "all_variants"),
         "rbac_matrix_coverage": len(rbac_cov) / n_r if n_r else 1.0, "rbac_gaps": sorted(rbac_pairs - rbac_cov), "auth_matrix_coverage": len(auth_cov) / len(auth_pairs) if auth_pairs else 1.0, "auth_gaps": sorted(auth_pairs - auth_cov),
         "state_matrix_coverage": len(lc_cov) / len(lc_pairs) if lc_pairs else 1.0, "state_gaps": sorted(lc_pairs - lc_cov), "sod_matrix_coverage": sod_ok / len(ap_skels) if (spec.sod_config and ap_skels) else 1.0,
-        "boundary_coverage": b_cov / len(con_whats) if con_whats else 1.0, "resilience_coverage": ext_cov / len(ext_nodes) if ext_nodes else 1.0, "todo_items": collect_po_todos(spec, spec_dir=spec_dir),
+        "boundary_coverage": b_cov / len(con_whats) if con_whats else 1.0, "resilience_coverage": ext_cov / len(ext_nodes) if ext_nodes else 1.0,
+        "temporal_matrix_coverage": (len(tb) - len(t_gaps)) / len(tb) if tb else 1.0, "temporal_gaps": t_gaps, "todo_items": collect_po_todos(spec, spec_dir=spec_dir),
     }
     if openapi is not None:
         sg = detect_schema_boundary_gaps(spec, openapi); tot = sg["total_contract_checks"]

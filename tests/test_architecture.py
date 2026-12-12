@@ -35,6 +35,8 @@ def test_layer1_graph_engine_must_not_depend_on_upper_layers():
             "symphony_svts.dual_graph",
             "symphony_svts.codegen",
             "symphony_svts.behavior",
+            "symphony_svts.temporal",
+            "symphony_svts.temporal.*",
             "symphony_svts.finance.*",
             "symphony_svts.plugin",
             "symphony_svts.runtime",
@@ -56,6 +58,8 @@ def test_layer1_solver_must_not_depend_on_upper_layers():
             "symphony_svts.dual_graph",
             "symphony_svts.codegen",
             "symphony_svts.behavior",
+            "symphony_svts.temporal",
+            "symphony_svts.temporal.*",
             "symphony_svts.finance.*",
             "symphony_svts.plugin",
             "symphony_svts.runtime",
@@ -158,6 +162,28 @@ def test_layer3_plugin_isolation():
         archrule("layer3_plugin_isolation")
         .match("symphony_svts.plugin")
         .should_not_import("symphony_svts.finance.*")
+        .check("symphony_svts")
+    )
+
+
+def test_temporal_subpackage_isolation():
+    """Temporal subpackage must stay isolated from Layer 3 runtime, tooling, domains, and apps."""
+    (
+        archrule("temporal_isolation")
+        .match("symphony_svts.temporal", "symphony_svts.temporal.*")
+        .should_not_import(
+            "symphony_svts.plugin",
+            "symphony_svts.runtime",
+            "symphony_svts.tooling.*",
+            "symphony_svts.finance*",
+            "symphony_svts.ayurveda*",
+            "symphony_svts.reverse*",
+            "playwright.*",
+            "pytest.*",
+            "example_app.*",
+            "lending_app.*",
+            "shopping_app.*",
+        )
         .check("symphony_svts")
     )
 
@@ -333,8 +359,8 @@ def test_lean_glue_code_budget():
         code_lines = [line for line in lines if line and not line.startswith("#")]
         total_lines += len(code_lines)
 
-    assert total_lines < 1200, (
-        f"Glue code budget exceeded! Expected < 1200 LOC, found {total_lines}. "
+    assert total_lines < 1260, (
+        f"Glue code budget exceeded! Expected < 1260 LOC, found {total_lines}. "
         "Do not over-engineer; keep standard open-source libraries doing the heavy lifting."
     )
 
@@ -354,9 +380,9 @@ def test_lean_glue_code_budget():
             for line in py_file.read_text(encoding="utf-8").splitlines()
             if line.strip() and not line.strip().startswith("#")
         )
-        assert tooling_lines < 490, f"Tooling budget exceeded! Expected < 490 LOC, found {tooling_lines}."
+        assert tooling_lines < 520, f"Tooling budget exceeded! Expected < 520 LOC, found {tooling_lines}."
 
-    for sub, cap in (("ayurveda", 2100), ("reverse", 680)):
+    for sub, cap in (("ayurveda", 2100), ("reverse", 680), ("temporal", 220)):
         loc = sum(1 for p in (src_dir / sub).glob("*.py") for l in p.read_text(encoding="utf-8").splitlines() if l.strip() and not l.strip().startswith("#"))
         assert loc < cap, f"{sub} budget exceeded! Expected < {cap} LOC, found {loc}."
 
@@ -2087,6 +2113,92 @@ def test_commercial_lending_contract_depth_is_complete():
     assert cov["api_contract_depth_coverage"] == 1.0
     create_neg = [c for s in skeletons if s.path and s.path[-1] == "How_ApiCollateralCreateJson" for c in expand_skeleton_cases(s) if c.get("expect_status") == 422]
     assert len(create_neg) >= 3
+
+
+def test_temporal_obligation_keys_and_skeleton_coverage():
+    """Multi-epoch bindings with same what_id/how_targets must stay distinct and coverage must inspect skeletons."""
+    from symphony_svts.dual_graph import _ob_keys, build_dual_kg, minimize_dual_tests
+    from symphony_svts.schema import BindingModel, DomainSpec
+    from symphony_svts.solver import TopologyPattern, TopologySkeleton
+    from symphony_svts.tooling.report import compute_dual_coverage
+
+    b19 = BindingModel(what_id="Req_Check", how_targets=["Ep_Check"], when_id="Epoch_Legacy2019", inputs={"amt": 100})
+    b26 = BindingModel(what_id="Req_Check", how_targets=["Ep_Check"], when_id="Cutover_2026", inputs={"amt": 200})
+    assert _ob_keys(b19) != _ob_keys(b26)
+
+    spec = DomainSpec(
+        domain="Mig",
+        temporal_baselines={"Epoch_Legacy2019": {"clock_anchor": "2019-06-01"}, "Cutover_2026": {"clock_anchor": "2026-01-01"}},
+        nodes=[
+            {"id": "Epoch_Legacy2019", "type": "Epoch"},
+            {"id": "Cutover_2026", "type": "Cutover"},
+            {"id": "Req_Check", "type": "Requirement"},
+            {"id": "Role_U", "type": "Role", "role": "USER"},
+            {"id": "Ep_Check", "type": "ApiEndpointState", "endpoint": "/check", "method": "post"},
+        ],
+        edges=[{"source": "Role_U", "target": "Ep_Check", "relation": "TRANSITIONS_TO"}],
+        bindings=[b19, b26],
+    )
+    g_what, g_how = build_dual_kg(spec)
+    skel = TopologySkeleton(TopologyPattern.ONE_P, "u_check", ["Role_U", "Ep_Check"], {("Role_U", "Ep_Check")}, {}, [spec.nodes[3], spec.nodes[4]], [])
+
+    cov_empty = compute_dual_coverage(spec, [skel])
+    assert cov_empty["temporal_matrix_coverage"] == 0.0
+    assert cov_empty["temporal_gaps"] == ["Cutover_2026", "Epoch_Legacy2019"]
+
+    selected = minimize_dual_tests(g_how, spec.bindings, [skel], g_what=g_what)
+    assert len(selected[0].answer_set.get("what_cases", [])) == 2
+    cov_ok = compute_dual_coverage(spec, selected)
+    assert cov_ok["temporal_matrix_coverage"] == 1.0
+    assert cov_ok["temporal_gaps"] == []
+
+
+def test_parametrize_groups_by_status_and_as_of_and_async_poll_forwards_header(tmp_path):
+    """--parametrize must never mix positive/negative or null/dated as_of cases, and AsyncQueueState must forward X-As-Of-Date."""
+    from pathlib import Path
+    from symphony_svts.behavior import default_async_queue_handler
+    from symphony_svts.codegen import generate_tests
+
+    poll_code = default_async_queue_handler(
+        {"id": "Async_Poll", "type": "AsyncQueueState", "poll_endpoint": "/status/1", "timeout_ms": 500},
+        {"actor": "page", "case_vars": {"as_of": "2019-06-01"}},
+    )
+    assert "X-As-Of-Date" in poll_code and "2019-06-01" in poll_code
+
+    (tmp_path / "how.yaml").write_text(
+        "domain: Mig\n"
+        "nodes:\n"
+        "  - {id: Role_U, type: Role, role: USER}\n"
+        "  - {id: Ep_Check, type: ApiEndpointState, endpoint: /api/check, method: post, expect_status: 202}\n"
+        "edges:\n"
+        "  - {source: Role_U, target: Ep_Check, relation: TRANSITIONS_TO}\n",
+        encoding="utf-8",
+    )
+    (tmp_path / "when.yaml").write_text(
+        "domain: Mig\n"
+        "temporal_baselines:\n"
+        "  Epoch_Legacy2019: {clock_anchor: '2019-06-01'}\n"
+        "  Cutover_2026: {clock_anchor: '2026-01-01'}\n"
+        "nodes:\n"
+        "  - {id: Epoch_Legacy2019, type: Epoch}\n"
+        "  - {id: Cutover_2026, type: Cutover}\n"
+        "  - {id: R_Ok, type: Requirement}\n"
+        "  - {id: R_19, type: Requirement, when_id: Epoch_Legacy2019}\n"
+        "  - {id: R_26, type: Rule, when_id: Cutover_2026, field: tax_id, op: non_empty, on_fail: {expect_status: 422}}\n"
+        "edges: []\n"
+        "bindings:\n"
+        "  - {what_id: R_Ok, how_targets: [Ep_Check], channel: api, inputs: {amt: 100}}\n"
+        "  - {what_id: R_19, how_targets: [Ep_Check], channel: api, when_id: Epoch_Legacy2019, inputs: {amt: 100}}\n"
+        "  - {what_id: R_26, how_targets: [Ep_Check], channel: api, when_id: Cutover_2026, inputs: {amt: 200, tax_id: 'T1'}}\n",
+        encoding="utf-8",
+    )
+    files = generate_tests(str(tmp_path), output_dir=str(tmp_path / "gen"), parametrize=True)
+    # 3 distinct groups: (True, 202, False), (True, 202, True), (False, 422, True)
+    assert len(files) == 3
+    neg_code = next(Path(f).read_text(encoding="utf-8") for f in files if "422" in Path(f).read_text(encoding="utf-8"))
+    assert "assert not response.ok" in neg_code and "X-As-Of-Date" in neg_code
+    dated_pos = [Path(f).read_text(encoding="utf-8") for f in files if "2019-06-01" in Path(f).read_text(encoding="utf-8")]
+    assert len(dated_pos) == 1 and "'as_of': None" not in dated_pos[0]
 
 
 

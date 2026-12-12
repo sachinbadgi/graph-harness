@@ -5,7 +5,6 @@ from dataclasses import dataclass
 import json
 from pathlib import Path
 import re
-import time
 from typing import Any, Dict, List, Optional, Tuple
 import uuid
 import warnings
@@ -131,12 +130,13 @@ def generate_rule_anchored_negatives(constraint: Dict[str, Any], oracle: Dict[st
     return [{"value": v, **{k: oracle[k] for k in ("expect_alert", "expect_status") if k in oracle}} for v in vals]
 
 
-def generate_dynamic_data(schema: Optional[Dict[str, str]] = None) -> Dict[str, Any]:
-    """Generates dynamic journey data parameterized by field types: uuid, token, timestamp, email."""
+def generate_dynamic_data(schema: Optional[Dict[str, str]] = None, clock_anchor: Optional[int] = None) -> Dict[str, Any]:
+    """Generates deterministic journey data parameterized by field types: uuid, token, timestamp, email."""
+    ts = clock_anchor if clock_anchor is not None else 1700000000
     if not schema:
         uid = uuid.uuid4().hex[:8]
-        return {"id": uid, "token": f"tok_{uid}", "timestamp": int(time.time())}
-    gen = {"uuid": lambda k: str(uuid.uuid4()), "token": lambda k: f"tok_{uuid.uuid4().hex[:8]}", "timestamp": lambda k: int(time.time()), "email": lambda k: f"user_{uuid.uuid4().hex[:6]}@example.com"}
+        return {"id": uid, "token": f"tok_{uid}", "timestamp": ts}
+    gen = {"uuid": lambda k: str(uuid.uuid4()), "token": lambda k: f"tok_{uuid.uuid4().hex[:8]}", "timestamp": lambda k: ts, "email": lambda k: f"user_{uuid.uuid4().hex[:6]}@example.com"}
     return {k: gen.get(t, lambda x: f"{x}_{uuid.uuid4().hex[:6]}")(k) for k, t in schema.items()}
 
 
@@ -202,12 +202,19 @@ def render_skeleton_test(skeleton: TopologySkeleton, reset_endpoint: Optional[st
     return _TEST_TEMPLATE.render(skeleton=skeleton, safe_name=re.sub(r"[^a-zA-Z0-9_]", "_", skeleton.name), steps=steps, barrier_code=barrier, marker=TOPOLOGY_MARKERS.get(skeleton.topology.value, skeleton.topology.value), reset_endpoint=reset_endpoint, seed_endpoints=seed_endpoints, extra_fixtures=extra_fixtures, multi_role=multi_role, needs_browser=needs_browser, api_only=api_only, local_stub=local_stub, has_capture=has_capture, teardowns=teardowns, has_body=has_body, base_url=base_url, needs_functools="functools." in body_blob, needs_threading="threading." in body_blob)
 
 
-def expand_skeleton_cases(skel: TopologySkeleton, coverage: str = "edge") -> List[Dict[str, Any]]:
+def expand_skeleton_cases(skel: TopologySkeleton, coverage: str = "edge", temporal_baselines: Optional[Dict[str, Dict[str, Any]]] = None) -> List[Dict[str, Any]]:
     """Expands a skeleton into cardinality, parameterized What, boundary/negative, and MCDC cases."""
     what_cases = skel.answer_set.get("what_cases") or []
     if what_cases:
         cases: List[Dict[str, Any]] = [
-            {"count": 1, "expect_ok": True, "inputs": wc["inputs"], "case_invariant": wc.get("invariant")}
+            {
+                "count": 1,
+                "expect_ok": True,
+                "inputs": wc.get("inputs"),
+                "case_invariant": wc.get("invariant"),
+                **({"when_id": wc["when_id"]} if wc.get("when_id") else {}),
+                **({"as_of": (temporal_baselines or {}).get(wc["when_id"], {}).get("clock_anchor")} if wc.get("when_id") and (temporal_baselines or {}).get(wc["when_id"], {}).get("clock_anchor") else {}),
+            }
             for wc in what_cases
         ]
     else:
@@ -221,14 +228,18 @@ def expand_skeleton_cases(skel: TopologySkeleton, coverage: str = "edge") -> Lis
             cases.extend({"count": 1, "expect_ok": True, "inputs": pw} for pw in synthesize_pairwise_cases(n["factors"]))
         if n.get("constraint") and ("min" in n["constraint"] or "max" in n["constraint"] or "boundary" in n["constraint"]):
             fld = n["constraint"].get("field")
+            as_of = (temporal_baselines or {}).get(n.get("when_id"), {}).get("clock_anchor")
+            w_extra = {**({"when_id": n["when_id"]} if n.get("when_id") else {}), **({"as_of": as_of} if as_of else {})}
             if coverage == "full":
-                cases.extend({"count": 1, "expect_ok": True, "boundary_value": v, **({"inputs": {fld: v}} if fld else {})} for v in generate_boundary_values(n["constraint"]))
+                cases.extend({"count": 1, "expect_ok": True, "boundary_value": v, **({"inputs": {fld: v}} if fld else {}), **w_extra} for v in generate_boundary_values(n["constraint"]))
             if n.get("oracle"):
                 drv = n.get("derived_from")
-                cases.extend({"count": 1, "expect_ok": False, "boundary_value": neg["value"], "case_invariant": {k: neg[k] for k in ("expect_alert", "expect_status") if k in neg}, **({"inputs": drv} if drv else ({"inputs": {fld: neg["value"]}} if fld else {})), **neg} for neg in generate_rule_anchored_negatives(n["constraint"], n["oracle"], include_malformed=(coverage == "full")))
+                cases.extend({"count": 1, "expect_ok": False, "boundary_value": neg["value"], "case_invariant": {k: neg[k] for k in ("expect_alert", "expect_status") if k in neg}, **({"inputs": drv} if drv else ({"inputs": {fld: neg["value"]}} if fld else {})), **w_extra, **neg} for neg in generate_rule_anchored_negatives(n["constraint"], n["oracle"], include_malformed=(coverage == "full")))
         elif n.get("constraint") and n.get("oracle"):
             fld, drv = n["constraint"].get("field"), n.get("derived_from")
-            cases.extend({"count": 1, "expect_ok": False, "boundary_value": neg["value"], "case_invariant": {k: neg[k] for k in ("expect_alert", "expect_status") if k in neg}, **({"inputs": drv} if drv else ({"inputs": {fld: neg["value"]}} if fld else {})), **neg} for neg in generate_rule_anchored_negatives(n["constraint"], n["oracle"], include_malformed=(coverage == "full")))
+            as_of = (temporal_baselines or {}).get(n.get("when_id"), {}).get("clock_anchor")
+            w_extra = {**({"when_id": n["when_id"]} if n.get("when_id") else {}), **({"as_of": as_of} if as_of else {})}
+            cases.extend({"count": 1, "expect_ok": False, "boundary_value": neg["value"], "case_invariant": {k: neg[k] for k in ("expect_alert", "expect_status") if k in neg}, **({"inputs": drv} if drv else ({"inputs": {fld: neg["value"]}} if fld else {})), **w_extra, **neg} for neg in generate_rule_anchored_negatives(n["constraint"], n["oracle"], include_malformed=(coverage == "full")))
     dyn = {k: v for n in skel.step_nodes + skel.answer_set.get("what_meta", []) for k, v in (n.get("dynamic_schema") or {}).items()}
     if dyn:
         cases = [{**c, "inputs": {**generate_dynamic_data(dyn), **(c.get("inputs") or {})}} for c in cases]
@@ -265,6 +276,12 @@ def compile_spec(spec_path: str, strict: bool = False, coverage: str = "edge", m
         unbound = find_unbound_whats(g_what, spec.bindings)
         if unbound:
             issues.append(f"unbound What nodes: {unbound}")
+    for ep_id in (spec.temporal_baselines or {}):
+        ep_obs = verify_state_observability(spec.nodes, spec.edges, epoch_id=ep_id)
+        if ep_obs["silent_transitions"]:
+            issues.append(f"[{ep_id}] silent transitions: {ep_obs['silent_transitions']}")
+        if spec.bindings:
+            build_dual_kg(spec, types=treg if custom_types else None, epoch_id=ep_id)
     if issues:
         msg = f"{spec_path}: " + "; ".join(issues)
         if strict:
@@ -291,14 +308,33 @@ def emit_pytest_module(out_dir: str | Path, filename: str, code: str) -> Path:
     assert target.is_relative_to(out), f"Unsafe test path: {target}"
     ast.parse(code); target.write_text(code, encoding="utf-8"); return target
 
-def generate_tests(spec_path: str, output_dir: str = "tests/", strict: bool = False, coverage: str = "edge", registry: Optional[BehaviorRegistry] = None, max_skeletons: Optional[int] = None, extra_plugins: Tuple[str, ...] = ()) -> List[str]:
+def generate_tests(spec_path: str, output_dir: str = "tests/", strict: bool = False, coverage: str = "edge", registry: Optional[BehaviorRegistry] = None, max_skeletons: Optional[int] = None, extra_plugins: Tuple[str, ...] = (), parametrize: bool = False) -> List[str]:
     reg = registry or BehaviorRegistry.default().fork()
     spec, skeletons, roles = compile_spec(spec_path, strict=strict, coverage=coverage, max_skeletons=max_skeletons, registry=reg, extra_plugins=extra_plugins)
     generated = []
     for skel in skeletons:
-        for idx, case in enumerate(expand_skeleton_cases(skel, coverage=coverage)):
-            cnt, safe_n = case["count"], re.sub(r"[^a-zA-Z0-9_.-]+", "_", skel.name).strip("._") or "test"
-            suffix = f"_card_{cnt}" if cnt > 1 else (f"_v{idx}" if idx > 0 else "")
+        cases = expand_skeleton_cases(skel, coverage=coverage, temporal_baselines=spec.temporal_baselines)
+        safe_n = re.sub(r"[^a-zA-Z0-9_.-]+", "_", skel.name).strip("._") or "test"
+        if parametrize and len(cases) > 1:
+            groups: Dict[Tuple[Any, ...], List[Dict[str, Any]]] = {}
+            for c in cases:
+                groups.setdefault((c["count"], c["expect_ok"], (c.get("case_invariant") or {}).get("expect_status"), bool(c.get("as_of"))), []).append(c)
+            for g_idx, grp in enumerate(groups.values()):
+                gsuf = f"_g{g_idx}" if len(groups) > 1 else ""
+                rendered = render_skeleton_test(skel, reset_endpoint=spec.reset_endpoint, count=grp[0]["count"], expect_ok=grp[0]["expect_ok"], roles=roles, base_url=spec.base_url, case_vars=grp[0], registry=reg)
+                if len(grp) > 1:
+                    if grp[0].get("as_of"):
+                        rendered = rendered.replace(repr(grp[0]["as_of"]), "case_meta['as_of']")
+                    if grp[0].get("inputs"):
+                        rendered = re.sub(r"data='(\{[^']*\})'", lambda m: f"data=__import__('json').dumps({{**{m.group(1)}, **case_meta['inputs']}})", rendered).replace(repr(grp[0]["inputs"]), "case_meta['inputs']")
+                    param_hdr = f"@pytest.mark.parametrize('case_meta', {repr([{k: c.get(k) for k in ('when_id', 'as_of', 'inputs')} for c in grp])})\n"
+                    rendered = rendered.replace("def test_svts_", f"{param_hdr}def test_svts_", 1).replace("(page: Page):", "(page: Page, case_meta):", 1).replace("(playwright):", "(playwright, case_meta):", 1)
+                generated.append(str(emit_pytest_module(output_dir, f"test_svts_{skel.topology.value}_{safe_n}{gsuf}.py", rendered)))
+            continue
+        for idx, case in enumerate(cases):
+            cnt = case["count"]
+            wid = f"_{case['when_id']}" if case.get("when_id") else ""
+            suffix = f"_card_{cnt}" if cnt > 1 else (f"{wid}_v{idx}" if (idx > 0 or wid) else "")
             rendered = render_skeleton_test(skel, reset_endpoint=spec.reset_endpoint, count=cnt, expect_ok=case["expect_ok"], roles=roles, base_url=spec.base_url, case_vars=case, registry=reg)
             generated.append(str(emit_pytest_module(output_dir, f"test_svts_{skel.topology.value}_{safe_n}{suffix}.py", rendered)))
     return generated

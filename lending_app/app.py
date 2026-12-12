@@ -1429,7 +1429,9 @@ class LendingAppHandler(BaseHTTPRequestHandler):
             app_id = str(data.get("application_id", "CORP-LOAN")).strip()
             notional = Decimal(str(data.get("requested_amount", "2000000.00")))
             max_ltv = Decimal(str(data.get("max_ltv_covenant", "0.75")))
-            if not app_id or notional < 1 or not (0 < max_ltv <= 1):
+            as_of = (self.headers.get("X-As-Of-Date") or "").strip()
+            max_cap = Decimal("0.80") if as_of >= "2026-01-01" else (Decimal("0.90") if as_of.startswith("2019") else Decimal("1"))
+            if not app_id or notional < 1 or not (0 < max_ltv <= max_cap):
                 self._send_json({"error": "Invalid facility onboarding parameters"}, status=422)
                 return
             asset = None
@@ -1476,7 +1478,9 @@ class LendingAppHandler(BaseHTTPRequestHandler):
                 req_amt = -1.0 if isinstance(raw_amt, bool) or raw_amt is None else float(raw_amt)
             except (TypeError, ValueError):
                 req_amt = -1.0
-            if not app_id or req_amt < 1.0:
+            as_of = (self.headers.get("X-As-Of-Date") or "").strip()
+            tax_missing = as_of >= "2026-01-01" and not str(params.get("tax_id") or "").strip()
+            if not app_id or req_amt < 1.0 or tax_missing:
                 self._send_json({"error": "Invalid bureau check payload"}, status=422)
                 return
             jobs = getattr(self.model, "bureau_jobs", {})

@@ -43,7 +43,12 @@ def load_plugins(refs: Iterable[str] = (), behavior_reg: Any = None, type_reg: O
     return behavior_reg, treg
 
 
-def build_dual_kg(spec: DomainSpec, extra_what_types: Optional[Set[str]] = None, types: Optional[TypeRegistry] = None) -> Tuple[nx.DiGraph, nx.DiGraph]:
+def build_dual_kg(
+    spec: DomainSpec,
+    extra_what_types: Optional[Set[str]] = None,
+    types: Optional[TypeRegistry] = None,
+    epoch_id: Optional[str] = None,
+) -> Tuple[nx.DiGraph, nx.DiGraph]:
     """Builds master graph with typed edge costs and returns zero-copy (G_what, G_how) views."""
     treg = types or TypeRegistry()
     what_types = treg.what_types | (extra_what_types or set())
@@ -54,7 +59,12 @@ def build_dual_kg(spec: DomainSpec, extra_what_types: Optional[Set[str]] = None,
             base = costs.get(data.get("edge_type", ""), 1.0 if g.nodes[v].get("type", "") in ("Endpoint", "ApiEndpointState") else 10.0)
             actor_u, actor_v = g.nodes[u].get("actor"), g.nodes[v].get("actor")
             data["cost"] = base + (5.0 if actor_u and actor_v and actor_u != actor_v else 0.0)
-    return nx.subgraph_view(g, filter_node=lambda n: g.nodes[n].get("type") in what_types), nx.subgraph_view(g, filter_node=lambda n: g.nodes[n].get("type") in treg.how_types)
+    g_what = nx.subgraph_view(g, filter_node=lambda n: g.nodes[n].get("type") in what_types)
+    g_how = nx.subgraph_view(g, filter_node=lambda n: g.nodes[n].get("type") in treg.how_types)
+    if epoch_id is None:
+        return g_what, g_how
+    from symphony_svts.temporal import build_when_kg, slice_for_epoch
+    return slice_for_epoch(g_what, g_how, epoch_id=epoch_id, g_when=build_when_kg(spec.nodes, spec.edges))
 
 
 def _skeleton_channel(skel: TopologySkeleton) -> str:
@@ -63,34 +73,34 @@ def _skeleton_channel(skel: TopologySkeleton) -> str:
     return "hybrid" if (has_ui and has_api) else ("api" if has_api else "ui")
 
 
-def _ob_keys(b: BindingModel, coverage: str = "edge") -> Set[Tuple[str, str, str]]:
+def _ob_keys(b: BindingModel, coverage: str = "edge") -> Set[Tuple[str, str, str, str]]:
     if b.channel == "code":
         return set()
-    ch = "*" if (b.policy == "any_how" and coverage != "full") else b.channel
-    return {(b.what_id, t, ch) for t in b.how_targets} if b.policy == "all_variants" else {(b.what_id, "*", ch)}
+    ch, wk = ("*" if (b.policy == "any_how" and coverage != "full") else b.channel), (b.when_id or "*")
+    return {(b.what_id, t, ch, wk) for t in b.how_targets} if b.policy == "all_variants" else {(b.what_id, "*", ch, wk)}
 
 
-def match_binding(b: BindingModel, skel: TopologySkeleton, coverage: str = "edge", g_what: Optional[nx.DiGraph] = None) -> Set[Tuple[str, str, str]]:
+def match_binding(b: BindingModel, skel: TopologySkeleton, coverage: str = "edge", g_what: Optional[nx.DiGraph] = None) -> Set[Tuple[str, str, str, str]]:
     """Returns obligation keys of BindingModel satisfied by skel."""
     path_set, ch = set(skel.path), _skeleton_channel(skel)
     if not (b.channel in (ch, "hybrid") or ch == "hybrid"): return set()
     if g_what is not None and b.what_id in g_what and {"constraint", "oracle"} <= g_what.nodes[b.what_id].keys() and (not skel.path or skel.path[-1] not in b.how_targets): return set()
-    b_ch = "*" if (b.policy == "any_how" and coverage != "full") else b.channel
-    return {(b.what_id, t, b_ch) for t in b.how_targets if t in path_set} if b.policy == "all_variants" else ({(b.what_id, "*", b_ch)} if set(b.how_targets).issubset(path_set) else set())
+    b_ch, wk = ("*" if (b.policy == "any_how" and coverage != "full") else b.channel), (b.when_id or "*")
+    return {(b.what_id, t, b_ch, wk) for t in b.how_targets if t in path_set} if b.policy == "all_variants" else ({(b.what_id, "*", b_ch, wk)} if set(b.how_targets).issubset(path_set) else set())
 
 
 def minimize_dual_tests(
     g_how: nx.DiGraph, bindings: List[BindingModel], skeletons: List[TopologySkeleton], coverage: str = "edge", g_what: Optional[nx.DiGraph] = None
 ) -> List[TopologySkeleton]:
     """Cost-weighted greedy set-cover over What obligations while retaining all PI barriers."""
-    obligations: Set[Tuple[str, str, str]] = set().union(*(_ob_keys(b, coverage) for b in bindings)) if bindings else set()
+    obligations: Set[Tuple[str, str, str, str]] = set().union(*(_ob_keys(b, coverage) for b in bindings)) if bindings else set()
     pi_skels = [s for s in skeletons if s.topology == TopologyPattern.PI]
     pi_edges = set().union(*(s.edges for s in pi_skels)) if pi_skels else set()
     selected = list(pi_skels) + [s for s in skeletons if s.topology != TopologyPattern.PI and "invariant" in s.answer_set and not (s.edges <= pi_edges)]
     sel_set = set(selected)
     remaining = [s for s in skeletons if s not in sel_set]
 
-    def _matches(skel: TopologySkeleton) -> Tuple[List[BindingModel], Set[Tuple[str, str, str]]]:
+    def _matches(skel: TopologySkeleton) -> Tuple[List[BindingModel], Set[Tuple[str, str, str, str]]]:
         hits = [(b, k) for b in bindings if (k := match_binding(b, skel, coverage, g_what=g_what))]
         return [b for b, _ in hits], set().union(*(k for _, k in hits)) if hits else set()
 
@@ -107,7 +117,7 @@ def minimize_dual_tests(
         invs = [b.invariant for b in gain_matched if b.invariant and not b.inputs]
         if invs:
             best.answer_set.setdefault("merged_invariants", []).extend(invs)
-        what_cases = [{"inputs": b.inputs, "invariant": b.invariant} for b in gain_matched if b.inputs]
+        what_cases = [{"inputs": b.inputs, "invariant": b.invariant, **({"when_id": b.when_id} if b.when_id else {})} for b in gain_matched if b.inputs or b.when_id]
         if what_cases:
             best.answer_set["what_cases"] = what_cases
         selected.append(best); obligations -= gain; cached.pop(best_idx)
@@ -118,7 +128,7 @@ def propagate_what_meta(g_what: nx.DiGraph, bindings: List[BindingModel], skelet
     """Attaches bound What conditions, constraints, and oracles onto matching How skeletons."""
     for skel in skeletons:
         ps = set(skel.path)
-        meta = [m for b in bindings if b.what_id in g_what and set(b.how_targets).issubset(ps) and (not ({"constraint", "oracle"} <= g_what.nodes[b.what_id].keys()) or (skel.path and skel.path[-1] in b.how_targets)) and (m := {k: g_what.nodes[b.what_id][k] for k in ("conditions", "constraint", "oracle", "factors", "derived_from") if k in g_what.nodes[b.what_id]})]
+        meta = [m for b in bindings if b.what_id in g_what and set(b.how_targets).issubset(ps) and (not ({"constraint", "oracle"} <= g_what.nodes[b.what_id].keys()) or (skel.path and skel.path[-1] in b.how_targets)) and (m := {k: g_what.nodes[b.what_id][k] for k in ("conditions", "constraint", "oracle", "factors", "derived_from", "when_id") if k in g_what.nodes[b.what_id]})]
         if meta: skel.answer_set["what_meta"] = meta
     return skeletons
 

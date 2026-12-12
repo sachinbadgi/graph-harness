@@ -24,7 +24,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     p_sc = sub.add_parser("scaffold"); p_sc.add_argument("openapi"); p_sc.add_argument("--out", default=None)
     p_sw = sub.add_parser("scaffold-what"); p_sw.add_argument("how_spec"); p_sw.add_argument("--out", default=None)
     p_cov = sub.add_parser("coverage"); p_cov.add_argument("spec"); p_cov.add_argument("--report-dir", default=None); p_cov.add_argument("--coverage", default="edge", choices=["edge", "prime", "full"]); p_cov.add_argument("--openapi", default=None); p_cov.add_argument("--repo-root", default=None); p_cov.add_argument("--registry", action="append", default=[])
-    p_gen = sub.add_parser("generate"); p_gen.add_argument("spec"); p_gen.add_argument("--out", default="tests/generated"); p_gen.add_argument("--coverage", default="edge", choices=["edge", "prime", "full"]); p_gen.add_argument("--strict", action="store_true"); p_gen.add_argument("--registry", action="append", default=[])
+    p_gen = sub.add_parser("generate"); p_gen.add_argument("spec"); p_gen.add_argument("--out", default="tests/generated"); p_gen.add_argument("--coverage", default="edge", choices=["edge", "prime", "full"]); p_gen.add_argument("--strict", action="store_true"); p_gen.add_argument("--parametrize", action="store_true"); p_gen.add_argument("--registry", action="append", default=[])
     p_cc = sub.add_parser("code-check"); p_cc.add_argument("spec"); p_cc.add_argument("--root", default=".")
     register_reverse_cli(sub)
     args = parser.parse_args(argv)
@@ -43,7 +43,7 @@ def main(argv: Optional[List[str]] = None) -> int:
         return 0
     if args.cmd == "scaffold-what": scaffold_what_from_how(load_spec(args.how_spec), out_path=args.out); return 0
     if args.cmd == "generate":
-        generate_tests(args.spec, output_dir=args.out, strict=args.strict, coverage=args.coverage, **({"extra_plugins": tuple(args.registry)} if args.registry else {}))
+        generate_tests(args.spec, output_dir=args.out, strict=args.strict, coverage=args.coverage, **({"parametrize": True} if args.parametrize else {}), **({"extra_plugins": tuple(args.registry)} if args.registry else {}))
         if (todos := collect_po_todos(load_spec(args.spec), spec_dir=args.spec)): print("\n=== Product Owner TODOs ===\n" + "\n".join(f"- [ ] {t}" for t in todos))
         return 0
     scaffold_from_openapi(json.loads(Path(args.openapi).read_text(encoding="utf-8")), out_path=args.out); return 0
