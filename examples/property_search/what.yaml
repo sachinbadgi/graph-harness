@@ -1,0 +1,69 @@
+domain: "PropertySearchWhat"
+domain_kg_ref: "/Users/sachinbadgi/code/karaka-kg/examples/pune_sangli_kg_snapshot.json"
+
+nodes:
+  - id: FarmlandSearchService
+    type: ServiceDomain
+    standard: KARAKA_KG_PROPERTY
+
+  - id: ShortlistedClearTitle
+    type: ContractState
+    standard: MAHARASHTRA_MLRC_1966
+
+  - id: DiligenceClearanceGate
+    type: ConvergenceGate
+    standard: MTAL_1948_SEC63
+
+  - id: Req_SearchCorridor
+    type: Requirement
+    standard: KARAKA_KG_PROPERTY
+  - id: Req_UiConfigurator
+    type: Requirement
+  - id: Req_UiCorridorMap
+    type: Requirement
+  - id: Req_UiShortlistCards
+    type: Requirement
+  - id: Req_UiDiligenceDrawer
+    type: Requirement
+  - id: Req_RbacBrokerBlocked
+    type: Requirement
+  - id: Req_AsyncCrawlerRetry
+    type: Requirement
+  - id: Rule_FemaNriReject
+    type: Rule
+    standard: FEMA_MTAL_SEC63
+  - id: Rule_RuralFragmentationMin10Gunthas
+    type: Rule
+    standard: FRAGMENTATION_ACT_1947
+  - id: Rule_CeilingActCap
+    type: Rule
+    standard: CEILING_ACT_1961
+  - id: Rule_MtalSec63JointDeed
+    type: Rule
+    standard: MTAL_1948_SEC63
+  - id: Rule_NoCashSplit
+    type: Rule
+    standard: KARAKA_KG_REQ_12_A
+  - id: Rule_RegisteredSatheKhat
+    type: Rule
+    standard: KARAKA_KG_REQ_12_B
+  - id: Rule_AllCoparcenerConsent
+    type: Rule
+    standard: HINDU_SUCCESSION_2005
+  - id: Rule_PhysicalKabjaAndVkssNoDues
+    type: Rule
+    standard: KARAKA_KG_REQ_12_D
+  - id: Rule_NoFakeFarmerCertOrDeadPOA
+    type: Rule
+    standard: KARAKA_KG_REQ_12_E
+  - id: Rule_DgpsMojaniAndPananRasta
+    type: Rule
+    standard: MLRC_SEC_143_DILR
+
+edges:
+  - source: FarmlandSearchService
+    target: DiligenceClearanceGate
+    relation: ENFORCES
+  - source: DiligenceClearanceGate
+    target: ShortlistedClearTitle
+    relation: PRODUCES

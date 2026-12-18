@@ -1,0 +1,101 @@
+domain: "PropertySearchHow"
+base_url: "http://127.0.0.1:8000"
+reset_endpoint: "/reset"
+
+lifecycle:
+  states: ["SEARCHED", "SHORTLISTED", "DILIGENCE_CLEARED", "DEED_REGISTERED"]
+  transitions:
+    How_ApiDiligenceSignoff:
+      from: "SHORTLISTED"
+      to: "DILIGENCE_CLEARED"
+
+nodes:
+  - id: Role_PrimaryBuyer
+    type: Role
+    role: PRIMARY_BUYER
+
+  - id: Role_CoBuyerMother
+    type: Role
+    role: CO_BUYER_MOTHER
+
+  - id: Role_LegalAdvocate
+    type: Role
+    role: LEGAL_ADVOCATE
+
+  - id: Role_BrokerPartner
+    type: Role
+    role: BROKER_PARTNER
+
+  - id: Role_Anonymous
+    type: Role
+    role: ANONYMOUS
+
+  - id: How_Configurator
+    type: ScreenState
+    actor: PRIMARY_BUYER
+    route: "/workbench#configurator"
+    aria_snapshot: |
+      - heading "Buyer & Engine Configurator"
+
+  - id: How_CorridorMap
+    type: ScreenState
+    actor: PRIMARY_BUYER
+    route: "/workbench#corridor-map"
+    aria_snapshot: |
+      - heading "Pune–Sangli NH48 Corridor GIS Map"
+
+  - id: How_ShortlistCards
+    type: ScreenState
+    actor: PRIMARY_BUYER
+    route: "/workbench#shortlist"
+    aria_snapshot: |
+      - heading "Ranked Farmland Shortlist"
+
+  - id: How_DiligenceDrawer
+    type: ScreenState
+    actor: LEGAL_ADVOCATE
+    route: "/workbench#diligence"
+    aria_snapshot: |
+      - heading "7/12, Ferfar & Bhu-Naksha Due-Diligence Drawer"
+
+  - id: How_ApiSearch
+    type: ApiEndpointState
+    actor: PRIMARY_BUYER
+    endpoint: "/api/v1/search"
+    method: "POST"
+    expect_status: 200
+
+  - id: How_ApiShortlist
+    type: ApiEndpointState
+    actor: PRIMARY_BUYER
+    endpoint: "/api/v1/shortlist"
+    method: "GET"
+    expect_status: 200
+
+  - id: How_ApiDiligence
+    type: ApiEndpointState
+    actor: LEGAL_ADVOCATE
+    endpoint: "/api/v1/diligence/{parcel_id}"
+    method: "GET"
+    expect_status: 200
+
+  - id: How_ApiConfig
+    type: ApiEndpointState
+    actor: PRIMARY_BUYER
+    endpoint: "/api/v1/config"
+    method: "PUT"
+    expect_status: 200
+
+  - id: How_ApiRiskAudit
+    type: ApiEndpointState
+    actor: LEGAL_ADVOCATE
+    endpoint: "/api/v1/diligence/{parcel_id}/risks"
+    method: "GET"
+    expect_status: 200
+
+  - id: How_BadhaRiskAlerts
+    type: ScreenState
+    actor: PRIMARY_BUYER
+    route: "/workbench#badha-alerts"
+    aria_snapshot: |
+      - heading "Compliance & Bādha Veto Alerts"

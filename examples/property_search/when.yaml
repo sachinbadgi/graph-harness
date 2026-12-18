@@ -1,0 +1,88 @@
+temporal_baselines:
+  Epoch_Fragmentation1965:
+    clock_anchor: "1965-11-15"
+  Cutover_2024Fragmentation:
+    clock_anchor: "2024-10-15"
+  Cutover_2025MLRC:
+    clock_anchor: "2025-12-31"
+  Cutover_2026LeasingAndMTAL:
+    clock_anchor: "2026-05-08"
+
+nodes:
+  - id: Epoch_Fragmentation1965
+    type: Epoch
+    as_of: "1965-11-15"
+  - id: Cutover_2024Fragmentation
+    type: Cutover
+    as_of: "2024-10-15"
+  - id: Cutover_2025MLRC
+    type: Cutover
+    as_of: "2025-12-31"
+  - id: Cutover_2026LeasingAndMTAL
+    type: Cutover
+    as_of: "2026-05-08"
+
+  - id: Rule_FragmentationLegacyRegularised
+    type: Rule
+    when_id: Epoch_Fragmentation1965
+    field: subdivision_date
+    op: "<="
+    max: "2024-10-15"
+    on_fail:
+      expect_status: 422
+
+  - id: Rule_RuralMin10GunthasPost2024
+    type: Rule
+    when_id: Cutover_2024Fragmentation
+    field: rural_area_gunthas
+    op: ">="
+    min: 10.0
+    on_fail:
+      expect_status: 422
+
+  - id: Rule_UrbanMin1Guntha2025
+    type: Rule
+    when_id: Cutover_2025MLRC
+    field: urban_area_gunthas
+    op: ">="
+    min: 1.0
+    on_fail:
+      expect_status: 422
+
+  - id: Rule_LeasingAct2026Registered
+    type: Rule
+    when_id: Cutover_2026LeasingAndMTAL
+    field: lease_registration_status
+    op: non_empty
+    on_fail:
+      expect_status: 422
+
+  - id: Rule_Registration4MonthSLA
+    type: Rule
+    when_id: Cutover_2026LeasingAndMTAL
+    field: months_since_deed_execution
+    op: "<="
+    max: 4
+    on_fail:
+      expect_status: 422
+
+  - id: Req_Encumbrance30YrWindow
+    type: Requirement
+    when_id: Cutover_2026LeasingAndMTAL
+
+  - id: Rule_SatheKhatPublicNoticeWindow
+    type: Rule
+    when_id: Cutover_2026LeasingAndMTAL
+    field: public_notice_days_elapsed
+    op: ">="
+    min: 15
+    on_fail:
+      expect_status: 422
+
+  - id: Rule_HufMinorCourtApprovalBeforeDeed
+    type: Rule
+    when_id: Cutover_2026LeasingAndMTAL
+    field: huf_minor_court_permission
+    op: non_empty
+    on_fail:
+      expect_status: 422
