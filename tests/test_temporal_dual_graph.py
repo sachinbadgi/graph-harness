@@ -56,6 +56,9 @@ def test_build_dual_kg_fast_path_vs_epoch_slicing():
 
 
 def test_shopping_sample_app_unchanged_on_fast_path():
+    if not Path("examples/shopping").exists():
+        import pytest
+        pytest.skip("examples/shopping removed on dev/finance-lending")
     spec = load_spec(Path("examples/shopping"))
     assert spec.temporal_baselines is None
     g_what, g_how = build_dual_kg(spec)

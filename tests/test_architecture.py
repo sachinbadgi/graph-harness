@@ -1777,14 +1777,14 @@ def test_ui_depth_coverage_tracks_inputs_and_assertions():
 
 def test_ayurveda_and_reverse_isolation():
     """Ayurveda domain and reverse subpackages must respect strict DAG isolation."""
-    if (Path(symphony_svts.__file__).parent / "ayurveda").exists():
+    if any((Path(symphony_svts.__file__).parent / "ayurveda").glob("*.py")):
         (
             archrule("ayurveda_isolation")
             .match("symphony_svts.ayurveda", "symphony_svts.ayurveda.*")
             .should_not_import("symphony_svts.plugin", "symphony_svts.runtime", "symphony_svts.tooling.*", "symphony_svts.finance*", "symphony_svts.reverse*", "pytest.*", "playwright.*", "lending_app.*", "shopping_app.*")
             .check("symphony_svts")
         )
-    if (Path(symphony_svts.__file__).parent / "reverse").exists():
+    if any((Path(symphony_svts.__file__).parent / "reverse").glob("*.py")):
         (
             archrule("reverse_isolation")
             .match("symphony_svts.reverse", "symphony_svts.reverse.*")

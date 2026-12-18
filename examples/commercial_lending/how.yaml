@@ -436,7 +436,6 @@ nodes:
     method: "get"
     expect_status: 200
 
-<<<<<<< HEAD
   - id: How_ApiRcfDrawdownPropose
     type: ApiEndpointState
     actor: "MAKER"
@@ -493,7 +492,6 @@ nodes:
     method: "get"
     expect_status: 200
 
-<<<<<<< HEAD
   - id: How_ApiTermRepay
     type: ApiEndpointState
     actor: "MAKER"

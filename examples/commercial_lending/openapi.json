@@ -160,7 +160,6 @@
         }
       }
     },
-<<<<<<< HEAD
     "/facility/limit/amend/propose": {
       "post": {
         "requestBody": {"content": {"application/json": {"schema": {"type": "object", "required": ["facility_id", "new_limit"], "properties": {"facility_id": {"type": "string", "enum": ["FAC-TERM-01", "FAC-RCF-01"]}, "new_limit": {"type": "number", "minimum": 1}}}}}},

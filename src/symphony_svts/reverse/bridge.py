@@ -32,12 +32,7 @@ def detect_ast_drift(spec: DomainSpec, repo_root: str | Path) -> Dict[str, Any]:
     }
 
 
-def scaffold_from_codebase(
-    repo_root: str | Path,
-    out_dir: Optional[str | Path] = None,
-    domain: str = "ReverseEngineered",
-    what_scaffolder: Optional[Callable[..., DomainSpec]] = None,
-) -> Dict[str, DomainSpec]:
+def scaffold_from_codebase(repo_root: str | Path, out_dir: Optional[str | Path] = None, domain: str = "ReverseEngineered", what_scaffolder: Optional[Callable[..., DomainSpec]] = None) -> Dict[str, DomainSpec]:
     """Extracts Python/Java ASTs into how.yaml, code_how.yaml, and starter what.yaml."""
     ir = extract_code_ir(repo_root)
     how_spec, code_how_spec = emit_how_specs(ir, domain=domain, out_dir=out_dir)
@@ -52,11 +47,7 @@ def scaffold_from_codebase(
     return {"how": how_spec, "code_how": code_how_spec, "what": what_spec}
 
 
-def eval_code_coverage(
-    spec: DomainSpec,
-    repo_root: str | Path,
-    validator: Optional[Callable[[DomainSpec, str], List[str]]] = None,
-) -> Dict[str, Any]:
+def eval_code_coverage(spec: DomainSpec, repo_root: str | Path, validator: Optional[Callable[[DomainSpec, str], List[str]]] = None) -> Dict[str, Any]:
     """Evaluates code_how validation, functional code binding satisfaction, and AST span coverage."""
     code_nodes = [n for n in spec.nodes if n.get("type") in CODE_HOW_TYPES]
     code_ids = {n["id"] for n in code_nodes}
