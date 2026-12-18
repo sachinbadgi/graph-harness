@@ -9,7 +9,7 @@ from typing import List, Optional
 from symphony_svts.codegen import compile_spec, generate_tests
 from symphony_svts.schema import load_spec
 from symphony_svts.tooling.drift import detect_openapi_drift, detect_schema_boundary_gaps
-from symphony_svts.tooling.lint import generate_json_schema, lint_spec_directory, validate_code_how
+from symphony_svts.tooling.lint import generate_arch_tests, generate_json_schema, lint_spec_directory, validate_code_how
 from symphony_svts.tooling.report import collect_po_todos, compute_dual_coverage, write_svts_report
 from symphony_svts.tooling.scaffold import scaffold_from_openapi, scaffold_what_from_how
 
@@ -25,6 +25,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     p_cov = sub.add_parser("coverage"); p_cov.add_argument("spec"); p_cov.add_argument("--report-dir", default=None); p_cov.add_argument("--coverage", default="edge", choices=["edge", "prime", "full"]); p_cov.add_argument("--openapi", default=None); p_cov.add_argument("--repo-root", default=None); p_cov.add_argument("--registry", action="append", default=[]); p_cov.add_argument("--allow-untrusted-plugins", action="store_true")
     p_gen = sub.add_parser("generate"); p_gen.add_argument("spec"); p_gen.add_argument("--out", default="tests/generated"); p_gen.add_argument("--coverage", default="edge", choices=["edge", "prime", "full"]); p_gen.add_argument("--strict", action="store_true"); p_gen.add_argument("--parametrize", action="store_true"); p_gen.add_argument("--registry", action="append", default=[]); p_gen.add_argument("--allow-untrusted-plugins", action="store_true")
     p_cc = sub.add_parser("code-check"); p_cc.add_argument("spec"); p_cc.add_argument("--root", default="."); p_cc.add_argument("--allow-untrusted-adapters", action="store_true")
+    p_ga = sub.add_parser("generate-arch"); p_ga.add_argument("spec"); p_ga.add_argument("--root", default="."); p_ga.add_argument("--out", default="build/generated_arch")
     raw = argv if argv is not None else sys.argv[1:]
     rev_dispatch = None
     if any(k in raw for k in ("scaffold-code", "ast-drift", "generate-units", "-h", "--help")):
@@ -33,6 +34,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     args = parser.parse_args(argv)
     if rev_dispatch is not None and (rc := rev_dispatch(args)) is not None: return rc
     if args.cmd == "code-check": errs = validate_code_how(load_spec(args.spec), repo_root=args.root, **({"allow_untrusted_adapters": True} if args.allow_untrusted_adapters else {})); print("\n".join(errs) if errs else "OK"); return 1 if errs else 0
+    if args.cmd == "generate-arch": print(generate_arch_tests(args.spec, repo_root=args.root, out_dir=args.out)); return 0
     if args.cmd == "lint": errs = lint_spec_directory(args.directory, strict_completeness=args.strict_completeness); print("\n".join(errs) if errs else "OK"); return 1 if errs else 0
     if args.cmd == "schema": print(generate_json_schema(load_spec(args.spec), out_path=args.out, include_node_enums=not args.generic)); return 0
     if args.cmd == "drift":

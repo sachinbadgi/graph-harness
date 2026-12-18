@@ -123,7 +123,10 @@ def validate_code_how(spec: DomainSpec, repo_root: str = ".", trusted_prefixes: 
                         if added and str(root) in sys.path: sys.path.remove(str(root))
                 except AssertionError as exc: errs.append(f"{nid}: {exc}")
         elif nt == "DesignPatternCheck":
-            src = (root / n["file"]).read_text(encoding="utf-8")
+            fpath = root / n["file"]
+            if not fpath.exists():
+                errs.append(f"{nid}: missing file {n['file']}"); continue
+            src = fpath.read_text(encoding="utf-8")
             refs = list(n.get("required_refs", [])) + ([b.what_id for b in spec.bindings if b.channel == "code" and nid in b.how_targets] if n.get("enforce_what_refs") else [])
             if n["file"].endswith(".py"):
                 tree = ast.parse(src); cls = [c for c in ast.walk(tree) if isinstance(c, ast.ClassDef)]
@@ -164,3 +167,12 @@ def generate_json_schema(spec: DomainSpec, out_path: str = "build/spec-schema.js
     target.parent.mkdir(parents=True, exist_ok=True)
     target.write_text(json.dumps(schema, indent=2), encoding="utf-8")
     return target
+
+
+def generate_arch_tests(spec_path: str | Path, repo_root: str | Path = ".", out_dir: str | Path = "build/generated_arch") -> Path:
+    """Emits a standalone pytest module enforcing CodeHow guards and patterns via validate_code_how."""
+    from symphony_svts.schema import load_spec
+    spec = load_spec(spec_path); ids = [n["id"] for n in spec.nodes if n.get("type") in CODE_HOW_TYPES]
+    out = Path(out_dir); out.mkdir(parents=True, exist_ok=True); target = out / "test_code_how_architecture.py"
+    lines = ['"""Auto-generated CodeHow architectural & design-pattern TDD suite."""', "from pathlib import Path", "import pytest", "from symphony_svts.schema import load_spec", "from symphony_svts.tooling.lint import validate_code_how", f"SPEC = load_spec({str(Path(spec_path).resolve())!r})", f"REPO_ROOT = Path({str(Path(repo_root).resolve())!r})", f"CHECK_IDS = {ids!r}", "@pytest.mark.parametrize('node_id', CHECK_IDS)", "def test_code_how_node(node_id: str) -> None:", "    sub = SPEC.model_copy(update={'nodes': [n for n in SPEC.nodes if n['id'] == node_id]})", "    errs = validate_code_how(sub, repo_root=REPO_ROOT)", "    assert not errs, '; '.join(errs)"]
+    target.write_text("\n".join(lines) + "\n", encoding="utf-8"); return target
