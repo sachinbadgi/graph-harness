@@ -45,11 +45,11 @@
     <p class="sub">Derived from <code>examples/commercial_lending</code> business &amp; functional requirements (<code>what.yaml</code>, <code>when.yaml</code>, <code>how.yaml</code>, BIAN, FINOS CDM, ACTUS) into <code>examples/commercial_lending/code_how.yaml</code>.</p>
 
     <div class="badges">
-      <span class="pill p-ok">CodeHow Graph: 14 Nodes · 15 Edges</span>
+      <span class="pill p-ok">CodeHow Graph: 18 Nodes · 21 Edges</span>
       <span class="pill p-ok">is_unified: True (coverage_ratio = 1.0)</span>
       <span class="pill p-ok">meets_depth: True (witness_count = 2)</span>
       <span class="pill p-ok">todo_items: []</span>
-      <span class="pill p-warn">validate_code_how vs lending_app/app.py: 6 conformance gaps (2112 &ge; 2000 LOC + 5 pattern calls)</span>
+      <span class="pill p-warn">validate_code_how vs lending_app/app.py: 8 conformance gaps (2112 &ge; 2000 LOC + 7 pattern calls)</span>
     </div>
 
     <section class="section">
@@ -167,6 +167,18 @@
           <div class="meta">required_calls: ["ingest_feed", "handle_infra_failure"]</div>
           <p>Isolates external product-feed outages and prevents downstream dependency gates from failing silently.</p>
           <span class="tag">Req_BatchInfraFailDependencyGate</span>
+        </div>
+        <div class="card">
+          <h3>Pat_RepositoryAndUnitOfWork</h3>
+          <div class="meta">Arch_Repo_FacilityStore / CollateralLedger &bull; ["save", "get_by_id", "commit"]</div>
+          <p>Decouples domain entities from SQL/persistence; repositories may import <code>domain*</code> and never <code>api*</code> or <code>ui*</code>.</p>
+          <span class="tag">CorporateLoan</span><span class="tag">Req_BianCollateralLifecycle</span>
+        </div>
+        <div class="card">
+          <h3>Pat_TransactionalOutbox</h3>
+          <div class="meta">Arch_Repo_CollateralLedger &bull; ["enqueue_event", "mark_published"]</div>
+          <p>Guarantees atomic persistence of state transitions alongside outbox events for async bureau &amp; covenant sweeps.</p>
+          <span class="tag">Req_BatchSweepCutover2026</span>
         </div>
         <div class="card">
           <h3>Budget_LendingApp</h3>

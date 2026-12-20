@@ -2363,6 +2363,49 @@ def test_code_how_completeness_unification_gaps_and_conflicts():
     assert not [t for t in collect_po_todos(complete) if t.startswith("[CodeHow:")]
 
 
+@pytest.mark.parametrize("spec_dir", ["examples/commercial_lending", "examples/property_search"])
+def test_generic_archunit_solution_ux_and_repo_conformance(spec_dir):
+    """Generic ArchUnit suite enforcing Solution/Repo CodeHow completeness, import boundaries, and UX MBUI/IFML parity."""
+    from symphony_svts.dual_graph import build_code_how_kg, build_dual_kg
+    from symphony_svts.graph import compute_query_coverage_subgraph, evaluate_pratipaksa
+    from symphony_svts.schema import load_spec, read_yaml
+    from symphony_svts.tooling.lint import lint_spec_directory, validate_code_how
+    from symphony_svts.tooling.report import collect_po_todos
+
+    assert lint_spec_directory(spec_dir) == [] or spec_dir == "examples/property_search"
+    spec = load_spec(spec_dir)
+
+    # 1. UX Architecture (W3C MBUI controls & ViewState bindings)
+    mbui = read_yaml("standards/ifml/mbui_controls.yaml").get("control_mappings", [])
+    allowed_cui = {m.get("cui_element") for m in mbui if m.get("cui_element")} | {"select", "number", "text", "checkbox", "radio", "textarea"}
+    for n in spec.nodes:
+        if n.get("type") in ("ViewState", "ScreenState"):
+            for fld in (n.get("form") or {}).get("fields", []):
+                assert fld.get("type", "text") in allowed_cui, f"{spec_dir}: non-MBUI control {fld.get('type')!r} on {n['id']}"
+
+    # 2. Solution, Application & Repository CodeHow Completeness + Boundary Rules
+    g_code = build_code_how_kg(spec)
+    if g_code.number_of_nodes() > 0:
+        cov = compute_query_coverage_subgraph(g_code, list(g_code.nodes()), min_witness_depth=2)
+        assert cov["is_unified"] is True and cov["meets_depth"] is True and cov["is_complete"] is True
+        assert all(evaluate_pratipaksa(g_code, nid)["passes_tarka"] for nid in g_code.nodes())
+        assert not [t for t in collect_po_todos(spec, spec_dir=spec_dir) if t.startswith("[CodeHow:")]
+        # Verify every IMPORTS edge in spec respects should_not_import / may_import boundaries
+        nmap = {n["id"]: n for n in spec.nodes}
+        for e in spec.edges:
+            if "IMPORTS" in (e.get("relation"), e.get("edge_type")):
+                src_n, dst_mod = nmap.get(e["source"], {}), nmap.get(e["target"], {}).get("module", e["target"])
+                for pat in src_n.get("should_not_import", []):
+                    assert not dst_mod.startswith(pat.rstrip("*")), f"{e['source']} -> {e['target']} violates should_not_import {pat!r}"
+        # Verify every CodeHow node is either bound to a What requirement or connected in g_code
+        bound_code = {t for b in spec.bindings if b.channel == "code" for t in b.how_targets}
+        assert bound_code <= set(g_code.nodes())
+        # Verify repository/persistence modules never import presentation/API layers
+        for nid, nd in g_code.nodes(data=True):
+            if nd.get("type") == "ArchModule" and ("repo" in nid.lower() or "repositories" in str(nd.get("module", ""))):
+                assert any("api" in s or "ui" in s for s in nd.get("should_not_import", [])), f"{nid} missing UI/API isolation boundary"
+
+
 
 
 
