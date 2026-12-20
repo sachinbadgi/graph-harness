@@ -519,18 +519,131 @@ edges:
   - source: CorporateLoan
     target: LoanDisbursementGate
     relation: ENFORCES
+    witness_count: 2
   - source: LoanDisbursementGate
     target: DisbursedLoanActive
     relation: REQUIRES
+    witness_count: 2
   - source: Rule_DrawdownRejected
     target: Req_DrawdownDualControl
     relation: CONTRASTS_WITH
+    witness_count: 2
   - source: Rule_CollateralRejectIneligible
     target: Req_CollateralCreateValid
     relation: CONTRASTS_WITH
+    witness_count: 2
   - source: Rule_BlockedReleaseOnLtvBreach
     target: Req_ReleaseDualControl
     relation: CONTRASTS_WITH
+    witness_count: 2
+  - {source: CorporateLoan, target: Req_AsyncBureauEnrichment, relation: GOVERNS, witness_count: 2}
+  - {source: CorporateLoan, target: Req_BatchInfraFailDependencyGate, relation: GOVERNS, witness_count: 2}
+  - {source: CorporateLoan, target: Req_BatchSweepCutover2026, relation: GOVERNS, witness_count: 2}
+  - {source: CorporateLoan, target: Req_BatchSweepLegacy2019, relation: GOVERNS, witness_count: 2}
+  - {source: CorporateLoan, target: Req_BianCollateralLifecycle, relation: GOVERNS, witness_count: 2}
+  - {source: CorporateLoan, target: Req_BianDrawdownExecute, relation: GOVERNS, witness_count: 2}
+  - {source: CorporateLoan, target: Req_BianFacilityOnboard, relation: GOVERNS, witness_count: 2}
+  - {source: CorporateLoan, target: Req_BureauJobFailed, relation: GOVERNS, witness_count: 2}
+  - {source: CorporateLoan, target: Req_CockpitAndLogout, relation: GOVERNS, witness_count: 2}
+  - {source: CorporateLoan, target: Req_CollateralCancel, relation: GOVERNS, witness_count: 2}
+  - {source: CorporateLoan, target: Req_CollateralCreateValid, relation: GOVERNS, witness_count: 2}
+  - {source: CorporateLoan, target: Req_CollateralDualControl, relation: GOVERNS, witness_count: 2}
+  - {source: CorporateLoan, target: Req_CollateralRevalueAndMarginFreeze, relation: GOVERNS, witness_count: 2}
+  - {source: CorporateLoan, target: Req_CollateralSubstitutionDualControl, relation: GOVERNS, witness_count: 2}
+  - {source: CorporateLoan, target: Req_DrawdownCancel, relation: GOVERNS, witness_count: 2}
+  - {source: CorporateLoan, target: Req_DrawdownDualControl, relation: GOVERNS, witness_count: 2}
+  - {source: CorporateLoan, target: Req_DrawdownShockRepay, relation: GOVERNS, witness_count: 2}
+  - {source: CorporateLoan, target: Req_ExternalSeededCollateral, relation: GOVERNS, witness_count: 2}
+  - {source: CorporateLoan, target: Req_FacilityFreezeAndUnfreeze, relation: GOVERNS, witness_count: 2}
+  - {source: CorporateLoan, target: Req_HeadroomCutover2026Breach, relation: GOVERNS, witness_count: 2}
+  - {source: CorporateLoan, target: Req_HeadroomLegacy2019Clean, relation: GOVERNS, witness_count: 2}
+  - {source: CorporateLoan, target: Req_HeadroomQuarantineAndUiAlert, relation: GOVERNS, witness_count: 2}
+  - {source: CorporateLoan, target: Req_LimitAmendDualControl, relation: GOVERNS, witness_count: 2}
+  - {source: CorporateLoan, target: Req_OpenApiAndState, relation: GOVERNS, witness_count: 2}
+  - {source: CorporateLoan, target: Req_RcfDrawdownAndRepayRestoresHeadroom, relation: GOVERNS, witness_count: 2}
+  - {source: CorporateLoan, target: Req_RcfDrawdownDualControl, relation: GOVERNS, witness_count: 2}
+  - {source: CorporateLoan, target: Req_ReleaseDualControl, relation: GOVERNS, witness_count: 2}
+  - {source: CorporateLoan, target: Req_TermRepayDoesNotRestoreHeadroom, relation: GOVERNS, witness_count: 2}
+  - {source: CorporateLoan, target: Req_UiDrawdownCancel, relation: GOVERNS, witness_count: 2}
+  - {source: CorporateLoan, target: Req_UiDrawdownDualControl, relation: GOVERNS, witness_count: 2}
+  - {source: CorporateLoan, target: Req_UiPostApprovalCockpit, relation: GOVERNS, witness_count: 2}
+  - {source: CorporateLoan, target: Req_ValuationResolve, relation: GOVERNS, witness_count: 2}
+  - {source: CorporateLoan, target: Req_ValuationResolvePremature409, relation: GOVERNS, witness_count: 2}
+  - {source: CorporateLoan, target: Req_ValuationRetryAndEscalateResolve, relation: GOVERNS, witness_count: 2}
+  - {source: LoanDisbursementGate, target: Rule_BianFacilityOnboardIneligible, relation: ENFORCES, witness_count: 2}
+  - {source: LoanDisbursementGate, target: Rule_BlockedReleaseOnLtvBreach, relation: ENFORCES, witness_count: 2}
+  - {source: LoanDisbursementGate, target: Rule_BureauAppIdRequired, relation: ENFORCES, witness_count: 2}
+  - {source: CorporateLoan, target: Rule_BureauAsyncLegacy2019, relation: GOVERNS, witness_count: 2}
+  - {source: CorporateLoan, target: Rule_BureauAsyncTarget2026, relation: GOVERNS, witness_count: 2}
+  - {source: LoanDisbursementGate, target: Rule_BureauLegacyTaxOptional, relation: ENFORCES, witness_count: 2}
+  - {source: LoanDisbursementGate, target: Rule_BureauRequestedAmountMin, relation: ENFORCES, witness_count: 2}
+  - {source: LoanDisbursementGate, target: Rule_BureauStatusUnknown404, relation: ENFORCES, witness_count: 2}
+  - {source: LoanDisbursementGate, target: Rule_BureauTargetTaxRequired, relation: ENFORCES, witness_count: 2}
+  - {source: LoanDisbursementGate, target: Rule_CdmAssetClassMin, relation: ENFORCES, witness_count: 2}
+  - {source: LoanDisbursementGate, target: Rule_CdmCurrencyMin, relation: ENFORCES, witness_count: 2}
+  - {source: LoanDisbursementGate, target: Rule_CdmRatingMin, relation: ENFORCES, witness_count: 2}
+  - {source: LoanDisbursementGate, target: Rule_CollateralAuthActionEnum, relation: ENFORCES, witness_count: 2}
+  - {source: LoanDisbursementGate, target: Rule_CollateralProposeAssetClass, relation: ENFORCES, witness_count: 2}
+  - {source: LoanDisbursementGate, target: Rule_CollateralProposeAssetIdRequired, relation: ENFORCES, witness_count: 2}
+  - {source: LoanDisbursementGate, target: Rule_CollateralProposeCurrency, relation: ENFORCES, witness_count: 2}
+  - {source: LoanDisbursementGate, target: Rule_CollateralProposeMarketValueMin, relation: ENFORCES, witness_count: 2}
+  - {source: LoanDisbursementGate, target: Rule_CollateralProposeMaturityMin, relation: ENFORCES, witness_count: 2}
+  - {source: LoanDisbursementGate, target: Rule_CollateralProposeRatingMin, relation: ENFORCES, witness_count: 2}
+  - {source: LoanDisbursementGate, target: Rule_CollateralRejectIneligible, relation: ENFORCES, witness_count: 2}
+  - {source: LoanDisbursementGate, target: Rule_CollateralRevalue404, relation: ENFORCES, witness_count: 2}
+  - {source: LoanDisbursementGate, target: Rule_CollateralSubstituteAuthorize409, relation: ENFORCES, witness_count: 2}
+  - {source: LoanDisbursementGate, target: Rule_CollateralSubstituteLtvBreach409, relation: ENFORCES, witness_count: 2}
+  - {source: LoanDisbursementGate, target: Rule_DrawdownAuthActionEnum, relation: ENFORCES, witness_count: 2}
+  - {source: LoanDisbursementGate, target: Rule_DrawdownBlockedWhenFrozen409, relation: ENFORCES, witness_count: 2}
+  - {source: LoanDisbursementGate, target: Rule_DrawdownRejectReasonRequired, relation: ENFORCES, witness_count: 2}
+  - {source: LoanDisbursementGate, target: Rule_DrawdownRejected, relation: ENFORCES, witness_count: 2}
+  - {source: LoanDisbursementGate, target: Rule_EsgScoreCutover2026, relation: ENFORCES, witness_count: 2}
+  - {source: LoanDisbursementGate, target: Rule_ExternalUnseededCollateral404, relation: ENFORCES, witness_count: 2}
+  - {source: LoanDisbursementGate, target: Rule_FreezeFacilityEnum, relation: ENFORCES, witness_count: 2}
+  - {source: LoanDisbursementGate, target: Rule_FreezeFacilityRequired, relation: ENFORCES, witness_count: 2}
+  - {source: LoanDisbursementGate, target: Rule_LegacyMaxLtv, relation: ENFORCES, witness_count: 2}
+  - {source: LoanDisbursementGate, target: Rule_LimitAmendAuthActionEnum, relation: ENFORCES, witness_count: 2}
+  - {source: LoanDisbursementGate, target: Rule_LimitAmendAuthActionRequired, relation: ENFORCES, witness_count: 2}
+  - {source: LoanDisbursementGate, target: Rule_LimitAmendAuthorize409, relation: ENFORCES, witness_count: 2}
+  - {source: CorporateLoan, target: Rule_LimitAmendBelowUtilized409, relation: GOVERNS, witness_count: 2}
+  - {source: LoanDisbursementGate, target: Rule_LimitAmendFacilityEnum, relation: ENFORCES, witness_count: 2}
+  - {source: LoanDisbursementGate, target: Rule_LimitAmendNewLimitMin, relation: ENFORCES, witness_count: 2}
+  - {source: LoanDisbursementGate, target: Rule_OnboardAppIdRequired, relation: ENFORCES, witness_count: 2}
+  - {source: LoanDisbursementGate, target: Rule_OnboardMarketValueMin, relation: ENFORCES, witness_count: 2}
+  - {source: LoanDisbursementGate, target: Rule_OnboardMaturityMin, relation: ENFORCES, witness_count: 2}
+  - {source: LoanDisbursementGate, target: Rule_OnboardMaxLtvRange, relation: ENFORCES, witness_count: 2}
+  - {source: LoanDisbursementGate, target: Rule_OnboardRequestedAmountMin, relation: ENFORCES, witness_count: 2}
+  - {source: LoanDisbursementGate, target: Rule_ReleaseAuthActionEnum, relation: ENFORCES, witness_count: 2}
+  - {source: LoanDisbursementGate, target: Rule_ReleasePendingBlocked, relation: ENFORCES, witness_count: 2}
+  - {source: LoanDisbursementGate, target: Rule_RepayAmountMin, relation: ENFORCES, witness_count: 2}
+  - {source: LoanDisbursementGate, target: Rule_RevalueAssetIdRequired, relation: ENFORCES, witness_count: 2}
+  - {source: LoanDisbursementGate, target: Rule_RevalueMarketValueMin, relation: ENFORCES, witness_count: 2}
+  - {source: LoanDisbursementGate, target: Rule_SubstituteAssetClassEnum, relation: ENFORCES, witness_count: 2}
+  - {source: LoanDisbursementGate, target: Rule_SubstituteAuthActionEnum, relation: ENFORCES, witness_count: 2}
+  - {source: LoanDisbursementGate, target: Rule_SubstituteAuthActionRequired, relation: ENFORCES, witness_count: 2}
+  - {source: LoanDisbursementGate, target: Rule_SubstituteCurrencyEnum, relation: ENFORCES, witness_count: 2}
+  - {source: LoanDisbursementGate, target: Rule_SubstituteMarketValueMin, relation: ENFORCES, witness_count: 2}
+  - {source: LoanDisbursementGate, target: Rule_SubstituteMaturityMin, relation: ENFORCES, witness_count: 2}
+  - {source: LoanDisbursementGate, target: Rule_SubstituteNewAssetRequired, relation: ENFORCES, witness_count: 2}
+  - {source: LoanDisbursementGate, target: Rule_SubstituteRatingEnum, relation: ENFORCES, witness_count: 2}
+  - {source: LoanDisbursementGate, target: Rule_SubstituteReleaseAssetRequired, relation: ENFORCES, witness_count: 2}
+  - {source: LoanDisbursementGate, target: Rule_TargetMaxLtv, relation: ENFORCES, witness_count: 2}
+  - {source: LoanDisbursementGate, target: Rule_UiCollateralAssetIdRequired, relation: ENFORCES, witness_count: 2}
+  - {source: LoanDisbursementGate, target: Rule_UiCollateralCurrency, relation: ENFORCES, witness_count: 2}
+  - {source: CorporateLoan, target: Rule_UiCollateralLegacy2019, relation: GOVERNS, witness_count: 2}
+  - {source: LoanDisbursementGate, target: Rule_UiCollateralMarketValueMin, relation: ENFORCES, witness_count: 2}
+  - {source: LoanDisbursementGate, target: Rule_UiCollateralMaturityMin, relation: ENFORCES, witness_count: 2}
+  - {source: LoanDisbursementGate, target: Rule_UiCollateralRatingMin, relation: ENFORCES, witness_count: 2}
+  - {source: CorporateLoan, target: Rule_UiCollateralTarget2026, relation: GOVERNS, witness_count: 2}
+  - {source: CorporateLoan, target: Rule_UiDrawdownAndCure, relation: GOVERNS, witness_count: 2}
+  - {source: LoanDisbursementGate, target: Rule_UiRepayAmountMin, relation: ENFORCES, witness_count: 2}
+  - {source: LoanDisbursementGate, target: Rule_UnfreezeBlockedDuringMarginCall409, relation: ENFORCES, witness_count: 2}
+  - {source: LoanDisbursementGate, target: Rule_UnfreezeFacilityEnum, relation: ENFORCES, witness_count: 2}
+  - {source: LoanDisbursementGate, target: Rule_UnfreezeFacilityRequired, relation: ENFORCES, witness_count: 2}
+  - {source: LoanDisbursementGate, target: Rule_ValuationCureAmountMin, relation: ENFORCES, witness_count: 2}
+  - {source: LoanDisbursementGate, target: Rule_ValuationOracleOkBool, relation: ENFORCES, witness_count: 2}
+  - {source: LoanDisbursementGate, target: Rule_ValuationResolveActionEnum, relation: ENFORCES, witness_count: 2}
+  - {source: LoanDisbursementGate, target: Rule_ValuationResolveNoteRequired, relation: ENFORCES, witness_count: 2}
 
 bindings:
   - what_id: CorporateLoan
@@ -1058,7 +1171,8 @@ bindings:
     how_targets: ["Role_Maker", "How_ApiRcfDrawdownPropose", "How_ApiRcfDrawdownAuthorize"]
     channel: api
     policy: any_how
-    invariant: {}
+    invariant:
+      dual_control: true
 
   - what_id: Req_RcfDrawdownAndRepayRestoresHeadroom
     how_targets: ["How_ApiRcfDrawdownPropose", "How_ApiRcfDrawdownAuthorize", "How_ApiRcfRepay", "How_ApiStateAfterRcfRepay"]

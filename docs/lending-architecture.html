@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Commercial Lending — Solution Architecture &amp; Design Patterns</title>
+  <style>
+    :root {
+      --bg: #0b1120; --surface: #111827; --card: #1e293b; --border: #334155;
+      --text: #f8fafc; --muted: #94a3b8; --sky: #38bdf8; --emerald: #34d399;
+      --amber: #fbbf24; --violet: #a78bfa; --rose: #fb7185;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; padding: 28px; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--text); line-height: 1.5; }
+    .wrap { max-width: 1180px; margin: 0 auto; }
+    h1 { margin: 0 0 6px; font-size: 1.6rem; }
+    .sub { color: var(--muted); font-size: 0.92rem; margin: 0 0 22px; }
+    .badges { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 22px; }
+    .pill { padding: 4px 10px; border-radius: 999px; font-size: 0.78rem; font-weight: 600; border: 1px solid var(--border); background: var(--surface); }
+    .p-ok { color: var(--emerald); border-color: rgba(52,211,153,.45); }
+    .p-warn { color: var(--amber); border-color: rgba(251,191,36,.45); }
+    .p-sky { color: var(--sky); border-color: rgba(56,189,248,.45); }
+    .section { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 18px 20px; margin-bottom: 18px; }
+    .sec-title { font-size: 1rem; font-weight: 700; margin: 0 0 12px; display: flex; justify-content: space-between; align-items: center; }
+    .sec-note { font-size: 0.78rem; color: var(--muted); font-weight: 500; }
+    .diagram { background: #090e1a; border: 1px solid var(--border); border-radius: 10px; padding: 14px; overflow-x: auto; }
+    svg { width: 100%; height: auto; display: block; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 13px 15px; }
+    .card h3 { margin: 0 0 6px; font-size: 0.92rem; color: var(--sky); }
+    .card .meta { font-size: 0.78rem; color: var(--muted); margin-bottom: 6px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+    .card p { margin: 0; font-size: 0.84rem; color: #cbd5e1; }
+    .tag { display: inline-block; margin-top: 8px; margin-right: 4px; padding: 2px 7px; border-radius: 5px; font-size: 0.72rem; font-family: ui-monospace, monospace; background: rgba(56,189,248,.12); color: var(--sky); border: 1px solid rgba(56,189,248,.25); }
+    .tag-rose { background: rgba(251,113,133,.12); color: var(--rose); border-color: rgba(251,113,133,.3); }
+    .tag-emerald { background: rgba(52,211,153,.12); color: var(--emerald); border-color: rgba(52,211,153,.3); }
+    table { width: 100%; border-collapse: collapse; font-size: 0.84rem; }
+    th, td { text-align: left; padding: 9px 10px; border-bottom: 1px solid var(--border); vertical-align: top; }
+    th { color: var(--muted); font-size: 0.76rem; text-transform: uppercase; letter-spacing: .04em; }
+    code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.8rem; color: #e2e8f0; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <h1>Commercial Lending — Solution Architecture &amp; Design Patterns</h1>
+    <p class="sub">Derived from <code>examples/commercial_lending</code> business &amp; functional requirements (<code>what.yaml</code>, <code>when.yaml</code>, <code>how.yaml</code>, BIAN, FINOS CDM, ACTUS) into <code>examples/commercial_lending/code_how.yaml</code>.</p>
+
+    <div class="badges">
+      <span class="pill p-ok">CodeHow Graph: 14 Nodes · 15 Edges</span>
+      <span class="pill p-ok">is_unified: True (coverage_ratio = 1.0)</span>
+      <span class="pill p-ok">meets_depth: True (witness_count = 2)</span>
+      <span class="pill p-ok">todo_items: []</span>
+      <span class="pill p-warn">validate_code_how vs lending_app/app.py: 6 conformance gaps (2112 &ge; 2000 LOC + 5 pattern calls)</span>
+    </div>
+
+    <section class="section">
+      <div class="sec-title">
+        <span>1. Layered Solution Architecture (<code>ArchModule</code> &amp; Dependency Boundaries)</span>
+        <span class="sec-note">Unidirectional dependencies &bull; Domain isolated from API, UI, Adapters &amp; SVTS</span>
+      </div>
+      <div class="diagram">
+        <svg viewBox="0 0 1060 390" role="img" aria-label="Commercial Lending Layered Architecture Diagram">
+          <defs>
+            <marker id="arr" markerWidth="9" markerHeight="7" refX="8" refY="3.5" orient="auto">
+              <polygon points="0 0, 9 3.5, 0 7" fill="#38bdf8" />
+            </marker>
+            <marker id="arr-g" markerWidth="9" markerHeight="7" refX="8" refY="3.5" orient="auto">
+              <polygon points="0 0, 9 3.5, 0 7" fill="#34d399" />
+            </marker>
+          </defs>
+
+          <!-- Presentation Layer -->
+          <rect x="20" y="18" width="230" height="86" rx="10" fill="#1e293b" stroke="#38bdf8" stroke-width="2" />
+          <text x="36" y="42" fill="#38bdf8" font-size="12.5" font-weight="700">Arch_Ui_Cockpit</text>
+          <text x="36" y="60" fill="#cbd5e1" font-size="10.5">lending_app.ui.cockpit</text>
+          <text x="36" y="78" fill="#fb7185" font-size="10">!import: domain*, symphony_svts*</text>
+
+          <!-- API Gateway -->
+          <rect x="330" y="18" width="270" height="86" rx="10" fill="#1e293b" stroke="#38bdf8" stroke-width="2" />
+          <text x="346" y="42" fill="#38bdf8" font-size="12.5" font-weight="700">Arch_Api_HttpGateway</text>
+          <text x="346" y="60" fill="#cbd5e1" font-size="10.5">lending_app.api.http_gateway (REST/RBAC/409)</text>
+          <text x="346" y="78" fill="#fb7185" font-size="10">!import: symphony_svts*, playwright*</text>
+
+          <!-- Services & Adapters Layer -->
+          <rect x="130" y="146" width="250" height="92" rx="10" fill="#1e293b" stroke="#a78bfa" stroke-width="2" />
+          <text x="146" y="170" fill="#a78bfa" font-size="12.5" font-weight="700">Arch_App_WorkflowService</text>
+          <text x="146" y="188" fill="#cbd5e1" font-size="10.5">lending_app.services.workflow</text>
+          <text x="146" y="206" fill="#94a3b8" font-size="10">Maker-Checker, Freeze/Unfreeze, Escalate</text>
+          <text x="146" y="222" fill="#34d399" font-size="10">Pattern: DualControlMakerChecker</text>
+
+          <rect x="420" y="146" width="240" height="92" rx="10" fill="#1e293b" stroke="#a78bfa" stroke-width="2" />
+          <text x="436" y="170" fill="#a78bfa" font-size="12.5" font-weight="700">Arch_App_BatchSweep</text>
+          <text x="436" y="188" fill="#cbd5e1" font-size="10.5">lending_app.services.batch_sweep</text>
+          <text x="436" y="206" fill="#94a3b8" font-size="10">Covenant Sweep &amp; Quarantine</text>
+          <text x="436" y="222" fill="#fb7185" font-size="10">!import: ui*, symphony_svts*</text>
+
+          <rect x="700" y="146" width="330" height="92" rx="10" fill="#1e293b" stroke="#fbbf24" stroke-width="2" />
+          <text x="716" y="170" fill="#fbbf24" font-size="12.5" font-weight="700">Arch_Adapter_ExternalBureau</text>
+          <text x="716" y="188" fill="#cbd5e1" font-size="10.5">lending_app.adapters.bureau_feed</text>
+          <text x="716" y="206" fill="#34d399" font-size="10">Patterns: AsyncJobPolling + CircuitBreaker</text>
+          <text x="716" y="222" fill="#fb7185" font-size="10">!import: ui*, symphony_svts*</text>
+
+          <!-- Domain Core Layer -->
+          <rect x="60" y="282" width="290" height="92" rx="10" fill="#1e293b" stroke="#34d399" stroke-width="2" />
+          <text x="76" y="306" fill="#34d399" font-size="12.5" font-weight="700">Arch_Domain_LoanEngine</text>
+          <text x="76" y="324" fill="#cbd5e1" font-size="10.5">lending_app.domain.loan_engine (ACTUS/CLM)</text>
+          <text x="76" y="342" fill="#fb7185" font-size="10">!import: api*, ui*, adapters*, svts*</text>
+          <text x="76" y="358" fill="#fbbf24" font-size="10">Budget_LendingApp: max_loc = 2000</text>
+
+          <rect x="385" y="282" width="300" height="92" rx="10" fill="#1e293b" stroke="#34d399" stroke-width="2" />
+          <text x="401" y="306" fill="#34d399" font-size="12.5" font-weight="700">Arch_Domain_CollateralCdm</text>
+          <text x="401" y="324" fill="#cbd5e1" font-size="10.5">lending_app.domain.collateral_cdm (CDM/Basel)</text>
+          <text x="401" y="342" fill="#34d399" font-size="10">Pattern: 2iCollateralLtvGate</text>
+          <text x="401" y="358" fill="#fb7185" font-size="10">!import: api*, ui*, adapters*</text>
+
+          <rect x="720" y="282" width="310" height="92" rx="10" fill="#1e293b" stroke="#34d399" stroke-width="2" />
+          <text x="736" y="306" fill="#34d399" font-size="12.5" font-weight="700">Arch_Domain_TemporalPolicy</text>
+          <text x="736" y="324" fill="#cbd5e1" font-size="10.5">lending_app.domain.temporal_policy</text>
+          <text x="736" y="342" fill="#34d399" font-size="10">Pattern: TemporalPolicyStrategy (2019/2026)</text>
+          <text x="736" y="358" fill="#fb7185" font-size="10">!import: api*, ui*, symphony_svts*</text>
+
+          <!-- Arrows -->
+          <line x1="250" y1="61" x2="322" y2="61" stroke="#38bdf8" stroke-width="2" marker-end="url(#arr)" />
+          <line x1="410" y1="104" x2="290" y2="140" stroke="#38bdf8" stroke-width="2" marker-end="url(#arr)" />
+          <line x1="530" y1="104" x2="780" y2="140" stroke="#38bdf8" stroke-width="2" marker-end="url(#arr)" />
+          <line x1="420" y1="192" x2="388" y2="192" stroke="#38bdf8" stroke-width="2" marker-end="url(#arr)" />
+          <line x1="220" y1="238" x2="205" y2="275" stroke="#34d399" stroke-width="2" marker-end="url(#arr-g)" />
+          <line x1="280" y1="238" x2="480" y2="275" stroke="#34d399" stroke-width="2" marker-end="url(#arr-g)" />
+          <line x1="330" y1="238" x2="800" y2="275" stroke="#34d399" stroke-width="2" marker-end="url(#arr-g)" />
+          <line x1="540" y1="238" x2="540" y2="275" stroke="#34d399" stroke-width="2" marker-end="url(#arr-g)" />
+          <line x1="865" y1="238" x2="865" y2="275" stroke="#34d399" stroke-width="2" marker-end="url(#arr-g)" />
+        </svg>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="sec-title">
+        <span>2. Design Patterns Derived from Functional Requirements (<code>DesignPatternCheck</code>)</span>
+        <span class="sec-note">Bound via <code>channel: code</code> in <code>examples/commercial_lending/code_how.yaml</code></span>
+      </div>
+      <div class="grid">
+        <div class="card">
+          <h3>Pat_DualControlMakerChecker</h3>
+          <div class="meta">required_calls: ["propose", "authorize"]</div>
+          <p>Enforces two-step Maker-Checker workflow &amp; Separation of Duties across Drawdown, RCF, Collateral, Limit Amend, and Release.</p>
+          <span class="tag">Req_*DualControl</span>
+        </div>
+        <div class="card">
+          <h3>Pat_2iCollateralLtvGate</h3>
+          <div class="meta">required_calls: ["evaluate_ltv", "freeze_if_breach"]</div>
+          <p>Convergent 2i gate verifying ACTUS exposure against CDM net collateral value under max LTV covenants, freezing on breach.</p>
+          <span class="tag">LoanDisbursementGate</span>
+        </div>
+        <div class="card">
+          <h3>Pat_TemporalPolicyStrategy</h3>
+          <div class="meta">required_calls: ["resolve_policy"]</div>
+          <p>Dispatches epoch-specific LTV &amp; ESG rules by <code>X-As-Of-Date</code> / <code>when_id</code> (Legacy 2019 vs. Cutover 2026).</p>
+          <span class="tag">Req_Headroom*2019/2026</span>
+        </div>
+        <div class="card">
+          <h3>Pat_AsyncJobPolling</h3>
+          <div class="meta">required_calls: ["submit_job", "get_job_status"]</div>
+          <p>Decouples long-running bureau enrichment into non-blocking job submission and deterministic status polling.</p>
+          <span class="tag">Req_AsyncBureauEnrichment</span>
+        </div>
+        <div class="card">
+          <h3>Pat_CircuitBreakerExternalFeed</h3>
+          <div class="meta">required_calls: ["ingest_feed", "handle_infra_failure"]</div>
+          <p>Isolates external product-feed outages and prevents downstream dependency gates from failing silently.</p>
+          <span class="tag">Req_BatchInfraFailDependencyGate</span>
+        </div>
+        <div class="card">
+          <h3>Budget_LendingApp</h3>
+          <div class="meta">glob: "lending_app/*.py" &bull; max_loc: 2000</div>
+          <p>Structural LOC budget encouraging extraction of the current 2,112-LOC monolith into the layered modules above.</p>
+          <span class="tag tag-rose">Current: 2112 &ge; 2000 LOC</span>
+        </div>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="sec-title">
+        <span>3. Requirement &harr; Architecture Traceability (<code>What</code> &harr; <code>CodeHow</code>)</span>
+        <span class="sec-note">14 <code>channel: code</code> bindings</span>
+      </div>
+      <table>
+        <thead>
+          <tr><th>Functional Requirement (<code>What</code>)</th><th>Target <code>CodeHow</code> Modules &amp; Patterns</th><th>Architectural Role</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><code>Req_BianFacilityOnboard</code></td><td><code>Arch_Api_HttpGateway</code>, <code>Arch_App_WorkflowService</code>, <code>Arch_Domain_LoanEngine</code></td><td>API intake &rarr; workflow &rarr; domain facility creation</td></tr>
+          <tr><td><code>Req_*DualControl</code> (5 specs)</td><td><code>Arch_App_WorkflowService</code>, <code>Pat_DualControlMakerChecker</code></td><td>Four-eyes Maker-Checker approval</td></tr>
+          <tr><td><code>LoanDisbursementGate</code>, <code>Req_CollateralRevalueAndMarginFreeze</code></td><td><code>Arch_Domain_CollateralCdm</code>, <code>Pat_2iCollateralLtvGate</code></td><td>2i exposure vs. collateral LTV invariant</td></tr>
+          <tr><td><code>Req_HeadroomLegacy2019Clean</code>, <code>Req_HeadroomCutover2026Breach</code></td><td><code>Arch_Domain_TemporalPolicy</code>, <code>Pat_TemporalPolicyStrategy</code></td><td>Temporal epoch policy dispatch</td></tr>
+          <tr><td><code>Req_BatchSweepCutover2026</code></td><td><code>Arch_App_BatchSweep</code>, <code>Arch_Domain_TemporalPolicy</code></td><td>Scheduled covenant sweep &amp; quarantine</td></tr>
+          <tr><td><code>Req_AsyncBureauEnrichment</code></td><td><code>Arch_Adapter_ExternalBureau</code>, <code>Pat_AsyncJobPolling</code></td><td>Async external bureau integration</td></tr>
+          <tr><td><code>Req_BatchInfraFailDependencyGate</code></td><td><code>Arch_Adapter_ExternalBureau</code>, <code>Pat_CircuitBreakerExternalFeed</code></td><td>Resilience &amp; infra failure isolation</td></tr>
+          <tr><td><code>Req_UiPostApprovalCockpit</code></td><td><code>Arch_Ui_Cockpit</code>, <code>Arch_Api_HttpGateway</code></td><td>UI cockpit decoupled from domain core</td></tr>
+        </tbody>
+      </table>
+    </section>
+  </div>
+</body>
+</html>

@@ -1,0 +1,125 @@
+domain: CommercialLending
+layer: code_how
+nodes:
+  # ── Layered Solution Architecture (derived from commercial_lending What requirements) ──
+  - id: Arch_Domain_LoanEngine
+    type: ArchModule
+    module: lending_app.domain.loan_engine
+    expected_roles: ["should_not_import"]
+    should_not_import: ["lending_app.api*", "lending_app.ui*", "lending_app.adapters*", "symphony_svts*", "playwright*"]
+
+  - id: Arch_Domain_CollateralCdm
+    type: ArchModule
+    module: lending_app.domain.collateral_cdm
+    expected_roles: ["should_not_import"]
+    should_not_import: ["lending_app.api*", "lending_app.ui*", "lending_app.adapters*", "symphony_svts*"]
+
+  - id: Arch_Domain_TemporalPolicy
+    type: ArchModule
+    module: lending_app.domain.temporal_policy
+    expected_roles: ["should_not_import"]
+    should_not_import: ["lending_app.api*", "lending_app.ui*", "symphony_svts*"]
+
+  - id: Arch_App_WorkflowService
+    type: ArchModule
+    module: lending_app.services.workflow
+    expected_roles: ["should_not_import"]
+    may_import: ["lending_app.domain*"]
+    should_not_import: ["lending_app.ui*", "symphony_svts*"]
+
+  - id: Arch_App_BatchSweep
+    type: ArchModule
+    module: lending_app.services.batch_sweep
+    expected_roles: ["should_not_import"]
+    may_import: ["lending_app.domain*", "lending_app.services.workflow"]
+    should_not_import: ["lending_app.ui*", "symphony_svts*"]
+
+  - id: Arch_Adapter_ExternalBureau
+    type: ArchModule
+    module: lending_app.adapters.bureau_feed
+    expected_roles: ["should_not_import"]
+    may_import: ["lending_app.domain*"]
+    should_not_import: ["lending_app.ui*", "symphony_svts*"]
+
+  - id: Arch_Api_HttpGateway
+    type: ArchModule
+    module: lending_app.api.http_gateway
+    expected_roles: ["should_not_import"]
+    may_import: ["lending_app.services*", "lending_app.adapters*", "lending_app.domain*"]
+    should_not_import: ["symphony_svts*", "playwright*"]
+
+  - id: Arch_Ui_Cockpit
+    type: ArchModule
+    module: lending_app.ui.cockpit
+    expected_roles: ["should_not_import"]
+    should_not_import: ["lending_app.domain*", "symphony_svts*"]
+
+  # ── Design Patterns (derived from functional Requirements & Rules) ──
+  - id: Pat_DualControlMakerChecker
+    type: DesignPatternCheck
+    file: lending_app/app.py
+    expected_roles: ["required_calls"]
+    required_calls: ["propose", "authorize"]
+
+  - id: Pat_2iCollateralLtvGate
+    type: DesignPatternCheck
+    file: lending_app/app.py
+    expected_roles: ["required_calls"]
+    required_calls: ["evaluate_ltv", "freeze_if_breach"]
+
+  - id: Pat_TemporalPolicyStrategy
+    type: DesignPatternCheck
+    file: lending_app/app.py
+    expected_roles: ["required_calls"]
+    required_calls: ["resolve_policy"]
+
+  - id: Pat_AsyncJobPolling
+    type: DesignPatternCheck
+    file: lending_app/app.py
+    expected_roles: ["required_calls"]
+    required_calls: ["submit_job", "get_job_status"]
+
+  - id: Pat_CircuitBreakerExternalFeed
+    type: DesignPatternCheck
+    file: lending_app/app.py
+    expected_roles: ["required_calls"]
+    required_calls: ["ingest_feed", "handle_infra_failure"]
+
+  - id: Budget_LendingApp
+    type: StructuralBudget
+    glob: "lending_app/*.py"
+    expected_roles: ["max_loc"]
+    max_loc: 2000
+
+edges:
+  - {source: Arch_Api_HttpGateway, target: Arch_App_WorkflowService, relation: IMPORTS, witness_count: 2}
+  - {source: Arch_Api_HttpGateway, target: Arch_Adapter_ExternalBureau, relation: IMPORTS, witness_count: 2}
+  - {source: Arch_Ui_Cockpit, target: Arch_Api_HttpGateway, relation: CALLS_API, witness_count: 2}
+  - {source: Arch_App_WorkflowService, target: Arch_Domain_LoanEngine, relation: IMPORTS, witness_count: 2}
+  - {source: Arch_App_WorkflowService, target: Arch_Domain_CollateralCdm, relation: IMPORTS, witness_count: 2}
+  - {source: Arch_App_WorkflowService, target: Arch_Domain_TemporalPolicy, relation: IMPORTS, witness_count: 2}
+  - {source: Arch_App_BatchSweep, target: Arch_App_WorkflowService, relation: IMPORTS, witness_count: 2}
+  - {source: Arch_App_BatchSweep, target: Arch_Domain_CollateralCdm, relation: IMPORTS, witness_count: 2}
+  - {source: Arch_Adapter_ExternalBureau, target: Arch_Domain_TemporalPolicy, relation: IMPORTS, witness_count: 2}
+  - {source: Arch_App_WorkflowService, target: Pat_DualControlMakerChecker, relation: IMPLEMENTS, witness_count: 2}
+  - {source: Arch_Domain_CollateralCdm, target: Pat_2iCollateralLtvGate, relation: IMPLEMENTS, witness_count: 2}
+  - {source: Arch_Domain_TemporalPolicy, target: Pat_TemporalPolicyStrategy, relation: IMPLEMENTS, witness_count: 2}
+  - {source: Arch_Adapter_ExternalBureau, target: Pat_AsyncJobPolling, relation: IMPLEMENTS, witness_count: 2}
+  - {source: Arch_Adapter_ExternalBureau, target: Pat_CircuitBreakerExternalFeed, relation: IMPLEMENTS, witness_count: 2}
+  - {source: Arch_Domain_LoanEngine, target: Budget_LendingApp, relation: GOVERNED_BY, witness_count: 2}
+
+bindings:
+  - {what_id: Req_BianFacilityOnboard, how_targets: [Arch_Api_HttpGateway, Arch_App_WorkflowService, Arch_Domain_LoanEngine], channel: code}
+  - {what_id: Req_DrawdownDualControl, how_targets: [Arch_App_WorkflowService, Pat_DualControlMakerChecker], channel: code}
+  - {what_id: Req_RcfDrawdownDualControl, how_targets: [Arch_App_WorkflowService, Pat_DualControlMakerChecker], channel: code}
+  - {what_id: Req_CollateralDualControl, how_targets: [Arch_App_WorkflowService, Pat_DualControlMakerChecker], channel: code}
+  - {what_id: Req_ReleaseDualControl, how_targets: [Arch_App_WorkflowService, Pat_DualControlMakerChecker], channel: code}
+  - {what_id: Req_LimitAmendDualControl, how_targets: [Arch_App_WorkflowService, Pat_DualControlMakerChecker], channel: code}
+  - {what_id: LoanDisbursementGate, how_targets: [Arch_Domain_CollateralCdm, Pat_2iCollateralLtvGate], channel: code}
+  - {what_id: Req_CollateralRevalueAndMarginFreeze, how_targets: [Arch_Domain_CollateralCdm, Pat_2iCollateralLtvGate], channel: code}
+  - {what_id: Req_HeadroomLegacy2019Clean, how_targets: [Arch_Domain_TemporalPolicy, Pat_TemporalPolicyStrategy], channel: code}
+  - {what_id: Req_HeadroomCutover2026Breach, how_targets: [Arch_Domain_TemporalPolicy, Pat_TemporalPolicyStrategy], channel: code}
+  - {what_id: Req_BatchSweepCutover2026, how_targets: [Arch_App_BatchSweep, Arch_Domain_TemporalPolicy], channel: code}
+  - {what_id: Req_AsyncBureauEnrichment, how_targets: [Arch_Adapter_ExternalBureau, Pat_AsyncJobPolling], channel: code}
+  - {what_id: Req_BatchInfraFailDependencyGate, how_targets: [Arch_Adapter_ExternalBureau, Pat_CircuitBreakerExternalFeed], channel: code}
+  - {what_id: Req_UiPostApprovalCockpit, how_targets: [Arch_Ui_Cockpit, Arch_Api_HttpGateway], channel: code}

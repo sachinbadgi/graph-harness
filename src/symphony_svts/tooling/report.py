@@ -5,8 +5,8 @@ from jinja2 import Environment, FileSystemLoader
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
-from symphony_svts.dual_graph import TypeRegistry, _ob_keys, build_dual_kg, find_unbound_whats, load_plugins, match_binding
-from symphony_svts.graph import build_kg, diagnose_failure
+from symphony_svts.dual_graph import TypeRegistry, _ob_keys, build_code_how_kg, build_dual_kg, detect_anupalabdhi_samsaya, find_unbound_whats, load_plugins, match_binding
+from symphony_svts.graph import build_kg, compute_query_coverage_subgraph, diagnose_failure, evaluate_pratipaksa
 from symphony_svts.schema import DomainSpec, read_yaml
 from symphony_svts.solver import TopologySkeleton, verify_state_observability, verify_trajectory_sod
 from symphony_svts.tooling.drift import detect_openapi_drift, detect_schema_boundary_gaps
@@ -27,12 +27,29 @@ def _ui_depth_stats(spec: DomainSpec) -> tuple[int, int, List[str]]:
     return (len(ctrls) - len(todos) + ui_ok), (len(ctrls) + len(ui_bs)), todos
 
 
+def _completeness_todos(g: Any, prefix: str, edges: List[Dict[str, Any]], bindings: List[Any], default_roles: tuple[str, ...] = ()) -> List[str]:
+    """Shared completeness TODO collector for G_what and G_code_how subgraphs."""
+    if g.number_of_nodes() == 0:
+        return []
+    has_w = any("witness_count" in e for e in edges)
+    out = [f"[{prefix}:Gap] {d['node_id']} missing roles {d['missing_roles']}" for d in detect_anupalabdhi_samsaya(g, default_roles=(default_roles if has_w else ()), bindings=bindings)]
+    if has_w:
+        cov = compute_query_coverage_subgraph(g, list(g.nodes()), min_witness_depth=2)
+        if not cov["is_unified"]: out.append(f"[{prefix}:Unification] G_{prefix.lower()} has disconnected islands (coverage_ratio={cov['coverage_ratio']})")
+        out.extend(f"[{prefix}:Depth] Edge {u} -> {v} has witness_count={w} (< 2)" for u, v, w in cov["shallow_edges"])
+    out.extend(f"[{prefix}:Conflict] {nid} has {tp['counter_claim_count']} inhibitory/ungrounded counter-claim(s)" for nid in sorted(g.nodes()) if not (tp := evaluate_pratipaksa(g, nid))["passes_tarka"])
+    return out
+
+
 def collect_po_todos(spec: DomainSpec, spec_dir: Optional[str] = None) -> List[str]:
     """Collects non-blocking Product Owner review TODOs from silent transitions, ARIA controls, and co-located standards."""
     todos: List[str] = []
     for u, v in verify_state_observability(spec.nodes, spec.edges)["silent_transitions"]:
         todos.append(f"[Observability] Silent transition {u} -> {v} has no observable_delta or invariant")
     todos.extend(_ui_depth_stats(spec)[2])
+    g_what, _ = build_dual_kg(spec)
+    todos.extend(_completeness_todos(g_what, "What", spec.edges, spec.bindings, default_roles=("actor", "invariant")))
+    todos.extend(_completeness_todos(build_code_how_kg(spec), "CodeHow", spec.edges, spec.bindings))
     if spec_dir and Path(spec_dir).is_dir():
         d = Path(spec_dir)
         for p in sorted([*d.glob("openapi.json"), *d.glob("bian_*.yml"), *d.glob("bian_*.yaml")]):

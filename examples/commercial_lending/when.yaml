@@ -151,6 +151,8 @@ bindings:
     how_targets: [How_UiCollateralPropose]
     channel: ui
     when_id: Epoch_Legacy2019
+    invariant:
+      expect_text: "Awaiting Checker Authorization"
     inputs:
       asset_id: UST-10Y-19
       asset_class: SOVEREIGN_BOND
@@ -159,6 +161,8 @@ bindings:
     how_targets: [How_UiCollateralPropose]
     channel: ui
     when_id: Cutover_2026
+    invariant:
+      expect_text: "Awaiting Checker Authorization"
     inputs:
       asset_id: UST-10Y-26
       asset_class: SOVEREIGN_BOND

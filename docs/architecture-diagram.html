@@ -444,13 +444,13 @@
             <div class="cards">
               <div class="mod-card enforced-card" data-key="graph">
                 <div class="mod-name">graph.py</div>
-                <div class="mod-desc">In-memory DiGraph builder, DAG cycle check, liveness reachability, min-cut fault isolation.</div>
-                <div class="mod-tags"><span class="tag">build_kg</span><span class="tag">diagnose_failure</span></div>
+                <div class="mod-desc">In-memory DiGraph builder, DAG cycle check, liveness reachability, min-cut fault isolation, PageRank+Steiner G_what completeness &amp; Pratipakṣa veto checks.</div>
+                <div class="mod-tags"><span class="tag">build_kg</span><span class="tag">diagnose_failure</span><span class="law-pill">compute_query_coverage_subgraph</span><span class="law-pill">evaluate_pratipaksa</span></div>
               </div>
               <div class="mod-card enforced-card" data-key="dual_graph">
                 <div class="mod-name">dual_graph.py</div>
-                <div class="mod-desc">Zero-copy subgraph_view (G_what, G_how), TypeRegistry, load_plugins(), and cost-weighted greedy set-cover minimization.</div>
-                <div class="mod-tags"><span class="tag">build_dual_kg</span><span class="tag">minimize_dual_tests</span><span class="gap-pill">GAP: Hardcoded channel types</span></div>
+                <div class="mod-desc">Zero-copy subgraph_view (G_what, G_how), TypeRegistry, load_plugins(), cost-weighted set-cover, Anupalabdhi gap detection &amp; Sāmānya–Viśeṣa inheritance.</div>
+                <div class="mod-tags"><span class="tag">build_dual_kg</span><span class="tag">minimize_dual_tests</span><span class="law-pill">detect_anupalabdhi_samsaya</span><span class="law-pill">inherit_samanya</span></div>
               </div>
               <div class="mod-card enforced-card" data-key="solver">
                 <div class="mod-name">solver.py</div>
@@ -736,6 +736,10 @@
             <div class="ab-card-inner" style="border-color: rgba(52, 211, 153, 0.7); background: rgba(52, 211, 153, 0.06);">
               <div class="ab-title" style="color: var(--emerald);">10. Implemented: Lending Contract Depth (37/37 = 1.0), Pluggable <code>STANDARD_REGISTRY</code> &amp; Live E2E (82/82)</div>
               <div class="ab-mono"><strong>Bug 1 &amp; 2 Resolved:</strong> <code>Rule_OnboardMaxLtvRange</code> emits <code>1.01</code> and <code>lending_app</code> live E2E passes <code>82/82</code> (219 assertions).<br/><strong>L3 Tooling (<code>drift.py</code>) + Lending Spec:</strong> <code>detect_schema_boundary_gaps()</code> inspects <code>Rule</code> <code>on_fail</code> &amp; negative payloads (plus <code>form.fields[].name</code> UI parity), and <code>what.yaml</code> binds <code>Rule_Cdm*</code> (<code>all_variants</code>) to <code>How_ApiCollateralCreateJson</code> &mdash; bringing <code>api_contract_depth_coverage</code> from <code>0.5135</code> to <code>1.0</code> (<code>37/37</code>, <code>todo_items: []</code>, +4 live <code>422</code> tests).<br/><strong>Finance Domain (<code>dispatcher.py</code>):</strong> Replaced closed <code>StandardType</code> branching with pluggable <code>STANDARD_REGISTRY</code> + <code>register_standard()</code> (reducing <code>finance/</code> to <code>969/985</code> LOC).</div>
+            </div>
+            <div class="ab-card-inner" style="border-color: rgba(52, 211, 153, 0.7); background: rgba(52, 211, 153, 0.06);">
+              <div class="ab-title" style="color: var(--emerald);">11. Implemented: Reused <code>G_what</code> Completeness Primitives on <code>CodeHow</code></div>
+              <div class="ab-mono"><strong>No New Framework / No C4:</strong> Reuses existing <code>graph.py</code> + <code>dual_graph.py</code> NetworkX primitives on <code>CODE_HOW_TYPES</code> (<code>ArchModule</code>, <code>TechStackGuard</code>, <code>DesignPatternCheck</code>, <code>StructuralBudget</code>).<br/><strong>Core L2 (<code>dual_graph.py</code>):</strong> Added <code>build_code_how_kg(spec)</code> zero-copy subgraph view over <code>CODE_HOW_TYPES</code>.<br/><strong>Tooling L3 (<code>report.py</code>):</strong> Extracted shared <code>_completeness_todos()</code> in <code>collect_po_todos()</code> to emit <code>[CodeHow:Gap]</code>, <code>[CodeHow:Unification]</code>, <code>[CodeHow:Depth]</code>, and <code>[CodeHow:Conflict]</code> alongside <code>[What:*]</code>.</div>
             </div>
           </div>
         </section>

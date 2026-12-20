@@ -8,7 +8,7 @@ from typing import Any, Dict, Iterable, List, Optional, Set, Tuple
 import networkx as nx
 
 from symphony_svts.graph import build_kg
-from symphony_svts.schema import BindingModel, DomainSpec
+from symphony_svts.schema import BindingModel, DomainSpec, merge_specs
 from symphony_svts.solver import TopologyPattern, TopologySkeleton
 
 CORE_WHAT_TYPES: Set[str] = {"Requirement", "Rule", "BusinessEntity", "ConvergenceGate", "AlertBarrier"}
@@ -147,3 +147,32 @@ def find_unbound_whats(g_what: nx.DiGraph, bindings: List[BindingModel]) -> List
     """Returns sorted What node IDs that have no BindingModel entry."""
     bound = {b.what_id for b in bindings}
     return sorted(n for n in g_what.nodes() if n not in bound)
+
+
+def detect_anupalabdhi_samsaya(g_what: nx.DiGraph, default_roles: Tuple[str, ...] = (), bindings: Optional[List[BindingModel]] = None) -> List[Dict[str, Any]]:
+    """Anupalabdhi: flags What nodes missing expected_roles (or default_roles) as structured SAMSAYA gaps."""
+    doubts: List[Dict[str, Any]] = []
+    bmap: Dict[str, List[BindingModel]] = {}
+    for b in (bindings or []): bmap.setdefault(b.what_id, []).append(b)
+    for nid, nd in sorted(g_what.nodes(data=True)):
+        expected = tuple(nd.get("expected_roles") or default_roles)
+        if not expected: continue
+        present = {str(ed.get("role", "")) for _, _, ed in g_what.out_edges(nid, data=True) if ed.get("role")} | {r for r in expected if nd.get(r)}
+        bs = bmap.get(nid, [])
+        if any(b.invariant for b in bs): present.add("invariant")
+        if any(b.how_targets for b in bs): present.add("actor")
+        missing = [r for r in expected if r not in present]
+        if missing: doubts.append({"node_id": nid, "memory_tier": "SAMSAYA", "missing_roles": missing})
+    return doubts
+
+
+def inherit_samanya(base_spec: DomainSpec, feature_spec: DomainSpec) -> DomainSpec:
+    """Sāmānya-Viśeṣa merge: flows base/standard What defaults into feature_spec with local overrides."""
+    return merge_specs(base_spec, feature_spec, domain=feature_spec.domain, strict=False)
+
+
+def build_code_how_kg(spec: DomainSpec, types: Optional[TypeRegistry] = None) -> nx.DiGraph:
+    """Returns a zero-copy subgraph view over CODE_HOW_TYPES (ArchModule, TechStackGuard, DesignPatternCheck, StructuralBudget)."""
+    treg = types or TypeRegistry()
+    g = build_kg(spec.nodes, spec.edges, allow_cycles=True)
+    return nx.subgraph_view(g, filter_node=lambda n: g.nodes[n].get("type") in treg.code_how_types)
