@@ -155,7 +155,21 @@ bindings:
   - {what_id: Req_BatchSweepCutover2026, how_targets: [Arch_App_BatchSweep, Arch_Domain_TemporalPolicy], channel: code}
   - {what_id: Req_AsyncBureauEnrichment, how_targets: [Arch_Adapter_ExternalBureau, Pat_AsyncJobPolling], channel: code}
   - {what_id: Req_BatchInfraFailDependencyGate, how_targets: [Arch_Adapter_ExternalBureau, Pat_CircuitBreakerExternalFeed], channel: code}
-  - {what_id: Req_UiPostApprovalCockpit, how_targets: [Arch_Ui_Cockpit, Arch_Api_HttpGateway], channel: code}
+  - {what_id: Req_UiPostApprovalCockpit, how_targets: [Arch_Ui_Cockpit, Arch_Api_HttpGateway, Pat_DualControlMakerChecker], channel: code}
   - {what_id: CorporateLoan, how_targets: [Arch_Repo_FacilityStore, Pat_RepositoryAndUnitOfWork], channel: code}
   - {what_id: Req_BianCollateralLifecycle, how_targets: [Arch_Repo_CollateralLedger, Pat_RepositoryAndUnitOfWork], channel: code}
   - {what_id: Req_BatchSweepCutover2026, how_targets: [Arch_Repo_CollateralLedger, Pat_TransactionalOutbox], channel: code}
+  - {what_id: Req_BatchSweepLegacy2019, how_targets: [Arch_App_BatchSweep, Pat_TemporalPolicyStrategy], channel: code}
+  - {what_id: Req_HeadroomQuarantineAndUiAlert, how_targets: [Arch_Domain_TemporalPolicy, Pat_TemporalPolicyStrategy], channel: code}
+  - {what_id: Rule_BureauAsyncLegacy2019, how_targets: [Arch_Adapter_ExternalBureau, Pat_AsyncJobPolling, Pat_TemporalPolicyStrategy], channel: code}
+  - {what_id: Rule_BureauAsyncTarget2026, how_targets: [Arch_Adapter_ExternalBureau, Pat_AsyncJobPolling, Pat_TemporalPolicyStrategy], channel: code}
+  - {what_id: Rule_BureauLegacyTaxOptional, how_targets: [Arch_Domain_TemporalPolicy, Pat_TemporalPolicyStrategy], channel: code}
+  - {what_id: Rule_BureauTargetTaxRequired, how_targets: [Arch_Domain_TemporalPolicy, Pat_TemporalPolicyStrategy], channel: code}
+  - {what_id: Rule_EsgScoreCutover2026, how_targets: [Arch_Domain_TemporalPolicy, Pat_TemporalPolicyStrategy], channel: code}
+  - {what_id: Rule_LegacyMaxLtv, how_targets: [Arch_Domain_TemporalPolicy, Pat_TemporalPolicyStrategy], channel: code}
+  - {what_id: Rule_TargetMaxLtv, how_targets: [Arch_Domain_TemporalPolicy, Pat_TemporalPolicyStrategy], channel: code}
+  - {what_id: Rule_UiCollateralLegacy2019, how_targets: [Arch_Domain_TemporalPolicy, Pat_TemporalPolicyStrategy], channel: code}
+  - {what_id: Rule_UiCollateralTarget2026, how_targets: [Arch_Domain_TemporalPolicy, Pat_TemporalPolicyStrategy], channel: code}
+  - {what_id: Rule_CdmAssetClassMin, how_targets: [Arch_Domain_CollateralCdm, Pat_2iCollateralLtvGate], channel: code}
+  - {what_id: Rule_CdmCurrencyMin, how_targets: [Arch_Domain_CollateralCdm, Pat_2iCollateralLtvGate], channel: code}
+  - {what_id: Rule_CdmRatingMin, how_targets: [Arch_Domain_CollateralCdm, Pat_2iCollateralLtvGate], channel: code}

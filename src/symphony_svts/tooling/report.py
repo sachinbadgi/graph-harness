@@ -41,6 +41,22 @@ def _completeness_todos(g: Any, prefix: str, edges: List[Dict[str, Any]], bindin
     return out
 
 
+def detect_pattern_signals(spec: DomainSpec) -> Dict[str, List[str]]:
+    """Derives deterministic design-pattern signals from What/How/When structural complexity."""
+    nmap = {n["id"]: n for n in spec.nodes}
+    sigs: Dict[str, List[str]] = {}
+    for b in spec.bindings:
+        if b.policy == "all_variants": sigs.setdefault(b.what_id, []).append("Factory/Strategy")
+        if any(nmap.get(t, {}).get("type") in ("ExternalService", "AsyncQueueState") for t in b.how_targets):
+            sigs.setdefault(b.what_id, []).append("CircuitBreaker/Async")
+    for n in spec.nodes:
+        nid = n["id"]
+        if n.get("factors") or n.get("derived_from"): sigs.setdefault(nid, []).append("Factory/Strategy")
+        if n.get("type") == "ConvergenceGate": sigs.setdefault(nid, []).append("Specification/Gate")
+        if n.get("when_id") or n.get("effective_window"): sigs.setdefault(nid, []).append("TemporalStrategy")
+    return {k: sorted(set(v)) for k, v in sigs.items()}
+
+
 def collect_po_todos(spec: DomainSpec, spec_dir: Optional[str] = None) -> List[str]:
     """Collects non-blocking Product Owner review TODOs from silent transitions, ARIA controls, and co-located standards."""
     todos: List[str] = []
@@ -49,7 +65,12 @@ def collect_po_todos(spec: DomainSpec, spec_dir: Optional[str] = None) -> List[s
     todos.extend(_ui_depth_stats(spec)[2])
     g_what, _ = build_dual_kg(spec)
     todos.extend(_completeness_todos(g_what, "What", spec.edges, spec.bindings, default_roles=("actor", "invariant")))
-    todos.extend(_completeness_todos(build_code_how_kg(spec), "CodeHow", spec.edges, spec.bindings))
+    g_code = build_code_how_kg(spec)
+    todos.extend(_completeness_todos(g_code, "CodeHow", spec.edges, spec.bindings))
+    if g_code.number_of_nodes() > 0:
+        pat_ids = {n for n, d in g_code.nodes(data=True) if d.get("type") == "DesignPatternCheck"}
+        pat_bound = {b.what_id for b in spec.bindings if b.channel == "code" and set(b.how_targets) & pat_ids}
+        todos.extend(f"[CodeHow:Signal] {wid} warrants {'/'.join(reasons)} DesignPatternCheck" for wid, reasons in sorted(detect_pattern_signals(spec).items()) if wid not in pat_bound)
     if spec_dir and Path(spec_dir).is_dir():
         d = Path(spec_dir)
         for p in sorted([*d.glob("openapi.json"), *d.glob("bian_*.yml"), *d.glob("bian_*.yaml")]):

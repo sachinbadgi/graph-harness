@@ -2406,6 +2406,45 @@ def test_generic_archunit_solution_ux_and_repo_conformance(spec_dir):
                 assert any("api" in s or "ui" in s for s in nd.get("should_not_import", [])), f"{nid} missing UI/API isolation boundary"
 
 
+def test_detect_pattern_signals_from_what_how_when():
+    """detect_pattern_signals flags only structurally complex What features and emits [CodeHow:Signal] TODOs when unbound to DesignPatternCheck."""
+    from symphony_svts.schema import DomainSpec
+    from symphony_svts.tooling.report import collect_po_todos, detect_pattern_signals
+
+    spec = DomainSpec(
+        domain="Signals",
+        nodes=[
+            {"id": "Req_Simple", "type": "Requirement"},
+            {"id": "Req_Poly", "type": "Requirement", "factors": {"kind": ["A", "B"]}},
+            {"id": "Gate_Conv", "type": "ConvergenceGate"},
+            {"id": "Req_Epoch", "type": "Requirement", "when_id": "Cutover_2026"},
+            {"id": "Req_Ext", "type": "Requirement"},
+            {"id": "How_Crud", "type": "ApiEndpointState", "endpoint": "/crud"},
+            {"id": "How_Ext", "type": "ExternalService", "url": "https://x.test", "expect_resilience": True},
+            {"id": "Arch_Core", "type": "ArchModule", "module": "app.core"},
+            {"id": "Pat_Poly", "type": "DesignPatternCheck", "file": "app/core.py"},
+        ],
+        edges=[],
+        bindings=[
+            {"what_id": "Req_Simple", "how_targets": ["How_Crud"], "channel": "api"},
+            {"what_id": "Req_Ext", "how_targets": ["How_Ext"], "channel": "api"},
+            {"what_id": "Req_Poly", "how_targets": ["Pat_Poly"], "channel": "code"},
+        ],
+    )
+    sigs = detect_pattern_signals(spec)
+    assert "Req_Simple" not in sigs
+    assert "Factory/Strategy" in sigs["Req_Poly"]
+    assert "Specification/Gate" in sigs["Gate_Conv"]
+    assert "TemporalStrategy" in sigs["Req_Epoch"]
+    assert "CircuitBreaker/Async" in sigs["Req_Ext"]
+
+    todos = collect_po_todos(spec)
+    assert not any("[CodeHow:Signal] Req_Simple" in t for t in todos)
+    assert not any("[CodeHow:Signal] Req_Poly" in t for t in todos)
+    assert any(t.startswith("[CodeHow:Signal] Gate_Conv") for t in todos)
+    assert any(t.startswith("[CodeHow:Signal] Req_Ext") for t in todos)
+
+
 
 
 
