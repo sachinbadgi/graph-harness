@@ -4,7 +4,7 @@ from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional
 import networkx as nx
 
-from symphony_svts.dual_graph import CODE_HOW_TYPES
+from symphony_svts.dual_graph import API_TYPES, CODE_HOW_TYPES, UI_TYPES
 from symphony_svts.reverse.emitter import emit_how_specs
 from symphony_svts.reverse.extractors import extract_code_ir
 from symphony_svts.reverse.indexer import index_repository
@@ -37,11 +37,12 @@ def scaffold_from_codebase(repo_root: str | Path, out_dir: Optional[str | Path] 
     ir = extract_code_ir(repo_root)
     how_spec, code_how_spec = emit_how_specs(ir, domain=domain, out_dir=out_dir)
     what_spec = what_scaffolder(how_spec, out_path=None, domain=f"{domain}What") if what_scaffolder else DomainSpec(domain=f"{domain}What", nodes=[], edges=[])
-    for n in code_how_spec.nodes:
-        if n.get("type") in CODE_HOW_TYPES:
-            wid = f"Req_{n['id']}"
-            what_spec.nodes.append({"id": wid, "type": "Requirement", "source_ref": n.get("source_ref")})
-            what_spec.bindings.append(BindingModel(what_id=wid, how_targets=[n["id"]], channel="code", policy="any_how"))
+    targets = [] if what_scaffolder else [(n, "api" if n.get("type") in API_TYPES else ("ui" if n.get("type") in UI_TYPES else "hybrid")) for n in how_spec.nodes if n.get("type", "ViewState") != "Role"]
+    targets += [(n, "code") for n in code_how_spec.nodes if n.get("type") in CODE_HOW_TYPES]
+    for n, ch in targets:
+        wid = f"Req_{n['id']}"
+        what_spec.nodes.append({"id": wid, "type": "Requirement", "source_ref": n.get("source_ref")})
+        what_spec.bindings.append(BindingModel(what_id=wid, how_targets=[n["id"]], channel=ch, policy="any_how"))
     if out_dir is not None:
         write_spec_yaml(what_spec, Path(out_dir) / "what.yaml")
     return {"how": how_spec, "code_how": code_how_spec, "what": what_spec}

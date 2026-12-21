@@ -15,8 +15,8 @@
 - `src/symphony_svts/temporal/` — `G_when` temporal slicing & epoch diffing (`when_graph.py`, `diff.py`)
 - `src/symphony_svts/tooling/` — CLI & developer tools (`cli.py`, `scaffold.py`, `lint.py`, `report.py`, `drift.py`)
 - `src/symphony_svts/reverse/` — AST reverse-engineering & `CodeHow` bridge (`indexer.py`, `extractors.py`, `emitter.py`, `bridge.py`, `unit_codegen.py`)
-- `src/symphony_svts/finance/` & `src/symphony_svts/ayurveda/` — Isolated domain extension subpackages (registered via `symphony_svts.domains` entry points / `TypeRegistry`; never imported by Core or Tooling)
-- `examples/shopping/` — Decoupled Dual-Graph sample (`how.yaml` + `what_base.yaml`, `what_thorough.yaml`, `what_rules.yaml`)
+- `src/symphony_svts/finance/` — Isolated domain extension subpackage (registered via `symphony_svts.domains` entry points / `TypeRegistry`; never imported by Core or Tooling)
+- `examples/property_search/` — Decoupled Tri-Graph sample (`how.yaml`, `what.yaml`, `when.yaml`) consuming the `karaka-kg` property domain
 - `examples/commercial_lending/` — Decoupled Commercial Lending Dual-Graph sample (`how.yaml` + `what.yaml`, `1.0` coverage & RBAC)
 - `examples/commercial_lending_fullstack_spec.yaml` — Legacy monolithic lending spec (referenced by `tests/test_architecture.py`)
 - `.github/workflows/ci.yml` — Automated CI enforcing `lint`, `1.0` coverage, `generate`, and architecture suites
@@ -36,7 +36,7 @@
    - **Upstream EGM Spec Gate (`svts-egm-spec-gate`):** When drafting `what.yaml` from a PO/BA brief or `standards/` (FIBO, BIAN, ACTUS, Basel III, FINOS CDM), use `egm-brainstorm` + `egm-review` (`egm-zoom-out`, `egm-codebase-details`, `egm-design`) upstream to verify requirement completeness and accuracy while blocking scope creep, gold-plating, and duplicate rules—never inside `src/symphony_svts/`.
 3. **Lint, measure gaps, and generate tests deterministically:**
    ```bash
-   .venv/bin/python -m symphony_svts.tooling.cli lint examples/shopping
+   .venv/bin/python -m symphony_svts.tooling.cli lint examples/commercial_lending --strict-completeness
    .venv/bin/python -m symphony_svts.tooling.cli coverage <spec_or_dir> --report-dir build/reports
    .venv/bin/python -m symphony_svts.tooling.cli generate <spec_or_dir> --out tests/generated
    ```
@@ -48,9 +48,9 @@
    - `auth_matrix_coverage == 1.0` (`auth_gaps == []`) & `state_matrix_coverage == 1.0` (`state_gaps == []`)
 4. **Verify tests & architectural budgets:**
    ```bash
-   .venv/bin/pytest tests/test_architecture.py tests/test_finance_architecture.py tests/test_ayurveda_architecture.py tests/test_dual_graph_optimization.py tests/test_framework_refinements.py -q
+   .venv/bin/pytest tests/test_architecture.py tests/test_finance_architecture.py tests/test_dual_graph_optimization.py tests/test_framework_refinements.py -q
    ```
-   Note: `test_lean_glue_code_budget` enforces strict LOC limits: `< 1260` on `src/symphony_svts/*.py`, `< 520` on `tooling/`, `< 680` on `reverse/`, `< 985` on `finance/`, `< 2100` on `ayurveda/`, and `< 220` on `temporal/`.
+   Note: `test_lean_glue_code_budget` enforces strict LOC limits: `< 1380` on `src/symphony_svts/*.py`, `< 560` on `tooling/`, `< 680` on `reverse/`, `< 985` on `finance/`, and `< 220` on `temporal/`.
 
 ## Architecture Terminology
 - **SVTS Tri-Graph (`What` ↔ `TestHow`/`CodeHow` ↔ `When`):** Deterministic test-synthesis graph (`G_what` requirements/rules, `G_how` UI/API/Code mechanics, `G_when` temporal epochs). Note: `docs/Evolve-on-Graph (EoG)...md` describes an upstream LLM-guided `G_macro ↔ G_micro` knowledge-graph research architecture, which is separate from the zero-LLM deterministic SVTS engine.
@@ -62,5 +62,5 @@
 - **Chosen — Live E2E CI Gate (`.github/workflows/ci.yml`):** CI gates `auth_matrix_coverage` and `state_matrix_coverage` at `1.0` and executes generated Playwright suites against live `shopping_app` (`27/27`) and `lending_app` (`97/97`) servers.
 - **Chosen — Linter Assertion Separation (`tooling/lint.py`):** `lint_spec_directory()` rejects `assert_payload`, `expect_text`, and `expect_alert` on `how*.yaml` nodes so business oracles stay unified in `What` `bindings[].invariant` rather than splitting across `How` and `What`.
 - **Not Chosen — 17-Type Pydantic Discriminated Unions:** Rejected `Field(discriminator="type")` with `extra="forbid"` because it breaks omitted `type` defaults, anchor-only `{id}` merge stubs, and custom extension nodes while adding ~120–180 LOC for little downstream typing gain.
-- **Not Chosen — Full Python AST Codegen Compiler:** Explicitly rejected replacing Jinja2/string-based codegen with an AST builder; doing so would require rewriting all `behavior.py` handlers and break the lean glue-code budget (`< 1260` core LOC). `StepIR` + `ast.parse()` verification provide structural safety without the rewrite.
+- **Not Chosen — Full Python AST Codegen Compiler:** Explicitly rejected replacing Jinja2/string-based codegen with an AST builder; doing so would require rewriting all `behavior.py` handlers and break the lean glue-code budget (`< 1380` core LOC). `StepIR` + `ast.parse()` verification provide structural safety without the rewrite.
 - **Resolved:** `ui_types`/`api_types` and `role_type` from `TypeRegistry` are now forwarded into `verify_state_observability()` and `compile_spec()` (`codegen.py`), `is_negative_edge()` is wired, and untrusted `--registry` / `validate_code_how` adapter imports require explicit `--allow-untrusted-plugins` / `--allow-untrusted-adapters`.
