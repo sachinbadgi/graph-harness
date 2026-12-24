@@ -1,0 +1,1273 @@
+domain: lal_kitab_v4
+plugins:
+- symphony_svts.lal_kitab:register_lal_kitab_plugin
+params:
+  lat_min: -90.0
+  lat_max: 90.0
+  lon_min: -180.0
+  lon_max: 180.0
+  rules_limit_min: 1
+  rules_limit_max: 200
+  remedy_duration_days: 43
+  rarity_threshold: 3.5
+nodes:
+- id: LalKitabPrognostics
+  type: ServiceDomain
+  standard: LAL_KITAB
+  title: Lal Kitab 1952 Deterministic Prognostics
+- id: NatalChartComputed
+  type: ContractState
+  standard: LAL_KITAB
+  title: Verified Natal Chart & Enriched Rule Ledger
+- id: Canonical3TierGate
+  type: ConvergenceGate
+  standard: LAL_KITAB
+  title: Canonical 3-Tier Reactive Kundli Convergence Gate
+- id: Req_LoginAuth
+  type: Requirement
+  standard: LAL_KITAB
+  story_id: LK-AUTH-001
+  title: Invalid credentials rejected with HTTP 401
+- id: Req_EphemerisHealth
+  type: Requirement
+  standard: LAL_KITAB
+  story_id: LK-CAP-018
+  title: Explicit Swiss Ephemeris health check without silent dummy fallback
+- id: Req_LocationLookupGet
+  type: Requirement
+  standard: LAL_KITAB
+  story_id: LK-REF-GEO-001
+  title: Geographic GET lookup from machine-readable reference dataset
+- id: Req_LocationLookupPost
+  type: Requirement
+  standard: LAL_KITAB
+  story_id: LK-REF-GEO-001
+  title: Geographic POST lookup from machine-readable reference dataset
+- id: Req_GenerateBirthChart
+  type: Requirement
+  standard: LAL_KITAB
+  story_id: LK-WF-007
+  title: Deterministic birth chart generation with enriched rules provenance
+- id: Req_DomainTrajectories
+  type: Requirement
+  standard: LAL_KITAB
+  story_id: LK-REQ-CANONICAL-3TIER-001
+  title: 75-year canonical domain trajectories gated by NatalFateView
+- id: Req_BirthChartsList
+  type: Requirement
+  standard: LAL_KITAB
+  story_id: LK-STORE-001
+  title: List persisted birth charts
+- id: Req_BirthChartGet404
+  type: Requirement
+  standard: LAL_KITAB
+  story_id: LK-STORE-002
+  title: Unknown chart_id GET returns HTTP 404
+- id: Req_BirthChartDelete404
+  type: Requirement
+  standard: LAL_KITAB
+  story_id: LK-STORE-003
+  title: Unknown chart_id DELETE returns HTTP 404
+- id: Req_AnnualPredictions
+  type: Requirement
+  standard: LAL_KITAB
+  story_id: LK-CAP-026
+  title: Annual Varshphal predictions ordered by 35-year cycle & Lamp Houses
+- id: Req_MonthlyDailyPredictions
+  type: Requirement
+  standard: LAL_KITAB
+  story_id: LK-CAP-027
+  title: Maheena/Din Kundli rotation returning top 5 predictions
+- id: Req_MarriageTiming
+  type: Requirement
+  standard: LAL_KITAB
+  story_id: LK-CAP-028
+  title: 5-day receptive marriage window via Daur-e-Daur slicing
+- id: Req_AuthenticRemedies
+  type: Requirement
+  standard: LAL_KITAB
+  story_id: LK-CAP-020
+  title: Two-sided Upay & Parhez recommendations enforcing guardrails
+- id: Req_SimulateRemedies
+  type: Requirement
+  standard: LAL_KITAB
+  story_id: LK-CAP-020
+  title: Deterministic remedy simulation endpoint
+- id: Req_RulesCatalog
+  type: Requirement
+  standard: LAL_KITAB
+  story_id: REQ-RC-ENRICH-PRIMARY-001
+  title: Paginated catalog querying 1,067 APPROVED non-duplicate enriched rules
+- id: Req_RuleDetail
+  type: Requirement
+  standard: LAL_KITAB
+  story_id: REQ-RC-ENRICH-FIELDS-001
+  title: Single approved rule detail preserving all authentic corpus dimensions
+- id: Req_RuleFlaggedExcluded
+  type: Requirement
+  standard: LAL_KITAB
+  story_id: INV-TRUTH-003
+  title: FLAGGED rule detail returns HTTP 404 by default
+- id: Req_AskChart
+  type: Requirement
+  standard: LAL_KITAB
+  story_id: INV-TRUTH-001
+  title: Deterministic blind Q&A tracing to verified rule_id (0 LLM calls)
+- id: Req_AskChartStream
+  type: Requirement
+  standard: LAL_KITAB
+  story_id: INV-TRUTH-001
+  title: Streaming Q&A endpoint
+- id: Req_PublicFigures
+  type: Requirement
+  standard: LAL_KITAB
+  story_id: REQ-RL-BT-001
+  title: Read-only public figures benchmark cohort endpoint
+- id: Req_MetricsTestRuns
+  type: Requirement
+  standard: LAL_KITAB
+  story_id: LK-OBS-001
+  title: Test run metrics endpoint
+- id: Req_MetricsTaskStatus
+  type: Requirement
+  standard: LAL_KITAB
+  story_id: LK-OBS-002
+  title: Task status endpoint
+- id: Req_UiKundaliInput
+  type: Requirement
+  standard: LAL_KITAB
+  story_id: SCR-KUNDALI-INPUT
+  title: Birth details input form and chart generation trigger
+- id: Req_UiEnrichedChart
+  type: Requirement
+  standard: LAL_KITAB
+  story_id: SCR-ENRICHED-CHART
+  title: Enriched Kundli chart panel and ask-chart Q&A trigger
+- id: Req_UiAspectNetwork
+  type: Requirement
+  standard: LAL_KITAB
+  story_id: SCR-ASPECT-NETWORK
+  title: Aspect fidelity & Takraav collision network screen
+- id: Req_UiVarshphalView
+  type: Requirement
+  standard: LAL_KITAB
+  story_id: SCR-VARSHPHAL-VIEW
+  title: Varshphal 75-year timeline panel and annual predictions trigger
+- id: Req_UiStateLedger
+  type: Requirement
+  standard: LAL_KITAB
+  story_id: SCR-STATE-LEDGER
+  title: Stateful lifespan karma ledger screen
+- id: Req_UiRemedyPanel
+  type: Requirement
+  standard: LAL_KITAB
+  story_id: SCR-REMEDY-PANEL
+  title: Authentic remedies and Parhez panel trigger
+- id: Req_UiForensicReport
+  type: Requirement
+  standard: LAL_KITAB
+  story_id: SCR-FORENSIC-REPORT
+  title: Forensic prediction & rule traceability report screen
+- id: Req_UiMonthlyDailyView
+  type: Requirement
+  standard: LAL_KITAB
+  story_id: SCR-MONTHLY-DAILY-VIEW
+  title: Monthly & daily precision forecast screen
+- id: Req_UiMarriageTiming
+  type: Requirement
+  standard: LAL_KITAB
+  story_id: SCR-MARRIAGE-TIMING
+  title: Marriage timing & 5-day receptive window screen
+- id: Req_UiRulesInspector
+  type: Requirement
+  standard: LAL_KITAB
+  story_id: SCR-ENRICHED-RULES-INSPECTOR
+  title: UI inspector passthrough with XSS escaping and no fabricated prose
+- id: Req_UiLoginScreen
+  type: Requirement
+  standard: LAL_KITAB
+  story_id: SCR-LOGIN
+  title: Sign-in screen
+- id: Req_CodeSchemasPure
+  type: Requirement
+  standard: LAL_KITAB
+  story_id: LK-ARCH-001
+  title: schemas/ stays pure with zero rules/core/api/ui imports
+- id: Req_CodeCoreNoUiLeak
+  type: Requirement
+  standard: LAL_KITAB
+  story_id: LK-SD-009
+  title: core/ never imports ui/ or api/
+- id: Req_CodeRulesNoApiUi
+  type: Requirement
+  standard: LAL_KITAB
+  story_id: LK-CAP-003
+  title: rules/ never imports api/ or ui/
+- id: Req_CodeApprovedOnlyFilter
+  type: Requirement
+  standard: LAL_KITAB
+  story_id: INV-TRUTH-003
+  title: RulesEngine filters enriched_deterministic_rules to APPROVED non-duplicates
+- id: Req_CodeUiXssEscape
+  type: Requirement
+  standard: LAL_KITAB
+  story_id: INV-UI-ENRICH-001
+  title: UI generator escapes rendered rule HTML fields
+- id: Req_CodeServerHardening
+  type: Requirement
+  standard: LAL_KITAB
+  story_id: LK-CAP-003
+  title: FastAPI /api/rules closes SQLite connections and bounds pagination
+- id: Ref_enriched_rules_db
+  type: ReferenceData
+  standard: LAL_KITAB
+  source_ref: enriched_rules.db
+- id: Ref_batch10_5planes_augmentations
+  type: ReferenceData
+  standard: LAL_KITAB
+  source_ref: batch10_5planes_augmentations.json
+- id: Ref_batch10_wealth_exegesis_catalog
+  type: ReferenceData
+  standard: LAL_KITAB
+  source_ref: batch10_wealth_exegesis_catalog.json
+- id: Ref_batch11_5planes_augmentations
+  type: ReferenceData
+  standard: LAL_KITAB
+  source_ref: batch11_5planes_augmentations.json
+- id: Ref_batch11_wealth_exegesis_catalog
+  type: ReferenceData
+  standard: LAL_KITAB
+  source_ref: batch11_wealth_exegesis_catalog.json
+- id: Ref_batch12_5planes_augmentations
+  type: ReferenceData
+  standard: LAL_KITAB
+  source_ref: batch12_5planes_augmentations.json
+- id: Ref_batch12_wealth_exegesis_catalog
+  type: ReferenceData
+  standard: LAL_KITAB
+  source_ref: batch12_wealth_exegesis_catalog.json
+- id: Ref_batch13_5planes_augmentations
+  type: ReferenceData
+  standard: LAL_KITAB
+  source_ref: batch13_5planes_augmentations.json
+- id: Ref_batch13_progeny_exegesis_catalog
+  type: ReferenceData
+  standard: LAL_KITAB
+  source_ref: batch13_progeny_exegesis_catalog.json
+- id: Ref_batch14_5planes_augmentations
+  type: ReferenceData
+  standard: LAL_KITAB
+  source_ref: batch14_5planes_augmentations.json
+- id: Ref_batch14_progeny_exegesis_catalog
+  type: ReferenceData
+  standard: LAL_KITAB
+  source_ref: batch14_progeny_exegesis_catalog.json
+- id: Ref_batch15_5planes_augmentations
+  type: ReferenceData
+  standard: LAL_KITAB
+  source_ref: batch15_5planes_augmentations.json
+- id: Ref_batch15_longevity_property_exegesis_catalog
+  type: ReferenceData
+  standard: LAL_KITAB
+  source_ref: batch15_longevity_property_exegesis_catalog.json
+- id: Ref_batch16_5planes_augmentations
+  type: ReferenceData
+  standard: LAL_KITAB
+  source_ref: batch16_5planes_augmentations.json
+- id: Ref_batch16_property_enemies_gains_exegesis_catalog
+  type: ReferenceData
+  standard: LAL_KITAB
+  source_ref: batch16_property_enemies_gains_exegesis_catalog.json
+- id: Ref_batch17_5planes_augmentations
+  type: ReferenceData
+  standard: LAL_KITAB
+  source_ref: batch17_5planes_augmentations.json
+- id: Ref_batch17_final_exegesis_catalog
+  type: ReferenceData
+  standard: LAL_KITAB
+  source_ref: batch17_final_exegesis_catalog.json
+- id: Ref_batch1_5planes_augmentations
+  type: ReferenceData
+  standard: LAL_KITAB
+  source_ref: batch1_5planes_augmentations.json
+- id: Ref_batch1_marriage_exegesis_catalog
+  type: ReferenceData
+  standard: LAL_KITAB
+  source_ref: batch1_marriage_exegesis_catalog.json
+- id: Ref_batch2_5planes_augmentations
+  type: ReferenceData
+  standard: LAL_KITAB
+  source_ref: batch2_5planes_augmentations.json
+- id: Ref_batch2_marriage_exegesis_catalog
+  type: ReferenceData
+  standard: LAL_KITAB
+  source_ref: batch2_marriage_exegesis_catalog.json
+- id: Ref_batch3_5planes_augmentations
+  type: ReferenceData
+  standard: LAL_KITAB
+  source_ref: batch3_5planes_augmentations.json
+- id: Ref_batch3_marriage_exegesis_catalog
+  type: ReferenceData
+  standard: LAL_KITAB
+  source_ref: batch3_marriage_exegesis_catalog.json
+- id: Ref_batch4_5planes_augmentations
+  type: ReferenceData
+  standard: LAL_KITAB
+  source_ref: batch4_5planes_augmentations.json
+- id: Ref_batch4_health_exegesis_catalog
+  type: ReferenceData
+  standard: LAL_KITAB
+  source_ref: batch4_health_exegesis_catalog.json
+- id: Ref_batch5_5planes_augmentations
+  type: ReferenceData
+  standard: LAL_KITAB
+  source_ref: batch5_5planes_augmentations.json
+- id: Ref_batch5_health_exegesis_catalog
+  type: ReferenceData
+  standard: LAL_KITAB
+  source_ref: batch5_health_exegesis_catalog.json
+- id: Ref_batch6_5planes_augmentations
+  type: ReferenceData
+  standard: LAL_KITAB
+  source_ref: batch6_5planes_augmentations.json
+- id: Ref_batch6_health_exegesis_catalog
+  type: ReferenceData
+  standard: LAL_KITAB
+  source_ref: batch6_health_exegesis_catalog.json
+- id: Ref_batch7_5planes_augmentations
+  type: ReferenceData
+  standard: LAL_KITAB
+  source_ref: batch7_5planes_augmentations.json
+- id: Ref_batch7_career_exegesis_catalog
+  type: ReferenceData
+  standard: LAL_KITAB
+  source_ref: batch7_career_exegesis_catalog.json
+- id: Ref_batch8_5planes_augmentations
+  type: ReferenceData
+  standard: LAL_KITAB
+  source_ref: batch8_5planes_augmentations.json
+- id: Ref_batch8_career_exegesis_catalog
+  type: ReferenceData
+  standard: LAL_KITAB
+  source_ref: batch8_career_exegesis_catalog.json
+- id: Ref_batch9_5planes_augmentations
+  type: ReferenceData
+  standard: LAL_KITAB
+  source_ref: batch9_5planes_augmentations.json
+- id: Ref_batch9_wealth_exegesis_catalog
+  type: ReferenceData
+  standard: LAL_KITAB
+  source_ref: batch9_wealth_exegesis_catalog.json
+- id: Ref_lalkitab_astrological_grammar
+  type: ReferenceData
+  standard: LAL_KITAB
+  source_ref: lalkitab_astrological_grammar.yaml
+- id: Ref_lalkitab_chart_systems_reference
+  type: ReferenceData
+  standard: LAL_KITAB
+  source_ref: lalkitab_chart_systems_reference.yaml
+- id: Ref_lalkitab_domain_forecasting_matrix
+  type: ReferenceData
+  standard: LAL_KITAB
+  source_ref: lalkitab_domain_forecasting_matrix.yaml
+- id: Ref_lalkitab_domain_hazard_acceleration_matrix
+  type: ReferenceData
+  standard: LAL_KITAB
+  source_ref: lalkitab_domain_hazard_acceleration_matrix.yaml
+- id: Ref_lalkitab_ephemeris_benchmark_invariants
+  type: ReferenceData
+  standard: LAL_KITAB
+  source_ref: lalkitab_ephemeris_benchmark_invariants.yaml
+- id: Ref_lalkitab_event_rule_mapping_catalogue
+  type: ReferenceData
+  standard: LAL_KITAB
+  source_ref: lalkitab_event_rule_mapping_catalogue.yaml
+- id: Ref_lalkitab_geographic_locations
+  type: ReferenceData
+  standard: LAL_KITAB
+  source_ref: lalkitab_geographic_locations.yaml
+- id: Ref_lalkitab_planetary_articles
+  type: ReferenceData
+  standard: LAL_KITAB
+  source_ref: lalkitab_planetary_articles.yaml
+- id: Ref_lalkitab_rarity_quantile_matrix
+  type: ReferenceData
+  standard: LAL_KITAB
+  source_ref: lalkitab_rarity_quantile_matrix.yaml
+- id: Ref_lalkitab_reference_tables
+  type: ReferenceData
+  standard: LAL_KITAB
+  source_ref: lalkitab_reference_tables.yaml
+- id: Ref_lalkitab_remedies_and_prohibitions_catalog
+  type: ReferenceData
+  standard: LAL_KITAB
+  source_ref: lalkitab_remedies_and_prohibitions_catalog.yaml
+- id: Ref_lalkitab_survival_hazard_matrix
+  type: ReferenceData
+  standard: LAL_KITAB
+  source_ref: lalkitab_survival_hazard_matrix.yaml
+- id: Ref_lalkitab_varshphal_matrices
+  type: ReferenceData
+  standard: LAL_KITAB
+  source_ref: lalkitab_varshphal_matrices.yaml
+- id: Req_RulesLimit422
+  type: Requirement
+  standard: LAL_KITAB
+  story_id: LK-CAP-003
+edges:
+- source: LalKitabPrognostics
+  target: Canonical3TierGate
+  relation: ENFORCES
+- source: Canonical3TierGate
+  target: NatalChartComputed
+  relation: PRODUCES
+bindings:
+- what_id: LalKitabPrognostics
+  how_targets:
+  - How_ApiGenerateChart
+  channel: api
+  policy: any_how
+  invariant:
+    expect_status: 200
+    assert_payload:
+      dob: '1985-05-15'
+- what_id: NatalChartComputed
+  how_targets:
+  - How_ApiGenerateChart
+  channel: api
+  policy: any_how
+  invariant:
+    expect_status: 200
+    assert_payload:
+      name: Audit Native
+- what_id: Canonical3TierGate
+  how_targets:
+  - How_ApiDomainTrajectories
+  - How_ApiAnnualPredictions
+  channel: api
+  policy: all_variants
+  invariant:
+    expect_status: 200
+    assert_payload:
+      max_age: 75
+- what_id: Req_LoginAuth
+  how_targets:
+  - How_ApiLoginBad
+  channel: api
+  policy: any_how
+  invariant:
+    expect_status: 401
+- what_id: Req_EphemerisHealth
+  how_targets:
+  - How_ApiEphemerisHealth
+  channel: api
+  policy: any_how
+  invariant:
+    expect_status: 200
+    assert_payload:
+      ephemeris_engine: flatlib_swisseph
+      status: HEALTHY
+      fallback_active: false
+- what_id: Req_LocationLookupGet
+  how_targets:
+  - How_ApiSearchLocationGet
+  channel: api
+  policy: any_how
+  invariant:
+    expect_status: 200
+    assert_payload:
+      locations.0.timezone: Asia/Kolkata
+- what_id: Req_LocationLookupPost
+  how_targets:
+  - How_ApiSearchLocationPost
+  channel: api
+  policy: any_how
+  invariant:
+    expect_status: 200
+    assert_payload:
+      locations.0.timezone: Asia/Kolkata
+- what_id: Req_GenerateBirthChart
+  how_targets:
+  - How_ApiGenerateChart
+  channel: api
+  policy: any_how
+  invariant:
+    expect_status: 200
+    assert_payload:
+      name: Audit Native
+      dob: '1985-05-15'
+      tob: '12:00'
+- what_id: Req_DomainTrajectories
+  how_targets:
+  - How_ApiDomainTrajectories
+  channel: api
+  policy: any_how
+  invariant:
+    expect_status: 200
+    assert_payload:
+      native_name: Audit Native
+      birth_year: 1985
+      max_age: 75
+- what_id: Req_BirthChartsList
+  how_targets:
+  - How_ApiBirthChartsList
+  channel: api
+  policy: any_how
+  invariant:
+    expect_status: 200
+- what_id: Req_BirthChartGet404
+  how_targets:
+  - How_ApiBirthChartGet
+  channel: api
+  policy: any_how
+  invariant:
+    expect_status: 404
+- what_id: Req_BirthChartDelete404
+  how_targets:
+  - How_ApiBirthChartDelete
+  channel: api
+  policy: any_how
+  invariant:
+    expect_status: 404
+- what_id: Req_AnnualPredictions
+  how_targets:
+  - How_ApiAnnualPredictions
+  channel: api
+  policy: any_how
+  invariant:
+    expect_status: 200
+    assert_payload:
+      age: 40
+      year: 2024
+      ruler_35yr: Saturn
+- what_id: Req_MonthlyDailyPredictions
+  how_targets:
+  - How_ApiMonthlyDaily
+  channel: api
+  policy: any_how
+  invariant:
+    expect_status: 200
+    assert_payload:
+      resolution: month
+      age: 41
+      month_index: 1
+      month_name: Month 1 (Vaisakh)
+- what_id: Req_MarriageTiming
+  how_targets:
+  - How_ApiMarriageTiming
+  channel: api
+  policy: any_how
+  invariant:
+    expect_status: 200
+    assert_payload:
+      running_age: 28
+      period_ruler_35yr: Mars
+- what_id: Req_AuthenticRemedies
+  how_targets:
+  - How_ApiAuthenticRemedies
+  channel: api
+  policy: any_how
+  invariant:
+    expect_status: 200
+    assert_payload:
+      age: 40
+      is_remediable: true
+- what_id: Req_SimulateRemedies
+  how_targets:
+  - How_ApiSimulateRemedies
+  channel: api
+  policy: any_how
+  invariant:
+    expect_status: 200
+    expect_keys:
+    - simulation_matrix
+    - lifetime_timeline
+- what_id: Req_RulesCatalog
+  how_targets:
+  - How_ApiRulesCatalog
+  channel: api
+  policy: any_how
+  invariant:
+    expect_status: 200
+    assert_payload:
+      total: 1067
+      limit: 50
+      offset: 0
+- what_id: Req_RuleDetail
+  how_targets:
+  - How_ApiRuleDetail
+  channel: api
+  policy: any_how
+  invariant:
+    expect_status: 200
+    assert_payload:
+      audit_status: APPROVED
+- what_id: Req_RuleFlaggedExcluded
+  how_targets:
+  - How_ApiRuleFlaggedBlocked
+  channel: api
+  policy: any_how
+  invariant:
+    expect_status: 404
+- what_id: Req_AskChart
+  how_targets:
+  - How_ApiAskChart
+  channel: api
+  policy: any_how
+  invariant:
+    expect_status: 200
+    assert_payload:
+      target_domain: profession
+      llm_call_required: false
+- what_id: Req_AskChartStream
+  how_targets:
+  - How_ApiAskChartStream
+  channel: api
+  policy: any_how
+  invariant:
+    expect_status: 200
+- what_id: Req_PublicFigures
+  how_targets:
+  - How_ApiPublicFigures
+  channel: api
+  policy: any_how
+  invariant:
+    expect_status: 200
+- what_id: Req_MetricsTestRuns
+  how_targets:
+  - How_ApiMetricsTestRuns
+  channel: api
+  policy: any_how
+  invariant:
+    expect_status: 200
+    assert_payload:
+      figures_queued: 5
+- what_id: Req_MetricsTaskStatus
+  how_targets:
+  - How_ApiMetricsTaskStatus
+  channel: api
+  policy: any_how
+  invariant:
+    expect_status: 200
+    assert_payload:
+      status: SUCCESS
+- what_id: Req_UiLoginScreen
+  how_targets:
+  - Role_Anonymous
+  - How_LoginScreen
+  - How_ApiLoginBad
+  channel: hybrid
+  policy: any_how
+  invariant:
+    expect_status: 401
+- what_id: Req_UiKundaliInput
+  how_targets:
+  - Role_Native
+  - How_KundaliInput
+  - How_ApiGenerateChart
+  channel: hybrid
+  policy: any_how
+  invariant:
+    expect_status: 200
+    expect_text: Birth Details
+- what_id: Req_UiEnrichedChart
+  how_targets:
+  - Role_Native
+  - How_EnrichedChart
+  - How_ApiAskChart
+  channel: hybrid
+  policy: any_how
+  invariant:
+    expect_status: 200
+    expect_text: Lal Kitab v4 Engine
+- what_id: Req_UiAspectNetwork
+  how_targets:
+  - Role_Astrologer
+  - How_AspectNetwork
+  - How_ApiDomainTrajectories
+  channel: hybrid
+  policy: any_how
+  invariant:
+    expect_status: 200
+    expect_text: Lal Kitab v4 Engine
+- what_id: Req_UiVarshphalView
+  how_targets:
+  - Role_Astrologer
+  - How_VarshphalView
+  - How_ApiAnnualPredictions
+  channel: hybrid
+  policy: any_how
+  invariant:
+    expect_status: 200
+    expect_text: Life Timeline Navigator
+- what_id: Req_UiStateLedger
+  how_targets:
+  - Role_Astrologer
+  - How_StateLedger
+  - How_ApiBirthChartsList
+  channel: hybrid
+  policy: any_how
+  invariant:
+    expect_status: 200
+    expect_text: Canonical 3-Tier
+- what_id: Req_UiRemedyPanel
+  how_targets:
+  - Role_Native
+  - How_RemedyPanel
+  - How_ApiAuthenticRemedies
+  channel: hybrid
+  policy: any_how
+  invariant:
+    expect_status: 200
+    expect_text: Remedies
+- what_id: Req_UiForensicReport
+  how_targets:
+  - Role_Native
+  - How_ForensicReport
+  - How_ApiMetricsTestRuns
+  channel: hybrid
+  policy: any_how
+  invariant:
+    expect_status: 200
+    expect_text: Planetary Energy Model
+- what_id: Req_UiMonthlyDailyView
+  how_targets:
+  - Role_Astrologer
+  - How_MonthlyDailyView
+  - How_ApiMonthlyDaily
+  channel: hybrid
+  policy: any_how
+  invariant:
+    expect_status: 200
+    expect_text: Lal Kitab v4 Engine
+- what_id: Req_UiMarriageTiming
+  how_targets:
+  - Role_Native
+  - How_MarriageTimingPanel
+  - How_ApiMarriageTiming
+  channel: hybrid
+  policy: any_how
+  invariant:
+    expect_status: 200
+    expect_text: Lal Kitab v4 Engine
+- what_id: Req_UiRulesInspector
+  how_targets:
+  - Role_Astrologer
+  - How_RulesInspector
+  - How_ApiRulesCatalog
+  - How_ApiRuleDetail
+  channel: hybrid
+  policy: any_how
+  invariant:
+    expect_status: 200
+    expect_text: Rules Engine Inspector
+- what_id: Rule_JupiterMaturity16
+  when_id: epoch_cycle_1
+  how_targets:
+  - How_ApiAnnualPredictions
+  channel: api
+  policy: any_how
+  invariant:
+    expect_status: 200
+- what_id: Rule_SaturnMaturity36
+  when_id: epoch_cycle_2
+  how_targets:
+  - How_ApiAnnualPredictions
+  channel: api
+  policy: any_how
+  invariant:
+    expect_status: 200
+- what_id: Rule_RahuMaturity42
+  when_id: epoch_cycle_2
+  how_targets:
+  - How_ApiAnnualPredictions
+  channel: api
+  policy: any_how
+  invariant:
+    expect_status: 200
+- what_id: Rule_KetuMaturity48
+  when_id: epoch_cycle_2
+  how_targets:
+  - How_ApiAnnualPredictions
+  channel: api
+  policy: any_how
+  invariant:
+    expect_status: 200
+- what_id: Rule_Cycle3Maturity71
+  when_id: epoch_cycle_3
+  how_targets:
+  - How_ApiAnnualPredictions
+  channel: api
+  policy: any_how
+  invariant:
+    expect_status: 200
+- what_id: Req_CodeSchemasPure
+  how_targets:
+  - Arch_Schemas_DataContracts
+  channel: code
+  policy: any_how
+- what_id: Req_CodeCoreNoUiLeak
+  how_targets:
+  - Arch_Core_PredictionRunner
+  - Arch_Core_SynthesisReporter
+  channel: code
+  policy: all_variants
+- what_id: Req_CodeRulesNoApiUi
+  how_targets:
+  - Arch_Rules_RulesEngine
+  channel: code
+  policy: any_how
+- what_id: Req_CodeApprovedOnlyFilter
+  how_targets:
+  - Pat_RulesEngineApprovedOnly
+  channel: code
+  policy: any_how
+- what_id: Req_CodeUiXssEscape
+  how_targets:
+  - Pat_UiGeneratorEscapeHtml
+  channel: code
+  policy: any_how
+- what_id: Req_CodeServerHardening
+  how_targets:
+  - Pat_ServerHardenedRulesApi
+  channel: code
+  policy: any_how
+- what_id: Ref_enriched_rules_db
+  how_targets:
+  - How_ApiRulesCatalog
+  channel: api
+  policy: all_variants
+  invariant:
+    expect_status: 200
+    expect_keys:
+    - total
+- what_id: Ref_batch10_5planes_augmentations
+  how_targets:
+  - How_ApiRulesCatalog
+  channel: api
+  policy: all_variants
+  invariant:
+    expect_status: 200
+    expect_keys:
+    - total
+- what_id: Ref_batch10_wealth_exegesis_catalog
+  how_targets:
+  - How_ApiRulesCatalog
+  channel: api
+  policy: all_variants
+  invariant:
+    expect_status: 200
+    expect_keys:
+    - total
+- what_id: Ref_batch11_5planes_augmentations
+  how_targets:
+  - How_ApiRulesCatalog
+  channel: api
+  policy: all_variants
+  invariant:
+    expect_status: 200
+    expect_keys:
+    - total
+- what_id: Ref_batch11_wealth_exegesis_catalog
+  how_targets:
+  - How_ApiRulesCatalog
+  channel: api
+  policy: all_variants
+  invariant:
+    expect_status: 200
+    expect_keys:
+    - total
+- what_id: Ref_batch12_5planes_augmentations
+  how_targets:
+  - How_ApiRulesCatalog
+  channel: api
+  policy: all_variants
+  invariant:
+    expect_status: 200
+    expect_keys:
+    - total
+- what_id: Ref_batch12_wealth_exegesis_catalog
+  how_targets:
+  - How_ApiRulesCatalog
+  channel: api
+  policy: all_variants
+  invariant:
+    expect_status: 200
+    expect_keys:
+    - total
+- what_id: Ref_batch13_5planes_augmentations
+  how_targets:
+  - How_ApiRulesCatalog
+  channel: api
+  policy: all_variants
+  invariant:
+    expect_status: 200
+    expect_keys:
+    - total
+- what_id: Ref_batch13_progeny_exegesis_catalog
+  how_targets:
+  - How_ApiRulesCatalog
+  channel: api
+  policy: all_variants
+  invariant:
+    expect_status: 200
+    expect_keys:
+    - total
+- what_id: Ref_batch14_5planes_augmentations
+  how_targets:
+  - How_ApiRulesCatalog
+  channel: api
+  policy: all_variants
+  invariant:
+    expect_status: 200
+    expect_keys:
+    - total
+- what_id: Ref_batch14_progeny_exegesis_catalog
+  how_targets:
+  - How_ApiRulesCatalog
+  channel: api
+  policy: all_variants
+  invariant:
+    expect_status: 200
+    expect_keys:
+    - total
+- what_id: Ref_batch15_5planes_augmentations
+  how_targets:
+  - How_ApiRulesCatalog
+  channel: api
+  policy: all_variants
+  invariant:
+    expect_status: 200
+    expect_keys:
+    - total
+- what_id: Ref_batch15_longevity_property_exegesis_catalog
+  how_targets:
+  - How_ApiRulesCatalog
+  channel: api
+  policy: all_variants
+  invariant:
+    expect_status: 200
+    expect_keys:
+    - total
+- what_id: Ref_batch16_5planes_augmentations
+  how_targets:
+  - How_ApiRulesCatalog
+  channel: api
+  policy: all_variants
+  invariant:
+    expect_status: 200
+    expect_keys:
+    - total
+- what_id: Ref_batch16_property_enemies_gains_exegesis_catalog
+  how_targets:
+  - How_ApiRulesCatalog
+  channel: api
+  policy: all_variants
+  invariant:
+    expect_status: 200
+    expect_keys:
+    - total
+- what_id: Ref_batch17_5planes_augmentations
+  how_targets:
+  - How_ApiRulesCatalog
+  channel: api
+  policy: all_variants
+  invariant:
+    expect_status: 200
+    expect_keys:
+    - total
+- what_id: Ref_batch17_final_exegesis_catalog
+  how_targets:
+  - How_ApiRulesCatalog
+  channel: api
+  policy: all_variants
+  invariant:
+    expect_status: 200
+    expect_keys:
+    - total
+- what_id: Ref_batch1_5planes_augmentations
+  how_targets:
+  - How_ApiRulesCatalog
+  channel: api
+  policy: all_variants
+  invariant:
+    expect_status: 200
+    expect_keys:
+    - total
+- what_id: Ref_batch1_marriage_exegesis_catalog
+  how_targets:
+  - How_ApiMarriageTiming
+  channel: api
+  policy: all_variants
+  invariant:
+    expect_status: 200
+    expect_keys:
+    - running_age
+- what_id: Ref_batch2_5planes_augmentations
+  how_targets:
+  - How_ApiRulesCatalog
+  channel: api
+  policy: all_variants
+  invariant:
+    expect_status: 200
+    expect_keys:
+    - total
+- what_id: Ref_batch2_marriage_exegesis_catalog
+  how_targets:
+  - How_ApiMarriageTiming
+  channel: api
+  policy: all_variants
+  invariant:
+    expect_status: 200
+    expect_keys:
+    - running_age
+- what_id: Ref_batch3_5planes_augmentations
+  how_targets:
+  - How_ApiRulesCatalog
+  channel: api
+  policy: all_variants
+  invariant:
+    expect_status: 200
+    expect_keys:
+    - total
+- what_id: Ref_batch3_marriage_exegesis_catalog
+  how_targets:
+  - How_ApiMarriageTiming
+  channel: api
+  policy: all_variants
+  invariant:
+    expect_status: 200
+    expect_keys:
+    - running_age
+- what_id: Ref_batch4_5planes_augmentations
+  how_targets:
+  - How_ApiRulesCatalog
+  channel: api
+  policy: all_variants
+  invariant:
+    expect_status: 200
+    expect_keys:
+    - total
+- what_id: Ref_batch4_health_exegesis_catalog
+  how_targets:
+  - How_ApiRulesCatalog
+  channel: api
+  policy: all_variants
+  invariant:
+    expect_status: 200
+    expect_keys:
+    - total
+- what_id: Ref_batch5_5planes_augmentations
+  how_targets:
+  - How_ApiRulesCatalog
+  channel: api
+  policy: all_variants
+  invariant:
+    expect_status: 200
+    expect_keys:
+    - total
+- what_id: Ref_batch5_health_exegesis_catalog
+  how_targets:
+  - How_ApiRulesCatalog
+  channel: api
+  policy: all_variants
+  invariant:
+    expect_status: 200
+    expect_keys:
+    - total
+- what_id: Ref_batch6_5planes_augmentations
+  how_targets:
+  - How_ApiRulesCatalog
+  channel: api
+  policy: all_variants
+  invariant:
+    expect_status: 200
+    expect_keys:
+    - total
+- what_id: Ref_batch6_health_exegesis_catalog
+  how_targets:
+  - How_ApiRulesCatalog
+  channel: api
+  policy: all_variants
+  invariant:
+    expect_status: 200
+    expect_keys:
+    - total
+- what_id: Ref_batch7_5planes_augmentations
+  how_targets:
+  - How_ApiRulesCatalog
+  channel: api
+  policy: all_variants
+  invariant:
+    expect_status: 200
+    expect_keys:
+    - total
+- what_id: Ref_batch7_career_exegesis_catalog
+  how_targets:
+  - How_ApiRulesCatalog
+  channel: api
+  policy: all_variants
+  invariant:
+    expect_status: 200
+    expect_keys:
+    - total
+- what_id: Ref_batch8_5planes_augmentations
+  how_targets:
+  - How_ApiRulesCatalog
+  channel: api
+  policy: all_variants
+  invariant:
+    expect_status: 200
+    expect_keys:
+    - total
+- what_id: Ref_batch8_career_exegesis_catalog
+  how_targets:
+  - How_ApiRulesCatalog
+  channel: api
+  policy: all_variants
+  invariant:
+    expect_status: 200
+    expect_keys:
+    - total
+- what_id: Ref_batch9_5planes_augmentations
+  how_targets:
+  - How_ApiRulesCatalog
+  channel: api
+  policy: all_variants
+  invariant:
+    expect_status: 200
+    expect_keys:
+    - total
+- what_id: Ref_batch9_wealth_exegesis_catalog
+  how_targets:
+  - How_ApiRulesCatalog
+  channel: api
+  policy: all_variants
+  invariant:
+    expect_status: 200
+    expect_keys:
+    - total
+- what_id: Ref_lalkitab_astrological_grammar
+  how_targets:
+  - How_ApiRulesCatalog
+  channel: api
+  policy: all_variants
+  invariant:
+    expect_status: 200
+    expect_keys:
+    - total
+- what_id: Ref_lalkitab_chart_systems_reference
+  how_targets:
+  - How_ApiRulesCatalog
+  channel: api
+  policy: all_variants
+  invariant:
+    expect_status: 200
+    expect_keys:
+    - total
+- what_id: Ref_lalkitab_domain_forecasting_matrix
+  how_targets:
+  - How_ApiDomainTrajectories
+  channel: api
+  policy: all_variants
+  invariant:
+    expect_status: 200
+    expect_keys:
+    - domains
+- what_id: Ref_lalkitab_domain_hazard_acceleration_matrix
+  how_targets:
+  - How_ApiDomainTrajectories
+  channel: api
+  policy: all_variants
+  invariant:
+    expect_status: 200
+    expect_keys:
+    - domains
+- what_id: Ref_lalkitab_ephemeris_benchmark_invariants
+  how_targets:
+  - How_ApiEphemerisHealth
+  channel: api
+  policy: all_variants
+  invariant:
+    expect_status: 200
+    expect_keys:
+    - status
+- what_id: Ref_lalkitab_event_rule_mapping_catalogue
+  how_targets:
+  - How_ApiRulesCatalog
+  channel: api
+  policy: all_variants
+  invariant:
+    expect_status: 200
+    expect_keys:
+    - total
+- what_id: Ref_lalkitab_geographic_locations
+  how_targets:
+  - How_ApiSearchLocationGet
+  channel: api
+  policy: all_variants
+  invariant:
+    expect_status: 200
+    expect_keys:
+    - locations
+- what_id: Ref_lalkitab_planetary_articles
+  how_targets:
+  - How_ApiRulesCatalog
+  channel: api
+  policy: all_variants
+  invariant:
+    expect_status: 200
+    expect_keys:
+    - total
+- what_id: Ref_lalkitab_rarity_quantile_matrix
+  how_targets:
+  - How_ApiRulesCatalog
+  channel: api
+  policy: all_variants
+  invariant:
+    expect_status: 200
+    expect_keys:
+    - total
+- what_id: Ref_lalkitab_reference_tables
+  how_targets:
+  - How_ApiRulesCatalog
+  channel: api
+  policy: all_variants
+  invariant:
+    expect_status: 200
+    expect_keys:
+    - total
+- what_id: Ref_lalkitab_remedies_and_prohibitions_catalog
+  how_targets:
+  - How_ApiAuthenticRemedies
+  channel: api
+  policy: all_variants
+  invariant:
+    expect_status: 200
+    expect_keys:
+    - age
+- what_id: Ref_lalkitab_survival_hazard_matrix
+  how_targets:
+  - How_ApiDomainTrajectories
+  channel: api
+  policy: all_variants
+  invariant:
+    expect_status: 200
+    expect_keys:
+    - domains
+- what_id: Ref_lalkitab_varshphal_matrices
+  how_targets:
+  - How_ApiAnnualPredictions
+  channel: api
+  policy: all_variants
+  invariant:
+    expect_status: 200
+    expect_keys:
+    - age
+- what_id: Req_RulesLimit422
+  how_targets:
+  - How_ApiRulesLimitBlocked
+  channel: api
+  policy: any_how
+  invariant:
+    expect_status: 422

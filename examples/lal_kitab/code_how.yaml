@@ -1,0 +1,49 @@
+domain: LalKitabV4
+layer: code_how
+nodes:
+  - id: Arch_Schemas_DataContracts
+    type: ArchModule
+    module: lalkitab.schemas.data_contracts
+    expected_roles: ["should_not_import"]
+    should_not_import: ["lalkitab.rules*", "lalkitab.core*", "lalkitab.api*", "lalkitab.ui*"]
+
+  - id: Arch_Core_SynthesisReporter
+    type: ArchModule
+    module: lalkitab.core.synthesis_reporter
+    expected_roles: ["should_not_import"]
+    should_not_import: ["lalkitab.ui*", "lalkitab.api*", "lalkitab.rules*"]
+
+  - id: Arch_Core_PredictionRunner
+    type: ArchModule
+    module: lalkitab.core.prediction_runner
+    expected_roles: ["should_not_import"]
+    should_not_import: ["lalkitab.ui*", "lalkitab.api*"]
+
+  - id: Arch_Rules_RulesEngine
+    type: ArchModule
+    module: lalkitab.rules.rules_engine
+    expected_roles: ["should_not_import"]
+    should_not_import: ["lalkitab.api*", "lalkitab.ui*"]
+
+  - id: Pat_RulesEngineApprovedOnly
+    type: DesignPatternCheck
+    file: lalkitab/rules/rules_engine.py
+    expected_roles: ["required_calls"]
+    required_calls: ["execute", "connect", "close"]
+
+  - id: Pat_UiGeneratorEscapeHtml
+    type: DesignPatternCheck
+    file: lalkitab/ui/generator.py
+    expected_roles: ["required_calls"]
+    required_calls: ["compile_html_template", "compile_javascript_controller"]
+
+  - id: Pat_ServerHardenedRulesApi
+    type: DesignPatternCheck
+    file: lalkitab/api/server.py
+    expected_roles: ["required_calls"]
+    required_calls: ["closing", "Query"]
+
+edges:
+  - {source: Arch_Core_PredictionRunner, target: Arch_Core_SynthesisReporter, relation: IMPORTS}
+  - {source: Arch_Core_SynthesisReporter, target: Arch_Schemas_DataContracts, relation: IMPORTS}
+  - {source: Arch_Rules_RulesEngine, target: Arch_Schemas_DataContracts, relation: IMPORTS}

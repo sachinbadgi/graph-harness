@@ -1,0 +1,26 @@
+temporal_baselines:
+  epoch_cycle_1:
+    start_age: 1
+    end_age: 35
+    params: {cycle_index: 1, rarity_threshold: 3.5}
+  epoch_cycle_2:
+    start_age: 36
+    end_age: 70
+    params: {cycle_index: 2, rarity_threshold: 3.5}
+  epoch_cycle_3:
+    start_age: 71
+    end_age: 75
+    params: {cycle_index: 3, rarity_threshold: 3.5}
+
+nodes:
+  - {id: epoch_cycle_1, type: Epoch, as_of: "age-01-to-35"}
+  - {id: epoch_cycle_2, type: Epoch, as_of: "age-36-to-70"}
+  - {id: epoch_cycle_3, type: Epoch, as_of: "age-71-to-75"}
+
+  - {id: Rule_JupiterMaturity16, type: Requirement, standard: LAL_KITAB, when_id: epoch_cycle_1, title: "Jupiter Pakka Aayu awakening at age 16"}
+  - {id: Rule_SaturnMaturity36, type: Requirement, standard: LAL_KITAB, when_id: epoch_cycle_2, title: "Saturn Pakka Aayu awakening at age 36"}
+  - {id: Rule_RahuMaturity42, type: Requirement, standard: LAL_KITAB, when_id: epoch_cycle_2, title: "Rahu Pakka Aayu awakening at age 42"}
+  - {id: Rule_KetuMaturity48, type: Requirement, standard: LAL_KITAB, when_id: epoch_cycle_2, title: "Ketu Pakka Aayu awakening at age 48"}
+  - {id: Rule_Cycle3Maturity71, type: Requirement, standard: LAL_KITAB, when_id: epoch_cycle_3, title: "Cycle 3 maturity epoch ages 71-75"}
+
+edges: []

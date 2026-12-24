@@ -1,0 +1,400 @@
+domain: "LalKitabHow"
+base_url: "http://127.0.0.1:8000"
+
+nodes:
+  - {id: Role_Native, type: Role, role: NATIVE}
+  - {id: Role_Astrologer, type: Role, role: ASTROLOGER}
+  - {id: Role_Anonymous, type: Role, role: ANONYMOUS}
+
+  # ── All 10 UX Screens mapped honestly to the live /app/ SPA ──
+  - id: How_KundaliInput
+    type: ScreenState
+    actor: NATIVE
+    route: "/app/"
+    aria_snapshot: |
+      - banner:
+        - text: /Lal Kitab v4 Engine/
+    form:
+      fields:
+        - {name: "subject_name", label: "Full Name", value: "Audit Native"}
+        - {name: "dob", label: "Date of Birth", value: "1985-05-15"}
+        - {name: "tob", label: "Time of Birth", value: "12:00"}
+        - {name: "lat", label: "Latitude", value: "28.6139"}
+        - {name: "lon", label: "Longitude", value: "77.2090"}
+
+  - id: How_EnrichedChart
+    type: ScreenState
+    actor: NATIVE
+    route: "/app/"
+    aria_snapshot: |
+      - banner:
+        - text: /Lal Kitab v4 Engine/
+
+  - id: How_AspectNetwork
+    type: ScreenState
+    actor: ASTROLOGER
+    route: "/app/"
+    aria_snapshot: |
+      - banner:
+        - text: /Lal Kitab v4 Engine/
+
+  - id: How_VarshphalView
+    type: ScreenState
+    actor: ASTROLOGER
+    route: "/app/"
+    aria_snapshot: |
+      - banner:
+        - text: /Lal Kitab v4 Engine/
+
+  - id: How_StateLedger
+    type: ScreenState
+    actor: ASTROLOGER
+    route: "/app/"
+    aria_snapshot: |
+      - banner:
+        - text: /Lal Kitab v4 Engine/
+
+  - id: How_RemedyPanel
+    type: ScreenState
+    actor: NATIVE
+    route: "/app/"
+    aria_snapshot: |
+      - banner:
+        - text: /Lal Kitab v4 Engine/
+
+  - id: How_ForensicReport
+    type: ScreenState
+    actor: NATIVE
+    route: "/app/"
+    aria_snapshot: |
+      - banner:
+        - text: /Lal Kitab v4 Engine/
+
+  - id: How_MonthlyDailyView
+    type: ScreenState
+    actor: ASTROLOGER
+    route: "/app/"
+    aria_snapshot: |
+      - banner:
+        - text: /Lal Kitab v4 Engine/
+
+  - id: How_MarriageTimingPanel
+    type: ScreenState
+    actor: NATIVE
+    route: "/app/"
+    aria_snapshot: |
+      - banner:
+        - text: /Lal Kitab v4 Engine/
+
+  - id: How_RulesInspector
+    type: ScreenState
+    actor: ASTROLOGER
+    route: "/app/"
+    aria_snapshot: |
+      - banner:
+        - text: /Lal Kitab v4 Engine/
+
+  - id: How_LoginScreen
+    type: ScreenState
+    actor: ANONYMOUS
+    route: "/app/"
+    aria_snapshot: |
+      - banner:
+        - text: /Lal Kitab v4 Engine/
+
+  # ── All 19 Live OpenAPI Routes (21 HTTP Operations) with Concrete Live Payloads ──
+  - id: How_ApiLoginBad
+    type: ApiEndpointState
+    endpoint: "/login"
+    method: "POST"
+    data: {username: "invalid_user", password: "invalid_password"}
+    expect_status: 401
+
+  - id: How_ApiEphemerisHealth
+    type: ApiEndpointState
+    endpoint: "/ephemeris-health"
+    method: "GET"
+    expect_status: 200
+
+  - id: How_ApiSearchLocationGet
+    type: ApiEndpointState
+    endpoint: "/search-location?q=Delhi"
+    method: "GET"
+    expect_status: 200
+
+  - id: How_ApiSearchLocationPost
+    type: ApiEndpointState
+    endpoint: "/search-location"
+    method: "POST"
+    data: {query: "Delhi"}
+    expect_status: 200
+
+  - id: How_ApiGenerateChart
+    type: ApiEndpointState
+    actor: NATIVE
+    endpoint: "/lal-kitab/generate-birth-chart"
+    method: "POST"
+    data:
+      name: "Audit Native"
+      dob: "1985-05-15"
+      tob: "12:00"
+      pob: "New Delhi, India"
+      lat: 28.6139
+      lon: 77.2090
+      gender: "M"
+      source_method: "vedic"
+    expect_status: 200
+
+  - id: How_ApiDomainTrajectories
+    type: ApiEndpointState
+    actor: NATIVE
+    endpoint: "/calculate-domain-trajectories"
+    method: "POST"
+    data:
+      name: "Audit Native"
+      dob: "1985-05-15"
+      tob: "12:00"
+      pob: "New Delhi, India"
+      lat: 28.6139
+      lon: 77.2090
+      max_age: 75
+    expect_status: 200
+
+  - id: How_ApiBirthChartsList
+    type: ApiEndpointState
+    actor: ASTROLOGER
+    endpoint: "/lal-kitab/birth-charts"
+    method: "GET"
+    expect_status: 200
+
+  - id: How_ApiBirthChartGet
+    type: ApiEndpointState
+    actor: ASTROLOGER
+    endpoint: "/lal-kitab/birth-charts/999999"
+    method: "GET"
+    expect_status: 404
+
+  - id: How_ApiBirthChartDelete
+    type: ApiEndpointState
+    actor: ASTROLOGER
+    endpoint: "/lal-kitab/birth-charts/999999"
+    method: "DELETE"
+    expect_status: 404
+
+  - id: How_ApiAnnualPredictions
+    type: ApiEndpointState
+    actor: ASTROLOGER
+    endpoint: "/api/annual-predictions"
+    method: "POST"
+    data:
+      birth_chart:
+        planets_in_houses:
+          Sun: {house: 1}
+          Moon: {house: 4}
+          Mars: {house: 10}
+          Mercury: {house: 1}
+          Jupiter: {house: 9}
+          Venus: {house: 7}
+          Saturn: {house: 10}
+          Rahu: {house: 6}
+          Ketu: {house: 12}
+      age: 40
+      birth_year: 1985
+      max_predictions: 5
+    expect_status: 200
+
+  - id: How_ApiMonthlyDaily
+    type: ApiEndpointState
+    actor: ASTROLOGER
+    endpoint: "/api/monthly-daily-predictions"
+    method: "POST"
+    data:
+      birth_chart:
+        planets_in_houses:
+          Sun: {house: 1}
+          Moon: {house: 4}
+          Mars: {house: 10}
+          Mercury: {house: 1}
+          Jupiter: {house: 9}
+          Venus: {house: 7}
+          Saturn: {house: 10}
+          Rahu: {house: 6}
+          Ketu: {house: 12}
+      birth_date: "1985-05-15"
+      target_date: "2025-05-20"
+      resolution: "month"
+      max_predictions: 5
+    expect_status: 200
+
+  - id: How_ApiMarriageTiming
+    type: ApiEndpointState
+    actor: NATIVE
+    endpoint: "/api/v1/marriage-timing/predict"
+    method: "POST"
+    data:
+      birth_date: "1985-05-15"
+      birth_time: "12:00"
+      natal_chart:
+        planets_in_houses:
+          Sun: {house: 1}
+          Moon: {house: 4}
+          Mars: {house: 10}
+          Mercury: {house: 1}
+          Jupiter: {house: 9}
+          Venus: {house: 7}
+          Saturn: {house: 10}
+          Rahu: {house: 6}
+          Ketu: {house: 12}
+      target_age: 28
+    expect_status: 200
+
+  - id: How_ApiAuthenticRemedies
+    type: ApiEndpointState
+    actor: NATIVE
+    endpoint: "/api/authentic-remedies"
+    method: "POST"
+    data:
+      birth_chart:
+        planets_in_houses:
+          Sun: {house: 1}
+          Moon: {house: 4}
+          Mars: {house: 10}
+          Mercury: {house: 1}
+          Jupiter: {house: 9}
+          Venus: {house: 7}
+          Saturn: {house: 10}
+          Rahu: {house: 6}
+          Ketu: {house: 12}
+      age: 40
+    expect_status: 200
+
+  - id: How_ApiSimulateRemedies
+    type: ApiEndpointState
+    actor: NATIVE
+    endpoint: "/simulate-remedies"
+    method: "POST"
+    data:
+      chart_data:
+        planets_in_houses:
+          Sun: {house: 1}
+          Saturn: {house: 10}
+      proposed_shifts: {}
+      current_age: 40
+    expect_status: 200
+
+  - id: How_ApiRulesCatalog
+    type: ApiEndpointState
+    actor: ASTROLOGER
+    endpoint: "/api/rules"
+    method: "GET"
+    expect_status: 200
+
+  - id: How_ApiRuleDetail
+    type: ApiEndpointState
+    actor: ASTROLOGER
+    endpoint: "/api/rules/LK_GOSW_CH17_MARR_JUPITER_H1"
+    method: "GET"
+    expect_status: 200
+
+  - id: How_ApiRuleFlaggedBlocked
+    type: ApiEndpointState
+    actor: ASTROLOGER
+    endpoint: "/api/rules/LK_GOSW_CH17_MARR_SUN_H7"
+    method: "GET"
+    expect_status: 404
+
+  - id: How_ApiRulesLimitBlocked
+    type: ApiEndpointState
+    actor: ASTROLOGER
+    endpoint: "/api/rules?limit=500"
+    method: "GET"
+    expect_status: 422
+
+  - id: How_ApiAskChart
+    type: ApiEndpointState
+    actor: NATIVE
+    endpoint: "/ask-chart"
+    method: "POST"
+    data:
+      question: "Career outlook?"
+      chart_data:
+        planets_in_houses:
+          Sun: {house: 1}
+          Saturn: {house: 10}
+      current_age: 40
+    expect_status: 200
+
+  - id: How_ApiAskChartStream
+    type: ApiEndpointState
+    actor: NATIVE
+    endpoint: "/ask-chart-premium/stream"
+    method: "POST"
+    data:
+      question: "Career outlook?"
+      chart_data:
+        planets_in_houses:
+          Sun: {house: 1}
+          Saturn: {house: 10}
+      current_age: 40
+    expect_status: 200
+
+  - id: How_ApiPublicFigures
+    type: ApiEndpointState
+    endpoint: "/public-figures"
+    method: "GET"
+    expect_status: 200
+
+  - id: How_ApiMetricsTestRuns
+    type: ApiEndpointState
+    actor: ASTROLOGER
+    endpoint: "/metrics/test-runs"
+    method: "GET"
+    expect_status: 200
+
+  - id: How_ApiMetricsTaskStatus
+    type: ApiEndpointState
+    actor: ASTROLOGER
+    endpoint: "/metrics/task-status/t1"
+    method: "GET"
+    expect_status: 200
+
+edges:
+  # UI Navigation Edges (all verified against live /app/)
+  - {source: Role_Anonymous, target: How_LoginScreen, edge_type: UiActionEdge, relation: TRANSITIONS_TO, observable_delta: {role: "text", contains: "Lal Kitab v4 Engine"}}
+  - {source: Role_Native, target: How_KundaliInput, edge_type: UiActionEdge, relation: TRANSITIONS_TO, observable_delta: {role: "text", contains: "Birth Details"}}
+  - {source: Role_Native, target: How_EnrichedChart, edge_type: UiActionEdge, relation: TRANSITIONS_TO, observable_delta: {role: "text", contains: "Lal Kitab v4 Engine"}}
+  - {source: Role_Astrologer, target: How_AspectNetwork, edge_type: UiActionEdge, relation: TRANSITIONS_TO, observable_delta: {role: "text", contains: "Lal Kitab v4 Engine"}}
+  - {source: Role_Astrologer, target: How_VarshphalView, edge_type: UiActionEdge, relation: TRANSITIONS_TO, observable_delta: {role: "text", contains: "Life Timeline Navigator"}}
+  - {source: Role_Astrologer, target: How_StateLedger, edge_type: UiActionEdge, relation: TRANSITIONS_TO, observable_delta: {role: "text", contains: "Canonical 3-Tier"}}
+  - {source: Role_Native, target: How_RemedyPanel, edge_type: UiActionEdge, relation: TRANSITIONS_TO, observable_delta: {role: "text", contains: "Remedies"}}
+  - {source: Role_Native, target: How_ForensicReport, edge_type: UiActionEdge, relation: TRANSITIONS_TO, observable_delta: {role: "text", contains: "Planetary Energy Model"}}
+  - {source: Role_Astrologer, target: How_MonthlyDailyView, edge_type: UiActionEdge, relation: TRANSITIONS_TO, observable_delta: {role: "text", contains: "Lal Kitab v4 Engine"}}
+  - {source: Role_Native, target: How_MarriageTimingPanel, edge_type: UiActionEdge, relation: TRANSITIONS_TO, observable_delta: {role: "text", contains: "Lal Kitab v4 Engine"}}
+  - {source: Role_Astrologer, target: How_RulesInspector, edge_type: UiActionEdge, relation: TRANSITIONS_TO, observable_delta: {role: "text", contains: "Rules Engine Inspector"}}
+
+  # Screen -> API workflow edges
+  - {source: How_LoginScreen, target: How_ApiLoginBad, relation: BLOCKED_BY, invariant: {expect_status: 401}}
+  - {source: How_KundaliInput, target: How_ApiGenerateChart, relation: TRANSITIONS_TO}
+  - {source: How_EnrichedChart, target: How_ApiAskChart, relation: TRANSITIONS_TO}
+  - {source: How_EnrichedChart, target: How_ApiAskChartStream, relation: TRANSITIONS_TO}
+  - {source: How_AspectNetwork, target: How_ApiDomainTrajectories, relation: TRANSITIONS_TO}
+  - {source: How_VarshphalView, target: How_ApiAnnualPredictions, relation: TRANSITIONS_TO}
+  - {source: How_StateLedger, target: How_ApiBirthChartsList, relation: TRANSITIONS_TO}
+  - {source: How_StateLedger, target: How_ApiBirthChartGet, relation: BLOCKED_BY, invariant: {expect_status: 404}}
+  - {source: How_StateLedger, target: How_ApiBirthChartDelete, relation: BLOCKED_BY, invariant: {expect_status: 404}}
+  - {source: How_RemedyPanel, target: How_ApiAuthenticRemedies, relation: TRANSITIONS_TO}
+  - {source: How_RemedyPanel, target: How_ApiSimulateRemedies, relation: TRANSITIONS_TO}
+  - {source: How_ForensicReport, target: How_ApiMetricsTestRuns, relation: TRANSITIONS_TO}
+  - {source: How_ForensicReport, target: How_ApiMetricsTaskStatus, relation: TRANSITIONS_TO}
+  - {source: How_MonthlyDailyView, target: How_ApiMonthlyDaily, relation: TRANSITIONS_TO}
+  - {source: How_MarriageTimingPanel, target: How_ApiMarriageTiming, relation: TRANSITIONS_TO}
+  - {source: How_RulesInspector, target: How_ApiRulesCatalog, relation: TRANSITIONS_TO}
+  - {source: How_ApiRulesCatalog, target: How_ApiRuleDetail, relation: TRANSITIONS_TO}
+  - {source: How_ApiRulesCatalog, target: How_ApiRuleFlaggedBlocked, relation: BLOCKED_BY, invariant: {expect_status: 404}}
+  - {source: How_ApiRulesCatalog, target: How_ApiRulesLimitBlocked, relation: BLOCKED_BY, invariant: {expect_status: 422}}
+
+  # Anonymous public routes
+  - {source: Role_Anonymous, target: How_ApiEphemerisHealth, relation: TRANSITIONS_TO}
+  - {source: Role_Anonymous, target: How_ApiSearchLocationGet, relation: TRANSITIONS_TO}
+  - {source: Role_Anonymous, target: How_ApiSearchLocationPost, relation: TRANSITIONS_TO}
+  - {source: Role_Anonymous, target: How_ApiPublicFigures, relation: TRANSITIONS_TO}
