@@ -176,7 +176,7 @@ def _fmt_expr(val: Any) -> str:
 
 
 def _json_get(path: str) -> str:
-    return f"payload.get({json.dumps(path)})" if "." not in path else f'__import__("functools").reduce(lambda d, k: d.get(k) if isinstance(d, dict) else None, {json.dumps(path.split("."))}, payload)'
+    return f"payload.get({json.dumps(path)})" if "." not in path else f'__import__("functools").reduce(lambda d, k: d.get(k) if isinstance(d, dict) else (d[int(k)] if isinstance(d, list) and k.isdigit() and int(k) < len(d) else None), {json.dumps(path.split("."))}, payload)'
 
 
 def _assert_payload_line(k: str, v: Any) -> str:

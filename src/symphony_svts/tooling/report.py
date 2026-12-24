@@ -93,15 +93,16 @@ def compute_dual_coverage(spec: DomainSpec, skeletons: List[TopologySkeleton], o
     tb = spec.temporal_baselines or {}
     cov_epochs = {c["when_id"] for s in skeletons for c in (s.answer_set.get("what_cases") or []) if c.get("when_id")} | {n["when_id"] for s in skeletons for n in s.step_nodes if n.get("when_id")}
     t_gaps = sorted(set(tb) - cov_epochs)
+    api_200 = [b for b in spec.bindings if b.channel in ("api", "hybrid") and int((b.invariant or {}).get("expect_status", 200)) == 200 and not any(n["id"] == b.what_id and n.get("type") == "Rule" for n in spec.nodes)]
+    od_ok = [b for b in api_200 if any((b.invariant or {}).get(k) for k in ("assert_payload", "expect_text", "expect_alert", "expect_keys"))]
+    ref_ids = sorted({n["id"] for n in spec.nodes if n.get("type") in ("ReferenceData", "DataTable")} | set((spec.params or {}).get("reference_datasets") or ()))
+    rd_gaps = sorted(rid for rid in ref_ids if not (any(b.what_id == rid and (b.policy == "all_variants" or b.inputs) for b in spec.bindings) or sum(1 for b in spec.bindings if b.what_id == rid) >= 2))
     res: Dict[str, Any] = {
         "what_nodes": g_what.number_of_nodes(), "unbound_whats": find_unbound_whats(g_what, spec.bindings), "unbound_hows": sorted(n for n, d in g_how.nodes(data=True) if d.get("type") != "Role" and n not in {t for b in spec.bindings for t in b.how_targets}),
-        "binding_satisfaction": (n_b - len(unsat)) / n_b if n_b else 1.0, "unsatisfied_bindings": unsat,
-        "how_node_coverage": len(cov_nodes) / n_n if n_n else 1.0, "uncovered_how_nodes": sorted(how_nodes - cov_nodes), "how_edge_coverage": len(cov_edges) / n_e if n_e else 1.0, "uncovered_how_edges": sorted(how_edges - cov_edges),
-        "ui_edge_coverage": len(cov_edges & ui_edges) / len(ui_edges) if ui_edges else 1.0, "ui_depth_coverage": ui_cov / ui_tot if ui_tot else 1.0, "all_variants_bindings": sum(1 for b in spec.bindings if b.policy == "all_variants"),
-        "rbac_matrix_coverage": len(rbac_cov) / n_r if n_r else 1.0, "rbac_gaps": sorted(rbac_pairs - rbac_cov), "auth_matrix_coverage": len(auth_cov) / len(auth_pairs) if auth_pairs else 1.0, "auth_gaps": sorted(auth_pairs - auth_cov),
-        "state_matrix_coverage": len(lc_cov) / len(lc_pairs) if lc_pairs else 1.0, "state_gaps": sorted(lc_pairs - lc_cov), "sod_matrix_coverage": sod_ok / len(ap_skels) if (spec.sod_config and ap_skels) else 1.0,
-        "boundary_coverage": b_cov / len(con_whats) if con_whats else 1.0, "resilience_coverage": ext_cov / len(ext_nodes) if ext_nodes else 1.0,
-        "temporal_matrix_coverage": (len(tb) - len(t_gaps)) / len(tb) if tb else 1.0, "temporal_gaps": t_gaps, "todo_items": collect_po_todos(spec, spec_dir=spec_dir),
+        "binding_satisfaction": (n_b - len(unsat)) / n_b if n_b else 1.0, "unsatisfied_bindings": unsat, "how_node_coverage": len(cov_nodes) / n_n if n_n else 1.0, "uncovered_how_nodes": sorted(how_nodes - cov_nodes), "how_edge_coverage": len(cov_edges) / n_e if n_e else 1.0, "uncovered_how_edges": sorted(how_edges - cov_edges),
+        "ui_edge_coverage": len(cov_edges & ui_edges) / len(ui_edges) if ui_edges else 1.0, "ui_depth_coverage": ui_cov / ui_tot if ui_tot else 1.0, "all_variants_bindings": sum(1 for b in spec.bindings if b.policy == "all_variants"), "rbac_matrix_coverage": len(rbac_cov) / n_r if n_r else 1.0, "rbac_gaps": sorted(rbac_pairs - rbac_cov), "auth_matrix_coverage": len(auth_cov) / len(auth_pairs) if auth_pairs else 1.0, "auth_gaps": sorted(auth_pairs - auth_cov),
+        "state_matrix_coverage": len(lc_cov) / len(lc_pairs) if lc_pairs else 1.0, "state_gaps": sorted(lc_pairs - lc_cov), "sod_matrix_coverage": sod_ok / len(ap_skels) if (spec.sod_config and ap_skels) else 1.0, "boundary_coverage": b_cov / len(con_whats) if con_whats else 1.0, "resilience_coverage": ext_cov / len(ext_nodes) if ext_nodes else 1.0,
+        "oracle_depth_coverage": len(od_ok) / len(api_200) if api_200 else 0.0, "oracle_depth_gaps": sorted({b.what_id for b in api_200 if b not in od_ok}), "reference_dataset_coverage": (len(ref_ids) - len(rd_gaps)) / len(ref_ids) if ref_ids else 1.0, "reference_dataset_gaps": rd_gaps, "temporal_matrix_coverage": (len(tb) - len(t_gaps)) / len(tb) if tb else 1.0, "temporal_gaps": t_gaps, "todo_items": collect_po_todos(spec, spec_dir=spec_dir),
     }
     if openapi is not None:
         sg = detect_schema_boundary_gaps(spec, openapi); tot = sg["total_contract_checks"]
