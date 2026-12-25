@@ -218,6 +218,11 @@ nodes:
   standard: LAL_KITAB
   story_id: LK-CAP-003
   title: FastAPI /api/rules closes SQLite connections and bounds pagination
+- id: Req_CodeAuthenticDoctrine
+  type: Requirement
+  standard: LAL_KITAB
+  story_id: INV-TRUTH-003
+  title: Authentic 1952 Lal Kitab matrix, grammar, and anti-gemstone remedy invariants (deep checks live in code_how & generated tests; unaligned logic becomes tracked TODO)
 - id: Ref_enriched_rules_db
   type: ReferenceData
   standard: LAL_KITAB
@@ -832,6 +837,13 @@ bindings:
   - Pat_ServerHardenedRulesApi
   channel: code
   policy: any_how
+- what_id: Req_CodeAuthenticDoctrine
+  how_targets:
+  - Pat_VarshphalMatrixCanonical
+  - Pat_RulesEngineGrammarOperators
+  - Pat_AntiGemstoneRemedyProtocol
+  channel: code
+  policy: all_variants
 - what_id: Ref_enriched_rules_db
   how_targets:
   - How_ApiRulesCatalog

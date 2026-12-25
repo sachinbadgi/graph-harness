@@ -43,6 +43,24 @@ nodes:
     expected_roles: ["required_calls"]
     required_calls: ["closing", "Query"]
 
+  - id: Pat_VarshphalMatrixCanonical
+    type: DesignPatternCheck
+    file: lalkitab/rules/annual_varshphal_engine.py
+    expected_roles: ["required_calls"]
+    required_calls: ["get_varshphal_house", "_load_remedy_catalog"]
+
+  - id: Pat_RulesEngineGrammarOperators
+    type: DesignPatternCheck
+    file: lalkitab/rules/rules_engine.py
+    expected_roles: ["required_calls"]
+    required_calls: ["_is_planet_manda", "HOUSE_ASPECT_TARGETS"]
+
+  - id: Pat_AntiGemstoneRemedyProtocol
+    type: DesignPatternCheck
+    file: lalkitab/rules/authentic_remedy_engine.py
+    expected_roles: ["required_calls"]
+    required_calls: ["get_chart_execution_protocol"]
+
 edges:
   - {source: Arch_Core_PredictionRunner, target: Arch_Core_SynthesisReporter, relation: IMPORTS}
   - {source: Arch_Core_SynthesisReporter, target: Arch_Schemas_DataContracts, relation: IMPORTS}
