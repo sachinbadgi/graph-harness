@@ -87,9 +87,9 @@ def run_mutation_audit(
         shutil.copytree(root, tmp_root, ignore=shutil.ignore_patterns(".git", "__pycache__", "*.pyc", ".pytest_cache"))
 
         base = subprocess.run(
-            [py, "-m", "pytest", *test_paths, "-q", "-x", "--no-header"],
+            [py, "-B", "-m", "pytest", *test_paths, "-q", "-x", "--no-header"],
             cwd=str(tmp_root),
-            env={"PYTHONPATH": str(tmp_root), "PATH": "/opt/homebrew/bin:/usr/bin:/bin"},
+            env={"PYTHONPATH": str(tmp_root), "PYTHONDONTWRITEBYTECODE": "1", "PATH": "/opt/homebrew/bin:/usr/bin:/bin"},
             capture_output=True,
             text=True,
             timeout=timeout_seconds,
@@ -104,9 +104,9 @@ def run_mutation_audit(
                 src_path.write_text(mut.mutated_source, encoding="utf-8")
                 try:
                     proc = subprocess.run(
-                        [py, "-m", "pytest", *test_paths, "-q", "-x", "--no-header"],
+                        [py, "-B", "-m", "pytest", *test_paths, "-q", "-x", "--no-header"],
                         cwd=str(tmp_root),
-                        env={"PYTHONPATH": str(tmp_root), "PATH": "/opt/homebrew/bin:/usr/bin:/bin"},
+                        env={"PYTHONPATH": str(tmp_root), "PYTHONDONTWRITEBYTECODE": "1", "PATH": "/opt/homebrew/bin:/usr/bin:/bin"},
                         stdout=subprocess.DEVNULL,
                         stderr=subprocess.DEVNULL,
                         timeout=timeout_seconds,

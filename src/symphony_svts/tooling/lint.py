@@ -1,6 +1,6 @@
 """Developer tooling: Multi-story conflict linter and IDE JSON Schema generator."""
 
-import ast, importlib, json, sys, yaml
+import ast, importlib, json, re, sys, yaml
 from pathlib import Path
 from typing import Any, Dict, List
 from pytest_archon import archrule
@@ -44,11 +44,12 @@ def _check_matrices(seen: Dict[str, Dict[str, Any]], edges: List[Any], bindings:
 
 def lint_spec_directory(directory: str, pattern: str = "**/*.yaml", strict_completeness: bool = False) -> List[str]:
     """Detects conflicting node definitions and matrix completeness gaps across modular story YAML files."""
-    seen, sources, edges, bindings, lifecycles, errors, when_ids = {}, {}, [], [], [], [], set()
+    seen, sources, edges, bindings, lifecycles, errors, when_ids, has_what_file = {}, {}, [], [], [], [], set(), False
     treg, loaded_plugins = TypeRegistry(), set()
     load_plugins((), type_reg=treg, trusted_prefixes=("symphony_svts.",))
     for path in sorted(Path(directory).glob(pattern)):
         raw = read_yaml(path)
+        has_what_file = has_what_file or str(raw.get("layer") or "").lower() == "what" or path.stem.startswith("what")
         spec = DomainSpec(domain=raw.get("domain", path.stem), **{k: v for k, v in raw.items() if k != "domain"})
         new_p = [p for p in spec.plugins if p not in loaded_plugins]
         if new_p:
@@ -87,6 +88,7 @@ def lint_spec_directory(directory: str, pattern: str = "**/*.yaml", strict_compl
     errors.extend(f"{p}: Dangling binding {b.what_id} -> {b.how_targets}" for p, b in bindings if b.what_id not in seen or any(t not in seen for t in b.how_targets))
     errors.extend(f"{sources[nid]}: Unknown when_id '{n['when_id']}' on '{nid}'" for nid, n in seen.items() if n.get("when_id") and n["when_id"] not in when_ids)
     errors.extend(f"{p}: Unknown when_id '{b.when_id}' on binding '{b.what_id}'" for p, b in bindings if b.when_id and b.when_id not in when_ids)
+    if strict_completeness and (not any(n.get("type") in treg.how_types and n.get("type") != "Role" for n in seen.values()) or (has_what_file and (not any(n.get("type") in treg.what_types for n in seen.values()) or not bindings))): errors.append("Empty spec gap: non-empty How (non-Role) and What+bindings required")
     errors.extend(_check_matrices(seen, edges, bindings, lifecycles, strict_completeness=strict_completeness))
     return errors
 
@@ -111,7 +113,7 @@ def validate_code_how(spec: DomainSpec, repo_root: str = ".", trusted_prefixes: 
             if imp_edges:
                 nmap = {x["id"]: x.get("module", x["id"]) for x in spec.nodes}
                 errs.extend(f"{nid}: forbidden IMPORTS edge to {nmap.get(t, t)}" for t in imp_edges if any(nmap.get(t, t) == p.rstrip(".*") or nmap.get(t, t).startswith(p.rstrip("*")) for p in n.get("should_not_import", [])))
-            elif not n.get("file", "").endswith((".java", ".js", ".jsx", ".mjs")):
+            elif not n.get("file", "").endswith((".java", ".js", ".jsx", ".mjs", ".ts", ".tsx")):
                 r = archrule(nid).match(n["module"])
                 r = r.may_import(*n["may_import"]) if n.get("may_import") else r
                 r = r.should_not_import(*n["should_not_import"]) if n.get("should_not_import") else r
@@ -123,20 +125,24 @@ def validate_code_how(spec: DomainSpec, repo_root: str = ".", trusted_prefixes: 
                         if added and str(root) in sys.path: sys.path.remove(str(root))
                 except AssertionError as exc: errs.append(f"{nid}: {exc}")
         elif nt == "DesignPatternCheck":
-            fpath = root / n["file"]
-            if not fpath.exists():
+            files = sorted(root.glob(n["file"])) if "*" in n["file"] else [root / n["file"]]
+            files = [f for f in files if f.exists()]
+            if not files:
                 errs.append(f"{nid}: missing file {n['file']}"); continue
-            src = fpath.read_text(encoding="utf-8")
+            src = "\n".join(f.read_text(encoding="utf-8") for f in files)
             refs = list(n.get("required_refs", [])) + ([b.what_id for b in spec.bindings if b.channel == "code" and nid in b.how_targets] if n.get("enforce_what_refs") else [])
-            if n["file"].endswith(".py"):
+            if all(f.suffix == ".py" for f in files):
                 tree = ast.parse(src); cls = [c for c in ast.walk(tree) if isinstance(c, ast.ClassDef)]
                 cnames = {x.name for x in cls}; bnames = {x.id if isinstance(x, ast.Name) else getattr(x, "attr", "") for c in cls for x in c.bases}
                 calls = {c.func.attr if isinstance(c.func, ast.Attribute) else getattr(c.func, "id", "") for c in ast.walk(tree) if isinstance(c, ast.Call)}
             else:
                 from symphony_svts.reverse.indexer import index_repository
-                units = [u for u in index_repository(root).units if u.file == n["file"]]
-                cnames = {u.name for u in units if u.kind == "class"}; bnames = set(); calls = {u.name for u in units if u.kind == "function"}
-            miss = [f"class {c}" for c in n.get("required_classes", []) if c not in cnames] + [f"base {b}" for b in n.get("required_base_classes", []) if b not in bnames] + [f"call {k}" for k in n.get("required_calls", []) if k not in calls] + [f"ref {r}" for r in refs if r not in src]
+                rel_files = {str(f.relative_to(root)) for f in files}
+                units = [u for u in index_repository(root).units if u.file in rel_files]
+                cnames = {u.name for u in units if u.kind == "class"} | set(re.findall(r"\bclass\s+([A-Za-z_]\w*)", src))
+                bnames = set(re.findall(r"\bextends\s+([A-Za-z_]\w*)", src))
+                calls = {u.name for u in units if u.kind == "function"} | set(re.findall(r"\b([A-Za-z_]\w*)\s*\(", src))
+            miss = [f"class {c}" for c in n.get("required_classes", []) if c not in cnames] + [f"base {b}" for b in n.get("required_base_classes", []) if b not in bnames] + [f"call {k}" for k in n.get("required_calls", []) if k not in calls and k.split(".")[-1] not in calls] + [f"ref {r}" for r in refs if r not in src]
             if miss: errs.append(f"{nid}: missing {', '.join(miss)}")
         elif nt == "StructuralBudget":
             loc = sum(1 for f in root.glob(n["glob"]) for l in f.read_text(encoding="utf-8").splitlines() if l.strip() and not l.strip().startswith("#"))
@@ -153,20 +159,13 @@ def generate_json_schema(spec: DomainSpec, out_path: str = "build/spec-schema.js
     schema = DomainSpec.model_json_schema()
     schema["properties"]["nodes"]["items"] = {"type": "object", "required": ["id", "type"], "properties": {"id": {"type": "string"}, "type": {"type": "string", "enum": sorted(WHAT_TYPES | HOW_TYPES | CODE_HOW_TYPES)}}}
     edge_props: Dict[str, Any] = {"source": {"type": "string"}, "target": {"type": "string"}, "relation": {"type": "string", "enum": relations}}
-    if include_node_enums and node_ids:
-        edge_props["source"]["enum"] = node_ids
-        edge_props["target"]["enum"] = node_ids
+    if include_node_enums and node_ids: edge_props["source"]["enum"], edge_props["target"]["enum"] = node_ids, node_ids
     schema["properties"]["edges"]["items"] = {"type": "object", "required": ["source", "target"], "properties": edge_props}
     if include_node_enums and "$defs" in schema and "BindingModel" in schema["$defs"]:
         bm = schema["$defs"]["BindingModel"]["properties"]
-        if what_ids:
-            bm["what_id"] = {"type": "string", "enum": what_ids}
-        if how_ids:
-            bm["how_targets"] = {"type": "array", "items": {"type": "string", "enum": how_ids}}
-    target = Path(out_path)
-    target.parent.mkdir(parents=True, exist_ok=True)
-    target.write_text(json.dumps(schema, indent=2), encoding="utf-8")
-    return target
+        if what_ids: bm["what_id"] = {"type": "string", "enum": what_ids}
+        if how_ids: bm["how_targets"] = {"type": "array", "items": {"type": "string", "enum": how_ids}}
+    target = Path(out_path); target.parent.mkdir(parents=True, exist_ok=True); target.write_text(json.dumps(schema, indent=2), encoding="utf-8"); return target
 
 
 def generate_arch_tests(spec_path: str | Path, repo_root: str | Path = ".", out_dir: str | Path = "build/generated_arch") -> Path:

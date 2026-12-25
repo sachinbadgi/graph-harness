@@ -22,7 +22,8 @@ def main(argv: Optional[List[str]] = None) -> int:
     p_dr = sub.add_parser("drift"); p_dr.add_argument("spec"); p_dr.add_argument("openapi")
     p_sc = sub.add_parser("scaffold"); p_sc.add_argument("openapi"); p_sc.add_argument("--out", default=None)
     p_sw = sub.add_parser("scaffold-what"); p_sw.add_argument("how_spec"); p_sw.add_argument("--out", default=None)
-    p_cov = sub.add_parser("coverage"); p_cov.add_argument("spec"); p_cov.add_argument("--report-dir", default=None); p_cov.add_argument("--coverage", default="edge", choices=["edge", "prime", "full"]); p_cov.add_argument("--openapi", default=None); p_cov.add_argument("--repo-root", default=None); p_cov.add_argument("--registry", action="append", default=[]); p_cov.add_argument("--allow-untrusted-plugins", action="store_true")
+    p_cov = sub.add_parser("coverage"); p_cov.add_argument("spec"); p_cov.add_argument("--report-dir", default=None); p_cov.add_argument("--coverage", default="edge", choices=["edge", "prime", "full"]); p_cov.add_argument("--openapi", default=None); p_cov.add_argument("--repo-root", default=None); p_cov.add_argument("--registry", action="append", default=[]); p_cov.add_argument("--allow-untrusted-plugins", action="store_true"); p_cov.add_argument("--fail-on-gap", action="store_true")
+    p_mut = sub.add_parser("mutate"); p_mut.add_argument("repo_root"); p_mut.add_argument("--target", action="append", required=True); p_mut.add_argument("--test", action="append", required=True); p_mut.add_argument("--min-score", type=float, default=1.0); p_mut.add_argument("--max-mutants", type=int, default=20)
     p_gen = sub.add_parser("generate"); p_gen.add_argument("spec"); p_gen.add_argument("--out", default="tests/generated"); p_gen.add_argument("--coverage", default="edge", choices=["edge", "prime", "full"]); p_gen.add_argument("--strict", action="store_true"); p_gen.add_argument("--parametrize", action="store_true"); p_gen.add_argument("--registry", action="append", default=[]); p_gen.add_argument("--allow-untrusted-plugins", action="store_true")
     p_cc = sub.add_parser("code-check"); p_cc.add_argument("spec"); p_cc.add_argument("--root", default="."); p_cc.add_argument("--allow-untrusted-adapters", action="store_true")
     p_ga = sub.add_parser("generate-arch"); p_ga.add_argument("spec"); p_ga.add_argument("--root", default="."); p_ga.add_argument("--out", default="build/generated_arch")
@@ -45,7 +46,10 @@ def main(argv: Optional[List[str]] = None) -> int:
         if args.report_dir: write_svts_report(spec, skels, out_dir=args.report_dir, cov=cov)
         print(json.dumps(cov, indent=2))
         if cov["todo_items"]: print("\n=== Product Owner TODOs ===\n" + "\n".join(f"- [ ] {t}" for t in cov["todo_items"]), file=sys.stderr)
-        return 0
+        return 1 if args.fail_on_gap and (cov["what_nodes"] == 0 or any(cov[k] for k in ("unbound_whats", "unsatisfied_bindings", "uncovered_how_nodes", "uncovered_how_edges", "rbac_gaps", "auth_gaps", "state_gaps", "todo_items"))) else 0
+    if args.cmd == "mutate":
+        from symphony_svts.mutation import run_mutation_audit
+        res = run_mutation_audit(args.repo_root, args.target, args.test, max_mutants_per_file=args.max_mutants); print(json.dumps(res, indent=2)); return 1 if res["mutation_score"] < args.min_score else 0
     if args.cmd == "scaffold-what": scaffold_what_from_how(load_spec(args.how_spec), out_path=args.out); return 0
     if args.cmd == "generate":
         generate_tests(args.spec, output_dir=args.out, strict=args.strict, coverage=args.coverage, **({"allow_untrusted_plugins": True} if args.allow_untrusted_plugins else {}), **({"parametrize": True} if args.parametrize else {}), **({"extra_plugins": tuple(args.registry)} if args.registry else {}))

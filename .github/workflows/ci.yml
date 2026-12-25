@@ -19,16 +19,14 @@ jobs:
           python -m playwright install chromium --with-deps
       - name: Lint and enforce 100% dual-graph coverage
         run: |
-          python -m symphony_svts.tooling.cli lint examples/commercial_lending
+          python -m symphony_svts.tooling.cli lint examples/commercial_lending --strict-completeness
+          python -m symphony_svts.tooling.cli lint examples/lal_kitab
+          python -m symphony_svts.tooling.cli coverage examples/commercial_lending --openapi examples/commercial_lending/openapi.json --fail-on-gap > /tmp/lending_cov.json
           python -c "
-          import json, subprocess, sys
-          for spec in ('examples/commercial_lending',):
-              out = subprocess.check_output([sys.executable, '-m', 'symphony_svts.tooling.cli', 'coverage', spec, '--openapi', f'{spec}/openapi.json'], text=True)
-              cov = json.loads(out)
-              assert cov['unbound_whats'] == [], f'{spec}: unbound_whats={cov[\"unbound_whats\"]}'
-              assert cov['todo_items'] == [], f'{spec}: todo_items={cov[\"todo_items\"]}'
-              for k in ('binding_satisfaction', 'how_node_coverage', 'how_edge_coverage', 'rbac_matrix_coverage', 'auth_matrix_coverage', 'state_matrix_coverage', 'ui_depth_coverage', 'api_contract_depth_coverage'):
-                  assert cov[k] == 1.0, f'{spec}: {k}={cov[k]}'
+          import json
+          cov = json.load(open('/tmp/lending_cov.json'))
+          for k in ('binding_satisfaction', 'how_node_coverage', 'how_edge_coverage', 'rbac_matrix_coverage', 'auth_matrix_coverage', 'state_matrix_coverage', 'ui_depth_coverage', 'api_contract_depth_coverage'):
+              assert cov[k] == 1.0, f'examples/commercial_lending: {k}={cov[k]}'
           "
       - name: Generate spec-driven tests
         run: |
@@ -53,4 +51,4 @@ jobs:
           run_e2e('from lending_app.app import create_lending_server; import time; create_lending_server(8000); time.sleep(3600)', 'build/generated_lending')
           "
       - name: Run architecture, finance, and core framework tests
-        run: pytest tests/test_architecture.py tests/test_finance_architecture.py tests/test_finance_bian.py tests/test_finance_actus.py tests/test_finance_cdm.py tests/test_finance_dispatcher.py tests/test_framework_refinements.py tests/test_dual_graph_optimization.py -q
+        run: pytest tests/test_architecture.py tests/test_fail_closed_spine.py tests/test_finance_architecture.py tests/test_finance_bian.py tests/test_finance_actus.py tests/test_finance_cdm.py tests/test_finance_dispatcher.py tests/test_framework_refinements.py tests/test_dual_graph_optimization.py -q
