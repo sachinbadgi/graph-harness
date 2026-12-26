@@ -413,6 +413,7 @@ def _render_arg_expr(val: Any) -> str:
             bp = [_render_arg_expr(a) for a in (b.get("args") or [])]
             bk = [f"{k}={_render_arg_expr(v)}" for k, v in (b.get("kwargs") or {}).items()]
             return f"_resolve_target({b['target']!r})({', '.join(bp + bk)})"
+        return "{" + ", ".join(f"{k!r}: {_render_arg_expr(v)}" for k, v in val.items()) + "}"
     return repr(val)
 
 
