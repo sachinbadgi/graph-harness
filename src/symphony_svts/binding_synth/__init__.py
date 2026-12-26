@@ -393,9 +393,69 @@ def _emit_math_invariant(binding: Mapping[str, Any], fn_name: str) -> List[str]:
     return lines
 
 
+def _emit_sequence_steps(binding: Mapping[str, Any], fn_name: str) -> List[str]:
+    wid = binding["what_id"]
+    inputs = binding.get("inputs_matrix") or {}
+    init_cfg = inputs["init"]
+    steps = inputs.get("sequence") or []
+    lines = [
+        f'@pytest.mark.requirement("{wid}")',
+        f"def {fn_name}(tmp_path):",
+    ]
+    init_kwargs = dict(init_cfg.get("kwargs") or {})
+    if init_cfg.get("factory_arg"):
+        fa = init_cfg["factory_arg"]
+        fa_kw = fa.get("kwargs") or {}
+        lines.append(f"    _arg_obj = _resolve_target({fa['target']!r})(**{fa_kw!r})")
+        lines.append(f"    _inst = _resolve_target({init_cfg['target']!r})(_arg_obj, **{init_kwargs!r})")
+    elif init_cfg.get("tmp_db_kwarg"):
+        kw_name = init_cfg["tmp_db_kwarg"]
+        lines.append(f"    _inst = _resolve_target({init_cfg['target']!r})({kw_name}=str(tmp_path / 'svts_test.db'), **{init_kwargs!r})")
+    else:
+        lines.append(f"    _inst = _resolve_target({init_cfg['target']!r})(**{init_kwargs!r})")
+    for idx, st in enumerate(steps, 1):
+        method = st["call"]
+        pos = [f"_vars[{a['ref']!r}]" if isinstance(a, Mapping) and "ref" in a else repr(a) for a in (st.get("args") or [])]
+        kw_parts = [f"{k}=_vars[{v['ref']!r}]" if isinstance(v, Mapping) and "ref" in v else f"{k}={v!r}" for k, v in (st.get("kwargs") or {}).items()]
+        call_expr = f"_inst.{method}({', '.join(pos + kw_parts)})"
+        if idx == 1:
+            lines.append("    _vars = {}")
+        var_name = st.get("store_as") or f"_step_{idx}"
+        lines.append(f"    {var_name} = {call_expr}")
+        if st.get("store_as"):
+            lines.append(f"    _vars[{var_name!r}] = {var_name}")
+        op = st.get("assert_op")
+        if not op:
+            continue
+        val_expr = f"{var_name}.{st['attr']}" if st.get("attr") else var_name
+        exp = st.get("expected")
+        if op == "eq":
+            lines.append(f"    assert {val_expr} == {exp!r}, {f'{wid} step {idx}: expected {exp!r}'!r}")
+        elif op == "is":
+            lines.append(f"    assert {val_expr} is {exp!r}, {f'{wid} step {idx}: expected is {exp!r}'!r}")
+        elif op == "is_none":
+            lines.append(f"    assert {val_expr} is None, {f'{wid} step {idx}: expected None'!r}")
+        elif op == "not_none":
+            lines.append(f"    assert {val_expr} is not None, {f'{wid} step {idx}: unexpectedly None'!r}")
+        elif op == "gt":
+            lines.append(f"    assert {val_expr} > {exp!r}, {f'{wid} step {idx}: expected > {exp!r}'!r}")
+        elif op == "lt":
+            lines.append(f"    assert {val_expr} < {exp!r}, {f'{wid} step {idx}: expected < {exp!r}'!r}")
+        elif op == "approx":
+            lines.append(f"    assert {val_expr} == pytest.approx({exp!r}, abs={st.get('abs', 1e-3)!r})")
+        elif op == "len_eq":
+            lines.append(f"    assert len({val_expr}) == {exp!r}, {f'{wid} step {idx}: expected len {exp!r}'!r}")
+        elif op == "keys_superset":
+            lines.append(f"    assert set({exp!r}).issubset(set({val_expr}.keys())), {f'{wid} step {idx}: missing keys'!r}")
+    lines.append("")
+    return lines
+
+
 def _emit_state_matrix(binding: Mapping[str, Any], fn_name: str) -> List[str]:
     wid = binding["what_id"]
     inputs = binding.get("inputs_matrix") or {}
+    if inputs.get("init") and inputs.get("sequence"):
+        return _emit_sequence_steps(binding, fn_name)
     checks = inputs.get("checks")
     if not checks:
         return _emit_generic_declarative(binding, fn_name)
@@ -541,7 +601,20 @@ def synthesize_bindings_yaml(
         "",
         *_emit_target_resolver(),
     ]
-    body = [synthesize_binding_test(b) for b in bindings]
+    body = []
+    seen_names: Dict[str, int] = {}
+    for b in bindings:
+        wid = _safe_ident(str(b["what_id"]))
+        kind = _safe_ident(str(b["assertion_kind"]))
+        base_name = f"test_svts_{wid}_{kind}"
+        count = seen_names.get(base_name, 0) + 1
+        seen_names[base_name] = count
+        if count == 1:
+            body.append(synthesize_binding_test(b))
+        else:
+            how_stem = _safe_ident(str(b.get("how_id") or "").split(".")[-1])
+            emitted = synthesize_binding_test(b)
+            body.append(emitted.replace(f"def {base_name}(", f"def {base_name}_{how_stem}_{count}(", 1))
     code = "\n".join(header) + "\n" + "\n".join(body)
     ast.parse(code)
     out = Path(out_py_path)
