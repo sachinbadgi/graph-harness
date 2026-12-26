@@ -419,6 +419,11 @@ nodes:
   type: Requirement
   standard: LAL_KITAB
   story_id: LK-CAP-003
+- id: Req_ApiValidation422
+  type: Requirement
+  standard: LAL_KITAB
+  story_id: LK-CAP-003
+  title: OpenAPI 422 validation guards across parameterized FastAPI routes
 edges:
 - source: LalKitabPrognostics
   target: Canonical3TierGate
@@ -520,6 +525,10 @@ bindings:
   policy: any_how
   invariant:
     expect_status: 200
+    assert_payload:
+      0.id: $number
+      0.client_name: $string
+      0.birth_date: $string
 - what_id: Req_BirthChartGet404
   how_targets:
   - How_ApiBirthChartGet
@@ -631,6 +640,7 @@ bindings:
   policy: any_how
   invariant:
     expect_status: 200
+    expect_text: CONCLUDE
 - what_id: Req_PublicFigures
   how_targets:
   - How_ApiPublicFigures
@@ -638,6 +648,11 @@ bindings:
   policy: any_how
   invariant:
     expect_status: 200
+    assert_payload:
+      0.id: $string
+      0.name: $string
+      0.rodden_rating: $string
+      0.event_count: $number
 - what_id: Req_MetricsTestRuns
   how_targets:
   - How_ApiMetricsTestRuns
@@ -772,40 +787,80 @@ bindings:
   - How_ApiAnnualPredictions
   channel: api
   policy: any_how
+  inputs:
+    How_ApiAnnualPredictions:
+      age: 16
+      birth_year: 1985
   invariant:
     expect_status: 200
+    assert_payload:
+      age: 16
+      year: 2000
+      ruler_35yr: Jupiter
 - what_id: Rule_SaturnMaturity36
   when_id: epoch_cycle_2
   how_targets:
   - How_ApiAnnualPredictions
   channel: api
   policy: any_how
+  inputs:
+    How_ApiAnnualPredictions:
+      age: 36
+      birth_year: 1985
   invariant:
     expect_status: 200
+    assert_payload:
+      age: 36
+      year: 2020
+      ruler_35yr: Saturn
 - what_id: Rule_RahuMaturity42
   when_id: epoch_cycle_2
   how_targets:
   - How_ApiAnnualPredictions
   channel: api
   policy: any_how
+  inputs:
+    How_ApiAnnualPredictions:
+      age: 42
+      birth_year: 1985
   invariant:
     expect_status: 200
+    assert_payload:
+      age: 42
+      year: 2026
+      ruler_35yr: Rahu
 - what_id: Rule_KetuMaturity48
   when_id: epoch_cycle_2
   how_targets:
   - How_ApiAnnualPredictions
   channel: api
   policy: any_how
+  inputs:
+    How_ApiAnnualPredictions:
+      age: 48
+      birth_year: 1985
   invariant:
     expect_status: 200
+    assert_payload:
+      age: 48
+      year: 2032
+      ruler_35yr: Ketu
 - what_id: Rule_Cycle3Maturity71
   when_id: epoch_cycle_3
   how_targets:
   - How_ApiAnnualPredictions
   channel: api
   policy: any_how
+  inputs:
+    How_ApiAnnualPredictions:
+      age: 71
+      birth_year: 1985
   invariant:
     expect_status: 200
+    assert_payload:
+      age: 71
+      year: 2055
+      ruler_35yr: Saturn
 - what_id: Req_CodeSchemasPure
   how_targets:
   - Arch_Schemas_DataContracts
@@ -1281,5 +1336,26 @@ bindings:
   - How_ApiRulesLimitBlocked
   channel: api
   policy: any_how
+  invariant:
+    expect_status: 422
+- what_id: Req_ApiValidation422
+  how_targets:
+  - How_ApiLogin422
+  - How_ApiSearchLocationGet422
+  - How_ApiSearchLocationPost422
+  - How_ApiGenerateChart422
+  - How_ApiDomainTrajectories422
+  - How_ApiBirthChartDelete422
+  - How_ApiBirthChartGet422
+  - How_ApiAskChart422
+  - How_ApiAskChartStream422
+  - How_ApiSimulateRemedies422
+  - How_ApiAuthenticRemedies422
+  - How_ApiAnnualPredictions422
+  - How_ApiMonthlyDaily422
+  - How_ApiMarriageTiming422
+  - How_ApiRuleDetail422
+  channel: api
+  policy: all_variants
   invariant:
     expect_status: 422

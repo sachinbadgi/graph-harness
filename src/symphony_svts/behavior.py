@@ -271,10 +271,14 @@ def default_invariant_handler(edge: Dict[str, Any], context: Dict[str, Any]) -> 
     p = context.get("actor", "page")
     inv = edge.get("invariant") or {}
     lines: List[str] = []
+    skel_nodes = getattr(context.get("skeleton"), "step_nodes", None) or []
+    last_is_api = bool(skel_nodes and skel_nodes[-1].get("type") in ("ApiEndpointState", "Endpoint"))
+    if inv.get("expect_text") and (last_is_api or context.get("request_client")):
+        lines.append(f'assert {json.dumps(inv["expect_text"])} in response.text()')
     if not context.get("request_client"):
         if inv.get("expect_url"):
             lines.append(f'expect({p}).to_have_url({json.dumps(inv["expect_url"])})')
-        if inv.get("expect_text"):
+        if inv.get("expect_text") and not last_is_api:
             lines.append(f'expect({p}.locator("body")).to_contain_text({json.dumps(inv["expect_text"])})')
         if inv.get("expect_alert"):
             lines.append(f'expect({p}.get_by_role("alert")).to_contain_text({json.dumps(inv["expect_alert"])})')

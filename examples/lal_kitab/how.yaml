@@ -358,6 +358,126 @@ nodes:
     method: "GET"
     expect_status: 200
 
+  - id: How_ApiLogin422
+    type: ApiEndpointState
+    endpoint: "/login"
+    method: "POST"
+    data: {}
+    expect_status: 422
+
+  - id: How_ApiSearchLocationGet422
+    type: ApiEndpointState
+    endpoint: "/search-location"
+    method: "GET"
+    headers: {Content-Type: "application/json"}
+    data: "bad"
+    expect_status: 422
+
+  - id: How_ApiSearchLocationPost422
+    type: ApiEndpointState
+    endpoint: "/search-location"
+    method: "POST"
+    headers: {Content-Type: "application/json"}
+    data: "bad"
+    expect_status: 422
+
+  - id: How_ApiGenerateChart422
+    type: ApiEndpointState
+    actor: NATIVE
+    endpoint: "/lal-kitab/generate-birth-chart"
+    method: "POST"
+    data: {}
+    expect_status: 422
+
+  - id: How_ApiDomainTrajectories422
+    type: ApiEndpointState
+    actor: NATIVE
+    endpoint: "/calculate-domain-trajectories"
+    method: "POST"
+    data: {birth_year: "abc"}
+    expect_status: 422
+
+  - id: How_ApiBirthChartDelete422
+    type: ApiEndpointState
+    actor: ASTROLOGER
+    endpoint: "/lal-kitab/birth-charts/not-an-int"
+    method: "DELETE"
+    expect_status: 422
+
+  - id: How_ApiBirthChartGet422
+    type: ApiEndpointState
+    actor: ASTROLOGER
+    endpoint: "/lal-kitab/birth-charts/not-an-int"
+    method: "GET"
+    expect_status: 422
+
+  - id: How_ApiAskChart422
+    type: ApiEndpointState
+    actor: NATIVE
+    endpoint: "/ask-chart"
+    method: "POST"
+    data: {}
+    expect_status: 422
+
+  - id: How_ApiAskChartStream422
+    type: ApiEndpointState
+    actor: NATIVE
+    endpoint: "/ask-chart-premium/stream"
+    method: "POST"
+    data: {}
+    expect_status: 422
+
+  - id: How_ApiSimulateRemedies422
+    type: ApiEndpointState
+    actor: NATIVE
+    endpoint: "/simulate-remedies"
+    method: "POST"
+    headers: {Content-Type: "application/json"}
+    data: "bad"
+    expect_status: 422
+
+  - id: How_ApiAuthenticRemedies422
+    type: ApiEndpointState
+    actor: NATIVE
+    endpoint: "/api/authentic-remedies"
+    method: "POST"
+    headers: {Content-Type: "application/json"}
+    data: "bad"
+    expect_status: 422
+
+  - id: How_ApiAnnualPredictions422
+    type: ApiEndpointState
+    actor: ASTROLOGER
+    endpoint: "/api/annual-predictions"
+    method: "POST"
+    headers: {Content-Type: "application/json"}
+    data: "bad"
+    expect_status: 422
+
+  - id: How_ApiMonthlyDaily422
+    type: ApiEndpointState
+    actor: ASTROLOGER
+    endpoint: "/api/monthly-daily-predictions"
+    method: "POST"
+    headers: {Content-Type: "application/json"}
+    data: "bad"
+    expect_status: 422
+
+  - id: How_ApiMarriageTiming422
+    type: ApiEndpointState
+    actor: NATIVE
+    endpoint: "/api/v1/marriage-timing/predict"
+    method: "POST"
+    data: {}
+    expect_status: 422
+
+  - id: How_ApiRuleDetail422
+    type: ApiEndpointState
+    actor: ASTROLOGER
+    endpoint: "/api/rules/x?include_flagged=notbool"
+    method: "GET"
+    expect_status: 422
+
 edges:
   # UI Navigation Edges (all verified against live /app/)
   - {source: Role_Anonymous, target: How_LoginScreen, edge_type: UiActionEdge, relation: TRANSITIONS_TO, observable_delta: {role: "text", contains: "Lal Kitab v4 Engine"}}
@@ -392,6 +512,21 @@ edges:
   - {source: How_ApiRulesCatalog, target: How_ApiRuleDetail, relation: TRANSITIONS_TO}
   - {source: How_ApiRulesCatalog, target: How_ApiRuleFlaggedBlocked, relation: BLOCKED_BY, invariant: {expect_status: 404}}
   - {source: How_ApiRulesCatalog, target: How_ApiRulesLimitBlocked, relation: BLOCKED_BY, invariant: {expect_status: 422}}
+  - {source: How_LoginScreen, target: How_ApiLogin422, relation: BLOCKED_BY, invariant: {expect_status: 422}}
+  - {source: How_KundaliInput, target: How_ApiSearchLocationGet422, relation: BLOCKED_BY, invariant: {expect_status: 422}}
+  - {source: How_KundaliInput, target: How_ApiSearchLocationPost422, relation: BLOCKED_BY, invariant: {expect_status: 422}}
+  - {source: How_KundaliInput, target: How_ApiGenerateChart422, relation: BLOCKED_BY, invariant: {expect_status: 422}}
+  - {source: How_VarshphalView, target: How_ApiDomainTrajectories422, relation: BLOCKED_BY, invariant: {expect_status: 422}}
+  - {source: How_StateLedger, target: How_ApiBirthChartDelete422, relation: BLOCKED_BY, invariant: {expect_status: 422}}
+  - {source: How_StateLedger, target: How_ApiBirthChartGet422, relation: BLOCKED_BY, invariant: {expect_status: 422}}
+  - {source: How_EnrichedChart, target: How_ApiAskChart422, relation: BLOCKED_BY, invariant: {expect_status: 422}}
+  - {source: How_EnrichedChart, target: How_ApiAskChartStream422, relation: BLOCKED_BY, invariant: {expect_status: 422}}
+  - {source: How_RemedyPanel, target: How_ApiSimulateRemedies422, relation: BLOCKED_BY, invariant: {expect_status: 422}}
+  - {source: How_RemedyPanel, target: How_ApiAuthenticRemedies422, relation: BLOCKED_BY, invariant: {expect_status: 422}}
+  - {source: How_VarshphalView, target: How_ApiAnnualPredictions422, relation: BLOCKED_BY, invariant: {expect_status: 422}}
+  - {source: How_MonthlyDailyView, target: How_ApiMonthlyDaily422, relation: BLOCKED_BY, invariant: {expect_status: 422}}
+  - {source: How_MarriageTimingPanel, target: How_ApiMarriageTiming422, relation: BLOCKED_BY, invariant: {expect_status: 422}}
+  - {source: How_ApiRulesCatalog, target: How_ApiRuleDetail422, relation: BLOCKED_BY, invariant: {expect_status: 422}}
 
   # Anonymous public routes
   - {source: Role_Anonymous, target: How_ApiEphemerisHealth, relation: TRANSITIONS_TO}

@@ -62,9 +62,9 @@ def detect_schema_boundary_gaps(spec: DomainSpec, openapi: Dict[str, Any]) -> Di
         for method, op in (methods or {}).items():
             key = (path, method.lower())
             rx = re.compile(re.sub(r"\{[^}]+\}", "[^/]+", path)) if "{" in path else None
-            cov = set().union(*(v for (ep, m), v in ep_statuses.items() if m == key[1] and (ep == path or (rx and rx.fullmatch(ep))))) if ep_statuses else set()
-            negs = [d for (ep, m), ds in neg_payloads.items() if m == key[1] and (ep == path or (rx and rx.fullmatch(ep))) for d in ds]
-            af = set().union(*(v for (ep, m), v in asserted_fields.items() if m == key[1] and (ep == path or (rx and rx.fullmatch(ep))))) if asserted_fields else set()
+            cov = set().union(*(v for (ep, m), v in ep_statuses.items() if m == key[1] and ((base := ep.split("?")[0]) == path or (rx and rx.fullmatch(base))))) if ep_statuses else set()
+            negs = [d for (ep, m), ds in neg_payloads.items() if m == key[1] and ((base := ep.split("?")[0]) == path or (rx and rx.fullmatch(base))) for d in ds]
+            af = set().union(*(v for (ep, m), v in asserted_fields.items() if m == key[1] and ((base := ep.split("?")[0]) == path or (rx and rx.fullmatch(base))))) if asserted_fields else set()
             for code, resp_obj in (op.get("responses") or {}).items():
                 if str(code).isdigit() and int(code) >= 400:
                     total_checks += 1
