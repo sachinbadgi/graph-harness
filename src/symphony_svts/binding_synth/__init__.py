@@ -414,12 +414,32 @@ def _emit_sequence_steps(binding: Mapping[str, Any], fn_name: str) -> List[str]:
     else:
         lines.append(f"    _inst = _resolve_target({init_cfg['target']!r})(**{init_kwargs!r})")
     for idx, st in enumerate(steps, 1):
+        if idx == 1:
+            lines.append("    _vars = {}")
+        if st.get("sql_exec"):
+            sq = st["sql_exec"]
+            lines.extend([
+                "    import sqlite3 as _sq3",
+                f"    _c = _sq3.connect(getattr(_inst, {sq.get('db_attr', 'db_path')!r}))",
+                f"    _c.execute({sq['sql']!r}, {tuple(sq.get('params') or ())!r})",
+                "    _c.commit(); _c.close()",
+            ])
+            continue
+        if st.get("build_var"):
+            bv = st["build_var"]
+            b_pos = [f"_vars[{a['ref']!r}]" if isinstance(a, Mapping) and "ref" in a else repr(a) for a in (bv.get("args") or [])]
+            b_kw = [f"{k}=_vars[{v['ref']!r}]" if isinstance(v, Mapping) and "ref" in v else f"{k}={v!r}" for k, v in (bv.get("kwargs") or {}).items()]
+            lines.append(f"    _vars[{bv['name']!r}] = _resolve_target({bv['target']!r})({', '.join(b_pos + b_kw)})")
+            continue
+        if st.get("set_obj_attr"):
+            sa = st["set_obj_attr"]
+            pos = [repr(a) for a in (sa.get("args") or [])]
+            lines.append(f"    setattr(_inst.{sa['getter']}({', '.join(pos)}), {sa['attr']!r}, {sa['value']!r})")
+            continue
         method = st["call"]
         pos = [f"_vars[{a['ref']!r}]" if isinstance(a, Mapping) and "ref" in a else repr(a) for a in (st.get("args") or [])]
         kw_parts = [f"{k}=_vars[{v['ref']!r}]" if isinstance(v, Mapping) and "ref" in v else f"{k}={v!r}" for k, v in (st.get("kwargs") or {}).items()]
         call_expr = f"_inst.{method}({', '.join(pos + kw_parts)})"
-        if idx == 1:
-            lines.append("    _vars = {}")
         var_name = st.get("store_as") or f"_step_{idx}"
         lines.append(f"    {var_name} = {call_expr}")
         if st.get("store_as"):
@@ -427,10 +447,17 @@ def _emit_sequence_steps(binding: Mapping[str, Any], fn_name: str) -> List[str]:
         op = st.get("assert_op")
         if not op:
             continue
-        val_expr = f"{var_name}.{st['attr']}" if st.get("attr") else var_name
+        if st.get("path"):
+            val_expr = var_name + "".join(f"[{k!r}]" for k in st["path"])
+        elif st.get("attr"):
+            val_expr = f"{var_name}.{st['attr']}"
+        else:
+            val_expr = var_name
         exp = st.get("expected")
         if op == "eq":
             lines.append(f"    assert {val_expr} == {exp!r}, {f'{wid} step {idx}: expected {exp!r}'!r}")
+        elif op == "ne":
+            lines.append(f"    assert {val_expr} != {exp!r}, {f'{wid} step {idx}: expected != {exp!r}'!r}")
         elif op == "is":
             lines.append(f"    assert {val_expr} is {exp!r}, {f'{wid} step {idx}: expected is {exp!r}'!r}")
         elif op == "is_none":
@@ -445,6 +472,10 @@ def _emit_sequence_steps(binding: Mapping[str, Any], fn_name: str) -> List[str]:
             lines.append(f"    assert {val_expr} == pytest.approx({exp!r}, abs={st.get('abs', 1e-3)!r})")
         elif op == "len_eq":
             lines.append(f"    assert len({val_expr}) == {exp!r}, {f'{wid} step {idx}: expected len {exp!r}'!r}")
+        elif op == "contains":
+            lines.append(f"    assert {exp!r} in {val_expr}, {f'{wid} step {idx}: missing {exp!r}'!r}")
+        elif op == "not_contains":
+            lines.append(f"    assert {exp!r} not in {val_expr}, {f'{wid} step {idx}: unexpected {exp!r}'!r}")
         elif op == "keys_superset":
             lines.append(f"    assert set({exp!r}).issubset(set({val_expr}.keys())), {f'{wid} step {idx}: missing keys'!r}")
     lines.append("")
