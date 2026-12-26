@@ -393,6 +393,60 @@ def _emit_math_invariant(binding: Mapping[str, Any], fn_name: str) -> List[str]:
     return lines
 
 
+def _render_arg_expr(val: Any) -> str:
+    if isinstance(val, Mapping):
+        if "ref" in val:
+            expr = f"_vars[{val['ref']!r}]"
+            for k in (val.get("path") or ()):
+                expr += f"[{k!r}]"
+            if val.get("attr"):
+                expr += f".{val['attr']}"
+            return expr
+        if "resolve" in val:
+            return f"_resolve_target({val['resolve']!r})"
+        if "build" in val:
+            b = val["build"]
+            bp = [_render_arg_expr(a) for a in (b.get("args") or [])]
+            bk = [f"{k}={_render_arg_expr(v)}" for k, v in (b.get("kwargs") or {}).items()]
+            return f"_resolve_target({b['target']!r})({', '.join(bp + bk)})"
+    return repr(val)
+
+
+def _emit_assert_op(lines: List[str], wid: str, idx: int, op: str, val_expr: str, exp: Any, st: Mapping[str, Any]) -> None:
+    if op == "eq":
+        lines.append(f"    assert {val_expr} == {exp!r}, {f'{wid} step {idx}: expected {exp!r}'!r}")
+    elif op == "ne":
+        lines.append(f"    assert {val_expr} != {exp!r}, {f'{wid} step {idx}: expected != {exp!r}'!r}")
+    elif op == "is":
+        lines.append(f"    assert {val_expr} is {exp!r}, {f'{wid} step {idx}: expected is {exp!r}'!r}")
+    elif op == "is_none":
+        lines.append(f"    assert {val_expr} is None, {f'{wid} step {idx}: expected None'!r}")
+    elif op == "not_none":
+        lines.append(f"    assert {val_expr} is not None, {f'{wid} step {idx}: unexpectedly None'!r}")
+    elif op == "gt":
+        lines.append(f"    assert {val_expr} > {exp!r}, {f'{wid} step {idx}: expected > {exp!r}'!r}")
+    elif op == "lt":
+        lines.append(f"    assert {val_expr} < {exp!r}, {f'{wid} step {idx}: expected < {exp!r}'!r}")
+    elif op == "approx":
+        lines.append(f"    assert {val_expr} == pytest.approx({exp!r}, abs={st.get('abs', 1e-3)!r})")
+    elif op == "len_eq":
+        lines.append(f"    assert len({val_expr}) == {exp!r}, {f'{wid} step {idx}: expected len {exp!r}'!r}")
+    elif op == "len_gt":
+        lines.append(f"    assert len({val_expr}) > {exp!r}, {f'{wid} step {idx}: expected len > {exp!r}'!r}")
+    elif op == "contains":
+        lines.append(f"    assert {exp!r} in {val_expr}, {f'{wid} step {idx}: missing {exp!r}'!r}")
+    elif op == "not_contains":
+        lines.append(f"    assert {exp!r} not in {val_expr}, {f'{wid} step {idx}: unexpected {exp!r}'!r}")
+    elif op == "is_instance":
+        lines.append(f"    assert isinstance({val_expr}, _resolve_target({exp!r})), {f'{wid} step {idx}: expected instance of {exp!r}'!r}")
+    elif op == "keys_superset":
+        lines.append(f"    assert set({exp!r}).issubset(set({val_expr}.keys())), {f'{wid} step {idx}: missing keys'!r}")
+    elif op == "eq_ref":
+        lines.append(f"    assert {val_expr} == {_render_arg_expr(exp)}, {f'{wid} step {idx}: expected eq_ref'!r}")
+    elif op == "ne_ref":
+        lines.append(f"    assert {val_expr} != {_render_arg_expr(exp)}, {f'{wid} step {idx}: expected ne_ref'!r}")
+
+
 def _emit_sequence_steps(binding: Mapping[str, Any], fn_name: str) -> List[str]:
     wid = binding["what_id"]
     inputs = binding.get("inputs_matrix") or {}
@@ -402,17 +456,22 @@ def _emit_sequence_steps(binding: Mapping[str, Any], fn_name: str) -> List[str]:
         f'@pytest.mark.requirement("{wid}")',
         f"def {fn_name}(tmp_path):",
     ]
-    init_kwargs = dict(init_cfg.get("kwargs") or {})
-    if init_cfg.get("factory_arg"):
+    init_kwargs = {k: _render_arg_expr(v) for k, v in (init_cfg.get("kwargs") or {}).items()}
+    init_kw_s = ", ".join(f"{k}={v}" for k, v in init_kwargs.items())
+    if init_cfg.get("as_class"):
+        lines.append(f"    _inst = _resolve_target({init_cfg['target']!r})")
+    elif init_cfg.get("factory_arg"):
         fa = init_cfg["factory_arg"]
         fa_kw = fa.get("kwargs") or {}
         lines.append(f"    _arg_obj = _resolve_target({fa['target']!r})(**{fa_kw!r})")
-        lines.append(f"    _inst = _resolve_target({init_cfg['target']!r})(_arg_obj, **{init_kwargs!r})")
+        extra = f", {init_kw_s}" if init_kw_s else ""
+        lines.append(f"    _inst = _resolve_target({init_cfg['target']!r})(_arg_obj{extra})")
     elif init_cfg.get("tmp_db_kwarg"):
         kw_name = init_cfg["tmp_db_kwarg"]
-        lines.append(f"    _inst = _resolve_target({init_cfg['target']!r})({kw_name}=str(tmp_path / 'svts_test.db'), **{init_kwargs!r})")
+        extra = f", {init_kw_s}" if init_kw_s else ""
+        lines.append(f"    _inst = _resolve_target({init_cfg['target']!r})({kw_name}=str(tmp_path / 'svts_test.db'){extra})")
     else:
-        lines.append(f"    _inst = _resolve_target({init_cfg['target']!r})(**{init_kwargs!r})")
+        lines.append(f"    _inst = _resolve_target({init_cfg['target']!r})({init_kw_s})")
     for idx, st in enumerate(steps, 1):
         if idx == 1:
             lines.append("    _vars = {}")
@@ -427,19 +486,54 @@ def _emit_sequence_steps(binding: Mapping[str, Any], fn_name: str) -> List[str]:
             continue
         if st.get("build_var"):
             bv = st["build_var"]
-            b_pos = [f"_vars[{a['ref']!r}]" if isinstance(a, Mapping) and "ref" in a else repr(a) for a in (bv.get("args") or [])]
-            b_kw = [f"{k}=_vars[{v['ref']!r}]" if isinstance(v, Mapping) and "ref" in v else f"{k}={v!r}" for k, v in (bv.get("kwargs") or {}).items()]
+            b_pos = [_render_arg_expr(a) for a in (bv.get("args") or [])]
+            b_kw = [f"{k}={_render_arg_expr(v)}" for k, v in (bv.get("kwargs") or {}).items()]
             lines.append(f"    _vars[{bv['name']!r}] = _resolve_target({bv['target']!r})({', '.join(b_pos + b_kw)})")
+            continue
+        if st.get("index_by"):
+            ib = st["index_by"]
+            src_expr = f"_vars[{ib['source_ref']!r}]"
+            lines.append(f"    _vars[{ib['name']!r}] = {{_x[{ib['key']!r}]: _x[{ib['value']!r}] for _x in {src_expr}}}")
+            continue
+        if st.get("assert_obj"):
+            ao = st["assert_obj"]
+            base_expr = f"_vars[{ao['on_var']!r}]" if ao.get("on_var") else "_inst"
+            val_expr = base_expr
+            for k in (ao.get("path") or ()):
+                val_expr += f"[{k!r}]"
+            if ao.get("attr"):
+                val_expr += f".{ao['attr']}"
+            _emit_assert_op(lines, wid, idx, ao["assert_op"], val_expr, ao.get("expected"), ao)
             continue
         if st.get("set_obj_attr"):
             sa = st["set_obj_attr"]
-            pos = [repr(a) for a in (sa.get("args") or [])]
-            lines.append(f"    setattr(_inst.{sa['getter']}({', '.join(pos)}), {sa['attr']!r}, {sa['value']!r})")
+            if sa.get("on_var"):
+                target_expr = f"_vars[{sa['on_var']!r}]"
+            else:
+                pos = [_render_arg_expr(a) for a in (sa.get("args") or [])]
+                target_expr = f"_inst.{sa['getter']}({', '.join(pos)})"
+            stmt = f"setattr({target_expr}, {sa['attr']!r}, {_render_arg_expr(sa['value'])})"
+            if sa.get("expect_raises"):
+                lines.append(f"    with pytest.raises(_resolve_target({sa['expect_raises']!r})):")
+                lines.append(f"        {stmt}")
+            else:
+                lines.append(f"    {stmt}")
             continue
-        method = st["call"]
-        pos = [f"_vars[{a['ref']!r}]" if isinstance(a, Mapping) and "ref" in a else repr(a) for a in (st.get("args") or [])]
-        kw_parts = [f"{k}=_vars[{v['ref']!r}]" if isinstance(v, Mapping) and "ref" in v else f"{k}={v!r}" for k, v in (st.get("kwargs") or {}).items()]
-        call_expr = f"_inst.{method}({', '.join(pos + kw_parts)})"
+        pos = [_render_arg_expr(a) for a in (st.get("args") or [])]
+        kw_parts = [f"{k}={_render_arg_expr(v)}" for k, v in (st.get("kwargs") or {}).items()]
+        arg_s = ", ".join(pos + kw_parts)
+        if st.get("call_target"):
+            call_expr = f"_resolve_target({st['call_target']!r})({arg_s})"
+        elif st.get("call_var"):
+            call_expr = _render_arg_expr({"ref": st["call_var"], "path": st.get("call_path")}) + f"({arg_s})"
+        elif st.get("on_var"):
+            call_expr = f"_vars[{st['on_var']!r}].{st['call']}({arg_s})"
+        else:
+            call_expr = f"_inst.{st['call']}({arg_s})"
+        if st.get("expect_raises"):
+            lines.append(f"    with pytest.raises(_resolve_target({st['expect_raises']!r})):")
+            lines.append(f"        {call_expr}")
+            continue
         var_name = st.get("store_as") or f"_step_{idx}"
         lines.append(f"    {var_name} = {call_expr}")
         if st.get("store_as"):
@@ -447,37 +541,12 @@ def _emit_sequence_steps(binding: Mapping[str, Any], fn_name: str) -> List[str]:
         op = st.get("assert_op")
         if not op:
             continue
+        val_expr = var_name
+        if st.get("attr"):
+            val_expr += f".{st['attr']}"
         if st.get("path"):
-            val_expr = var_name + "".join(f"[{k!r}]" for k in st["path"])
-        elif st.get("attr"):
-            val_expr = f"{var_name}.{st['attr']}"
-        else:
-            val_expr = var_name
-        exp = st.get("expected")
-        if op == "eq":
-            lines.append(f"    assert {val_expr} == {exp!r}, {f'{wid} step {idx}: expected {exp!r}'!r}")
-        elif op == "ne":
-            lines.append(f"    assert {val_expr} != {exp!r}, {f'{wid} step {idx}: expected != {exp!r}'!r}")
-        elif op == "is":
-            lines.append(f"    assert {val_expr} is {exp!r}, {f'{wid} step {idx}: expected is {exp!r}'!r}")
-        elif op == "is_none":
-            lines.append(f"    assert {val_expr} is None, {f'{wid} step {idx}: expected None'!r}")
-        elif op == "not_none":
-            lines.append(f"    assert {val_expr} is not None, {f'{wid} step {idx}: unexpectedly None'!r}")
-        elif op == "gt":
-            lines.append(f"    assert {val_expr} > {exp!r}, {f'{wid} step {idx}: expected > {exp!r}'!r}")
-        elif op == "lt":
-            lines.append(f"    assert {val_expr} < {exp!r}, {f'{wid} step {idx}: expected < {exp!r}'!r}")
-        elif op == "approx":
-            lines.append(f"    assert {val_expr} == pytest.approx({exp!r}, abs={st.get('abs', 1e-3)!r})")
-        elif op == "len_eq":
-            lines.append(f"    assert len({val_expr}) == {exp!r}, {f'{wid} step {idx}: expected len {exp!r}'!r}")
-        elif op == "contains":
-            lines.append(f"    assert {exp!r} in {val_expr}, {f'{wid} step {idx}: missing {exp!r}'!r}")
-        elif op == "not_contains":
-            lines.append(f"    assert {exp!r} not in {val_expr}, {f'{wid} step {idx}: unexpected {exp!r}'!r}")
-        elif op == "keys_superset":
-            lines.append(f"    assert set({exp!r}).issubset(set({val_expr}.keys())), {f'{wid} step {idx}: missing keys'!r}")
+            val_expr += "".join(f"[{k!r}]" for k in st["path"])
+        _emit_assert_op(lines, wid, idx, op, val_expr, st.get("expected"), st)
     lines.append("")
     return lines
 
