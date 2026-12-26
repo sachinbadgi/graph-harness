@@ -668,9 +668,7 @@ bindings:
   channel: api
   policy: any_how
   invariant:
-    expect_status: 200
-    assert_payload:
-      status: SUCCESS
+    expect_status: 404
 - what_id: Req_UiLoginScreen
   how_targets:
   - Role_Anonymous

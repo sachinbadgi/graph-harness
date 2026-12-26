@@ -666,6 +666,9 @@
               }
             }
           },
+          "404": {
+            "description": "Task Not Found"
+          },
           "422": {
             "description": "Validation Error",
             "content": {

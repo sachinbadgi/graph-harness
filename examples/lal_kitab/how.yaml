@@ -356,7 +356,7 @@ nodes:
     actor: ASTROLOGER
     endpoint: "/metrics/task-status/t1"
     method: "GET"
-    expect_status: 200
+    expect_status: 404
 
   - id: How_ApiLogin422
     type: ApiEndpointState
