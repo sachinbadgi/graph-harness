@@ -316,6 +316,13 @@ def _emit_db_invariant(binding: Mapping[str, Any], fn_name: str) -> List[str]:
         elif op == "range":
             lo, hi = exp
             lines.append(f"    assert all(r[0] is None or ({lo!r} <= r[0] <= {hi!r}) for r in rows)")
+        elif op == "min_count":
+            lines.append(f"    assert len(rows) >= {exp!r}, f'{wid}: expected >= {exp!r} rows, got {{len(rows)}}'")
+        elif op == "zero_value":
+            lines.append(f"    assert int(rows[0][0]) == 0, f'{wid}: expected 0 violating rows, got {{rows[0][0]}}'")
+        elif op == "json_list_nonempty":
+            lines.append("    import json")
+            lines.append("    assert all(isinstance(json.loads(r[0]), list) and len(json.loads(r[0])) > 0 for r in rows)")
     lines.append("")
     return lines
 
@@ -400,31 +407,34 @@ def _emit_state_matrix(binding: Mapping[str, Any], fn_name: str) -> List[str]:
         call_target = ch["target"]
         call_kwargs = ch.get("kwargs") or {}
         call_pos = ch.get("positional") or []
-        expected = ch["expected"]
+        expected = ch.get("expected")
         if ch.get("factory"):
             fac = ch["factory"]
             fac_kwargs = ch.get("factory_kwargs") or {}
-            method = ch.get("method")
+            method = ch["method"]
             lines.extend([
                 f"    _obj_{idx} = _resolve_target({fac!r})(**{fac_kwargs!r})",
                 f"    _res_{idx} = getattr(_obj_{idx}, {method!r})(*{call_pos!r}, **{call_kwargs!r})",
-                f"    assert _res_{idx} == {expected!r}, f'{wid} case {idx}: got {{_res_{idx}!r}} expected {expected!r}'",
             ])
         elif ch.get("getter_result_call"):
             gr_args = ch["getter_result_call"]
             lines.extend([
                 f"    _fn_{idx} = _invoke_target({call_target!r}, {call_kwargs!r}, positional={call_pos!r})",
                 f"    _res_{idx} = _fn_{idx}(*{gr_args!r})",
-                f"    assert _res_{idx} == {expected!r}, f'{wid} case {idx}: got {{_res_{idx}!r}} expected {expected!r}'",
             ])
         else:
-            lines.extend([
-                f"    _res_{idx} = _invoke_target({call_target!r}, {call_kwargs!r}, positional={call_pos!r})",
-                f"    assert _res_{idx} == {expected!r}, f'{wid} case {idx}: got {{_res_{idx}!r}} expected {expected!r}'",
-            ])
+            lines.append(f"    _res_{idx} = _invoke_target({call_target!r}, {call_kwargs!r}, positional={call_pos!r})")
+        val_expr = f"_res_{idx}.{ch['attr']}" if ch.get("attr") else f"_res_{idx}"
+        if ch.get("assert_op") == "not_none":
+            lines.append(f"    assert {val_expr} is not None, f'{wid} case {idx}: unexpectedly None'")
+        elif ch.get("assert_op") == "contains":
+            lines.append(f"    assert {expected!r} in {val_expr}, f'{wid} case {idx}: missing expected value'")
+        elif ch.get("assert_op") == "keys_superset":
+            lines.append(f"    assert set({expected!r}).issubset(set({val_expr}.keys())), f'{wid} case {idx}: missing keys'")
+        else:
+            lines.append(f"    assert {val_expr} == {expected!r}, f'{wid} case {idx}: mismatch'")
     lines.append("")
     return lines
-
 
 def _emit_safety_veto(binding: Mapping[str, Any], fn_name: str) -> List[str]:
     wid = binding["what_id"]
