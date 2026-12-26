@@ -422,6 +422,8 @@ def _emit_state_matrix(binding: Mapping[str, Any], fn_name: str) -> List[str]:
                 f"    _fn_{idx} = _invoke_target({call_target!r}, {call_kwargs!r}, positional={call_pos!r})",
                 f"    _res_{idx} = _fn_{idx}(*{gr_args!r})",
             ])
+        elif ch.get("resolve_only"):
+            lines.append(f"    _res_{idx} = _resolve_target({call_target!r})")
         else:
             lines.append(f"    _res_{idx} = _invoke_target({call_target!r}, {call_kwargs!r}, positional={call_pos!r})")
         val_expr = f"_res_{idx}.{ch['attr']}" if ch.get("attr") else f"_res_{idx}"
@@ -429,6 +431,16 @@ def _emit_state_matrix(binding: Mapping[str, Any], fn_name: str) -> List[str]:
             lines.append(f"    assert {val_expr} is not None, f'{wid} case {idx}: unexpectedly None'")
         elif ch.get("assert_op") == "contains":
             lines.append(f"    assert {expected!r} in {val_expr}, f'{wid} case {idx}: missing expected value'")
+        elif ch.get("assert_op") == "seq_contains":
+            lines.append(f"    assert any(list(item) == {expected!r} for item in {val_expr}), f'{wid} case {idx}: missing sequence entry'")
+        elif ch.get("assert_op") == "any_field_eq":
+            field = ch["field"]
+            msg = f"{wid} case {idx}: expected {field}={expected!r} not found"
+            lines.append(f"    assert any(item.get({field!r}) == {expected!r} for item in {val_expr}), {msg!r}")
+        elif ch.get("assert_op") == "no_field_eq":
+            field = ch["field"]
+            msg = f"{wid} case {idx}: forbidden {field}={expected!r} found"
+            lines.append(f"    assert all(item.get({field!r}) != {expected!r} for item in {val_expr}), {msg!r}")
         elif ch.get("assert_op") == "keys_superset":
             lines.append(f"    assert set({expected!r}).issubset(set({val_expr}.keys())), f'{wid} case {idx}: missing keys'")
         else:
