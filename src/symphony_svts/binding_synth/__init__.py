@@ -394,6 +394,8 @@ def _emit_math_invariant(binding: Mapping[str, Any], fn_name: str) -> List[str]:
 
 
 def _render_arg_expr(val: Any) -> str:
+    if isinstance(val, list):
+        return "[" + ", ".join(_render_arg_expr(x) for x in val) + "]"
     if isinstance(val, Mapping):
         if "ref" in val:
             expr = f"_vars[{val['ref']!r}]"
@@ -404,6 +406,8 @@ def _render_arg_expr(val: Any) -> str:
             return expr
         if "resolve" in val:
             return f"_resolve_target({val['resolve']!r})"
+        if "tuple" in val:
+            return "(" + ", ".join(_render_arg_expr(x) for x in val["tuple"]) + ("," if len(val["tuple"]) == 1 else "") + ")"
         if "build" in val:
             b = val["build"]
             bp = [_render_arg_expr(a) for a in (b.get("args") or [])]
