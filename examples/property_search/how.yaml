@@ -99,3 +99,35 @@ nodes:
     route: "/workbench#badha-alerts"
     aria_snapshot: |
       - heading "Compliance & Bādha Veto Alerts"
+
+edges:
+  - source: Role_PrimaryBuyer
+    target: How_Configurator
+    relation: TRANSITIONS_TO
+  - source: Role_PrimaryBuyer
+    target: How_CorridorMap
+    relation: TRANSITIONS_TO
+  - source: Role_PrimaryBuyer
+    target: How_ShortlistCards
+    relation: TRANSITIONS_TO
+  - source: Role_LegalAdvocate
+    target: How_DiligenceDrawer
+    relation: TRANSITIONS_TO
+  - source: Role_PrimaryBuyer
+    target: How_BadhaRiskAlerts
+    relation: TRANSITIONS_TO
+  - source: Role_PrimaryBuyer
+    target: How_ApiSearch
+    relation: TRANSITIONS_TO
+  - source: Role_PrimaryBuyer
+    target: How_ApiShortlist
+    relation: TRANSITIONS_TO
+  - source: Role_PrimaryBuyer
+    target: How_ApiConfig
+    relation: TRANSITIONS_TO
+  - source: Role_LegalAdvocate
+    target: How_ApiDiligence
+    relation: TRANSITIONS_TO
+  - source: Role_LegalAdvocate
+    target: How_ApiRiskAudit
+    relation: TRANSITIONS_TO

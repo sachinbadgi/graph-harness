@@ -86,3 +86,5 @@ nodes:
     op: non_empty
     on_fail:
       expect_status: 422
+
+edges: []
