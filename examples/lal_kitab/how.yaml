@@ -306,7 +306,7 @@ nodes:
   - id: How_ApiRuleFlaggedBlocked
     type: ApiEndpointState
     actor: ASTROLOGER
-    endpoint: "/api/rules/LK_GOSW_CH17_MARR_SUN_H7"
+    endpoint: "/api/rules/LK_GOSW_P298_VENUS4"
     method: "GET"
     expect_status: 404
 

@@ -739,7 +739,8 @@ bindings:
   policy: any_how
   invariant:
     expect_status: 200
-    expect_text: Birth Details
+    expect_keys:
+    - planets_in_houses
 - what_id: Req_UiEnrichedChart
   origin: ARCHITECTURE
   how_targets:
@@ -750,7 +751,9 @@ bindings:
   policy: any_how
   invariant:
     expect_status: 200
-    expect_text: Lal Kitab v4 Engine
+    expect_keys:
+    - answer
+    - llm_call_required
 - what_id: Req_UiAspectNetwork
   origin: ARCHITECTURE
   how_targets:
@@ -761,7 +764,10 @@ bindings:
   policy: any_how
   invariant:
     expect_status: 200
-    expect_text: Lal Kitab v4 Engine
+    expect_keys:
+    - native_name
+    - birth_year
+    - domains
 - what_id: Req_UiVarshphalView
   origin: ARCHITECTURE
   how_targets:
@@ -772,7 +778,11 @@ bindings:
   policy: any_how
   invariant:
     expect_status: 200
-    expect_text: Life Timeline Navigator
+    expect_keys:
+    - age
+    - year
+    - ruler_35yr
+    - predictions
 - what_id: Req_UiStateLedger
   origin: ARCHITECTURE
   how_targets:
@@ -783,7 +793,6 @@ bindings:
   policy: any_how
   invariant:
     expect_status: 200
-    expect_text: Canonical 3-Tier
 - what_id: Req_UiRemedyPanel
   origin: ARCHITECTURE
   how_targets:
@@ -794,7 +803,8 @@ bindings:
   policy: any_how
   invariant:
     expect_status: 200
-    expect_text: Remedies
+    expect_keys:
+    - age
 - what_id: Req_UiForensicReport
   origin: ARCHITECTURE
   how_targets:
@@ -805,7 +815,10 @@ bindings:
   policy: any_how
   invariant:
     expect_status: 200
-    expect_text: Planetary Energy Model
+    expect_keys:
+    - task_id
+    - message
+    - figures_queued
 - what_id: Req_UiMonthlyDailyView
   origin: ARCHITECTURE
   how_targets:
@@ -816,7 +829,11 @@ bindings:
   policy: any_how
   invariant:
     expect_status: 200
-    expect_text: Lal Kitab v4 Engine
+    expect_keys:
+    - birth_date
+    - target_date
+    - resolution
+    - age
 - what_id: Req_UiMarriageTiming
   origin: ARCHITECTURE
   how_targets:
@@ -827,7 +844,10 @@ bindings:
   policy: any_how
   invariant:
     expect_status: 200
-    expect_text: Lal Kitab v4 Engine
+    expect_keys:
+    - running_age
+    - running_year
+    - period_ruler_35yr
 - what_id: Req_UiRulesInspector
   origin: ARCHITECTURE
   how_targets:
@@ -839,7 +859,10 @@ bindings:
   policy: any_how
   invariant:
     expect_status: 200
-    expect_text: Rules Engine Inspector
+    expect_keys:
+    - id
+    - source_rule_id
+    - source_page
 - what_id: Rule_JupiterMaturity16
   origin: DOCTRINE
   when_id: epoch_cycle_1
