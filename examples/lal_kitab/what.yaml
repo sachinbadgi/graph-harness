@@ -68,6 +68,119 @@ nodes:
   standard: LAL_KITAB
   story_id: LK-STORE-003
   title: Unknown chart_id DELETE returns HTTP 404
+- id: Req_BirthChartCrudRoundTrip
+  type: Requirement
+  standard: LAL_KITAB
+  story_id: LK-STORE-004
+  title: Generated birth chart can be retrieved (200) and deleted (200) by ID
+- id: Req_ApiDomainErrorHandling
+  type: Requirement
+  standard: LAL_KITAB
+  story_id: LK-CAP-015
+  title: Invalid or missing API parameters return HTTP 400
+- id: Req_ApiRuleFlaggedInclude
+  type: Requirement
+  standard: LAL_KITAB
+  story_id: LK-CAP-003
+  title: Duplicate/flagged rules are accessible when include_flagged=true
+- id: Req_ApiAuthenticRemediesModes
+  type: Requirement
+  standard: LAL_KITAB
+  story_id: LK-CAP-020
+  title: Authentic remedies endpoint supports toggle-off and empty-chart fallback modes
+- id: Req_DomainTrajectoriesSingle
+  type: Requirement
+  standard: LAL_KITAB
+  story_id: LK-WF-012
+  title: Single-domain trajectory endpoint returns the requested shortlisted domain
+- id: Rule_JupiterMaturity16
+  type: Requirement
+  standard: LAL_KITAB
+  when_id: epoch_cycle_1
+  origin: DOCTRINE
+  source_ref: "Goswami1952:book_p227:pdf_p246"
+  source_passage_sha256: "bf0e0cee0d034efb25faa83dcbeba4bd61fcd0dae042bea6a4569aaf9393bcaa"
+  title: "Jupiter Pakka Aayu awakening at age 16"
+- id: Rule_SunMaturity22
+  type: Requirement
+  standard: LAL_KITAB
+  when_id: epoch_cycle_1
+  origin: DOCTRINE
+  source_ref: "Goswami1952:book_p227:pdf_p246"
+  source_passage_sha256: "bf0e0cee0d034efb25faa83dcbeba4bd61fcd0dae042bea6a4569aaf9393bcaa"
+  title: "Sun Pakka Aayu awakening at age 22"
+- id: Rule_MoonMaturity24
+  type: Requirement
+  standard: LAL_KITAB
+  when_id: epoch_cycle_1
+  origin: DOCTRINE
+  source_ref: "Goswami1952:book_p227:pdf_p246"
+  source_passage_sha256: "bf0e0cee0d034efb25faa83dcbeba4bd61fcd0dae042bea6a4569aaf9393bcaa"
+  title: "Moon Pakka Aayu awakening at age 24"
+- id: Rule_VenusMaturity25
+  type: Requirement
+  standard: LAL_KITAB
+  when_id: epoch_cycle_1
+  origin: DOCTRINE
+  source_ref: "Goswami1952:book_p227:pdf_p246"
+  source_passage_sha256: "bf0e0cee0d034efb25faa83dcbeba4bd61fcd0dae042bea6a4569aaf9393bcaa"
+  title: "Venus Pakka Aayu awakening at age 25"
+- id: Rule_MarsMaturity28
+  type: Requirement
+  standard: LAL_KITAB
+  when_id: epoch_cycle_1
+  origin: DOCTRINE
+  source_ref: "Goswami1952:book_p227:pdf_p246"
+  source_passage_sha256: "bf0e0cee0d034efb25faa83dcbeba4bd61fcd0dae042bea6a4569aaf9393bcaa"
+  title: "Mars Pakka Aayu awakening at age 28"
+- id: Rule_MercuryMaturity34
+  type: Requirement
+  standard: LAL_KITAB
+  when_id: epoch_cycle_1
+  origin: DOCTRINE
+  source_ref: "Goswami1952:book_p227:pdf_p246"
+  source_passage_sha256: "bf0e0cee0d034efb25faa83dcbeba4bd61fcd0dae042bea6a4569aaf9393bcaa"
+  title: "Mercury Pakka Aayu awakening at age 34"
+- id: Rule_SaturnMaturity36
+  type: Requirement
+  standard: LAL_KITAB
+  when_id: epoch_cycle_2
+  origin: DOCTRINE
+  source_ref: "Goswami1952:book_p227:pdf_p246"
+  source_passage_sha256: "bf0e0cee0d034efb25faa83dcbeba4bd61fcd0dae042bea6a4569aaf9393bcaa"
+  title: "Saturn Pakka Aayu awakening at age 36"
+- id: Rule_RahuMaturity42
+  type: Requirement
+  standard: LAL_KITAB
+  when_id: epoch_cycle_2
+  origin: DOCTRINE
+  source_ref: "Goswami1952:book_p227:pdf_p246"
+  source_passage_sha256: "bf0e0cee0d034efb25faa83dcbeba4bd61fcd0dae042bea6a4569aaf9393bcaa"
+  title: "Rahu Pakka Aayu awakening at age 42"
+- id: Rule_KetuMaturity48
+  type: Requirement
+  standard: LAL_KITAB
+  when_id: epoch_cycle_2
+  origin: DOCTRINE
+  source_ref: "Goswami1952:book_p227:pdf_p246"
+  source_passage_sha256: "bf0e0cee0d034efb25faa83dcbeba4bd61fcd0dae042bea6a4569aaf9393bcaa"
+  title: "Ketu Pakka Aayu awakening at age 48"
+- id: Rule_Cycle3Maturity71
+  type: Requirement
+  standard: LAL_KITAB
+  when_id: epoch_cycle_3
+  origin: DOCTRINE
+  source_ref: "Goswami1952:book_p212:pdf_p231"
+  source_passage_sha256: "6c12f6c53a390b1214d88ff3f0100f3d3dc5e4679dc71ff5701840f773729cf2"
+  title: "Cycle 3 maturity epoch ages 71-75 (Dharmi Reset above 75; p. 212 runs to 120)"
+- id: Rule_DharmiReset76
+  type: Requirement
+  standard: LAL_KITAB
+  when_id: cutover_dharmi_reset_75
+  origin: DOCTRINE
+  source_ref: "Goswami1952:book_p212:pdf_p231"
+  source_passage_sha256: "6c12f6c53a390b1214d88ff3f0100f3d3dc5e4679dc71ff5701840f773729cf2"
+  title: "Dharmi Reset cutover above age 75 returns Jupiter-Saturn (Dharmi Reset)"
 - id: Req_AnnualPredictions
   type: Requirement
   standard: LAL_KITAB
@@ -647,7 +760,7 @@ bindings:
   invariant:
     expect_status: 200
     assert_payload:
-      total: 1067
+      total: 1540
       limit: 50
       offset: 0
 - what_id: Req_RuleDetail
@@ -1053,6 +1166,25 @@ bindings:
       age: 71
       year: 2055
       ruler_35yr: Saturn
+- what_id: Rule_DharmiReset76
+  origin: DOCTRINE
+  when_id: cutover_dharmi_reset_75
+  how_targets:
+  - How_ApiAnnualPredictions
+  channel: api
+  policy: any_how
+  source_ref: Goswami1952:book_p212:pdf_p231
+  source_passage_sha256: 6c12f6c53a390b1214d88ff3f0100f3d3dc5e4679dc71ff5701840f773729cf2
+  inputs:
+    How_ApiAnnualPredictions:
+      age: 76
+      birth_year: 1985
+  invariant:
+    expect_status: 200
+    assert_payload:
+      age: 76
+      year: 2060
+      ruler_35yr: "Jupiter-Saturn (Dharmi Reset)"
 - what_id: Req_CodeSchemasPure
   origin: ARCHITECTURE
   how_targets:
@@ -1088,8 +1220,14 @@ bindings:
   origin: ARCHITECTURE
   how_targets:
   - Pat_ServerHardenedRulesApi
+  - Arch_Api_Server
+  - Arch_Api_CatalogStore
+  - Arch_Api_RequestModels
+  - Pat_ServerPredictionRunnerUsage
+  - Pat_ServerUsesCatalogStore
+  - Pat_EngineRunnerPredictionRunner
   channel: code
-  policy: any_how
+  policy: all_variants
 - what_id: Req_CodeAuthenticDoctrine
   origin: ARCHITECTURE
   how_targets:
@@ -1604,6 +1742,7 @@ bindings:
   - How_ApiMonthlyDaily422
   - How_ApiMarriageTiming422
   - How_ApiRuleDetail422
+  - How_ApiGenerateChartBadLat422
   channel: api
   policy: all_variants
   invariant:
@@ -1672,3 +1811,62 @@ bindings:
   policy: all_variants
   invariant:
     expect_status: 200
+- what_id: Req_BirthChartCrudRoundTrip
+  origin: ARCHITECTURE
+  how_targets:
+  - How_ApiGenerateChart
+  - How_ApiBirthChartGetOk
+  - How_ApiBirthChartDeleteOk
+  channel: api
+  policy: any_how
+  invariant:
+    expect_status: 200
+    expect_keys:
+    - message
+- what_id: Req_ApiDomainErrorHandling
+  origin: ARCHITECTURE
+  how_targets:
+  - How_ApiDomainTrajectoriesBadMissing
+  - How_ApiDomainTrajectoriesBadDomain
+  - How_ApiAnnualPredictions400
+  - How_ApiMonthlyDaily400
+  - How_ApiMarriageTiming400
+  channel: api
+  policy: all_variants
+  invariant:
+    expect_status: 400
+- what_id: Req_ApiRuleFlaggedInclude
+  origin: ARCHITECTURE
+  how_targets:
+  - How_ApiRuleFlaggedAllowed
+  channel: api
+  policy: any_how
+  invariant:
+    expect_status: 200
+    expect_keys:
+    - id
+- what_id: Req_ApiAuthenticRemediesModes
+  origin: ARCHITECTURE
+  how_targets:
+  - How_ApiAuthenticRemediesOff
+  - How_ApiAuthenticRemediesFallback
+  channel: api
+  policy: all_variants
+  invariant:
+    expect_status: 200
+    expect_keys:
+    - remedies
+    - prohibitions
+    - ancestral_debts
+    - execution_protocol
+    - toggle_state
+- what_id: Req_DomainTrajectoriesSingle
+  origin: ARCHITECTURE
+  how_targets:
+  - How_ApiDomainTrajectoriesSingle
+  channel: api
+  policy: all_variants
+  invariant:
+    expect_status: 200
+    expect_keys:
+    - domains

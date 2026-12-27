@@ -133,7 +133,7 @@ nodes:
     type: ApiEndpointState
     endpoint: "/search-location"
     method: "POST"
-    data: {query: "Delhi"}
+    data: {place_name: "Sangli"}
     expect_status: 200
 
   - id: How_ApiGenerateChart
@@ -151,6 +151,8 @@ nodes:
       gender: "M"
       source_method: "vedic"
     expect_status: 200
+    capture:
+      chart_id: "id"
 
   - id: How_ApiDomainTrajectories
     type: ApiEndpointState
@@ -492,6 +494,99 @@ nodes:
     method: "GET"
     expect_status: 422
 
+  - id: How_ApiBirthChartGetOk
+    type: ApiEndpointState
+    actor: ASTROLOGER
+    endpoint: "/lal-kitab/birth-charts/{chart_id}"
+    method: "GET"
+    expect_status: 200
+
+  - id: How_ApiBirthChartDeleteOk
+    type: ApiEndpointState
+    actor: ASTROLOGER
+    endpoint: "/lal-kitab/birth-charts/{chart_id}"
+    method: "DELETE"
+    expect_status: 200
+
+  - id: How_ApiDomainTrajectoriesBadMissing
+    type: ApiEndpointState
+    actor: NATIVE
+    endpoint: "/calculate-domain-trajectories"
+    method: "POST"
+    data: {name: "Missing Both"}
+    expect_status: 400
+
+  - id: How_ApiDomainTrajectoriesBadDomain
+    type: ApiEndpointState
+    actor: NATIVE
+    endpoint: "/calculate-domain-trajectories"
+    method: "POST"
+    data: {name: "Bad Domain", dob: "1985-05-15", domain: "nonexistent_domain"}
+    expect_status: 400
+
+  - id: How_ApiDomainTrajectoriesSingle
+    type: ApiEndpointState
+    actor: NATIVE
+    endpoint: "/calculate-domain-trajectories"
+    method: "POST"
+    data: {name: "Single Domain", dob: "1985-05-15", max_age: 45, domain: "career"}
+    expect_status: 200
+
+  - id: How_ApiRuleFlaggedAllowed
+    type: ApiEndpointState
+    actor: ASTROLOGER
+    endpoint: "/api/rules/LK_GOSW_P298_VENUS4?include_flagged=true"
+    method: "GET"
+    expect_status: 200
+
+  - id: How_ApiAuthenticRemediesOff
+    type: ApiEndpointState
+    actor: NATIVE
+    endpoint: "/api/authentic-remedies"
+    method: "POST"
+    data: {use_authentic_remedy_v2: false}
+    expect_status: 200
+
+  - id: How_ApiAuthenticRemediesFallback
+    type: ApiEndpointState
+    actor: NATIVE
+    endpoint: "/api/authentic-remedies"
+    method: "POST"
+    data: {use_authentic_remedy_v2: true, age: 40, birth_chart: {planets_in_houses: {}}}
+    expect_status: 200
+
+  - id: How_ApiAnnualPredictions400
+    type: ApiEndpointState
+    actor: ASTROLOGER
+    endpoint: "/api/annual-predictions"
+    method: "POST"
+    data: {age: "not_a_number"}
+    expect_status: 400
+
+  - id: How_ApiMonthlyDaily400
+    type: ApiEndpointState
+    actor: ASTROLOGER
+    endpoint: "/api/monthly-daily-predictions"
+    method: "POST"
+    data: {birth_date: "invalid-date", target_date: "invalid-date", resolution: "month"}
+    expect_status: 400
+
+  - id: How_ApiMarriageTiming400
+    type: ApiEndpointState
+    actor: NATIVE
+    endpoint: "/api/v1/marriage-timing/predict"
+    method: "POST"
+    data: {birth_date: "bad-date", natal_chart: {planets_in_houses: {Sun: {house: 1}}}, target_age: 28}
+    expect_status: 400
+
+  - id: How_ApiGenerateChartBadLat422
+    type: ApiEndpointState
+    actor: NATIVE
+    endpoint: "/lal-kitab/generate-birth-chart"
+    method: "POST"
+    data: {name: "Bad Lat", dob: "1985-05-15", tob: "12:00", pob: "New Delhi, India", lat: 999.0, lon: 77.209}
+    expect_status: 422
+
 edges:
   # UI Navigation Edges (all verified against live /app/)
   - {source: Role_Anonymous, target: How_LoginScreen, edge_type: UiActionEdge, relation: TRANSITIONS_TO, observable_delta: {role: "text", contains: "Lal Kitab v4 Engine"}}
@@ -509,6 +604,8 @@ edges:
   # Screen -> API workflow edges
   - {source: How_LoginScreen, target: How_ApiLoginBad, relation: BLOCKED_BY, invariant: {expect_status: 401}}
   - {source: How_KundaliInput, target: How_ApiGenerateChart, relation: TRANSITIONS_TO}
+  - {source: How_ApiGenerateChart, target: How_ApiBirthChartGetOk, relation: TRANSITIONS_TO}
+  - {source: How_ApiBirthChartGetOk, target: How_ApiBirthChartDeleteOk, relation: TRANSITIONS_TO}
   - {source: How_EnrichedChart, target: How_ApiAskChart, relation: TRANSITIONS_TO}
   - {source: How_EnrichedChart, target: How_ApiAskChartStream, relation: TRANSITIONS_TO}
   - {source: How_AspectNetwork, target: How_ApiDomainTrajectories, relation: TRANSITIONS_TO}
@@ -548,3 +645,15 @@ edges:
   - {source: Role_Anonymous, target: How_ApiSearchLocationGet, relation: TRANSITIONS_TO}
   - {source: Role_Anonymous, target: How_ApiSearchLocationPost, relation: TRANSITIONS_TO}
   - {source: Role_Anonymous, target: How_ApiPublicFigures, relation: TRANSITIONS_TO}
+
+  # Branch, 400 error, and toggle routes
+  - {source: How_VarshphalView, target: How_ApiDomainTrajectoriesBadMissing, relation: BLOCKED_BY, invariant: {expect_status: 400}}
+  - {source: How_VarshphalView, target: How_ApiDomainTrajectoriesBadDomain, relation: BLOCKED_BY, invariant: {expect_status: 400}}
+  - {source: How_AspectNetwork, target: How_ApiDomainTrajectoriesSingle, relation: TRANSITIONS_TO}
+  - {source: How_ApiRulesCatalog, target: How_ApiRuleFlaggedAllowed, relation: TRANSITIONS_TO}
+  - {source: How_RemedyPanel, target: How_ApiAuthenticRemediesOff, relation: TRANSITIONS_TO}
+  - {source: How_RemedyPanel, target: How_ApiAuthenticRemediesFallback, relation: TRANSITIONS_TO}
+  - {source: How_VarshphalView, target: How_ApiAnnualPredictions400, relation: BLOCKED_BY, invariant: {expect_status: 400}}
+  - {source: How_MonthlyDailyView, target: How_ApiMonthlyDaily400, relation: BLOCKED_BY, invariant: {expect_status: 400}}
+  - {source: How_MarriageTimingPanel, target: How_ApiMarriageTiming400, relation: BLOCKED_BY, invariant: {expect_status: 400}}
+  - {source: How_KundaliInput, target: How_ApiGenerateChartBadLat422, relation: BLOCKED_BY, invariant: {expect_status: 422}}

@@ -59,7 +59,43 @@ nodes:
     type: DesignPatternCheck
     file: lalkitab/api/server.py
     expected_roles: ["required_calls"]
-    required_calls: ["closing", "Query"]
+    required_calls: ["CatalogStore", "Query"]
+
+  - id: Arch_Api_Server
+    type: ArchModule
+    module: lalkitab.api.server
+    expected_roles: ["should_not_import"]
+    should_not_import: ["lalkitab.ui*", "sqlite3"]
+
+  - id: Arch_Api_CatalogStore
+    type: ArchModule
+    module: lalkitab.api.catalog_store
+    expected_roles: ["should_not_import"]
+    should_not_import: ["lalkitab.ui*", "lalkitab.api.server*"]
+
+  - id: Arch_Api_RequestModels
+    type: ArchModule
+    module: lalkitab.api.request_models
+    expected_roles: ["should_not_import"]
+    should_not_import: ["lalkitab.ui*", "lalkitab.rules*", "lalkitab.core*"]
+
+  - id: Pat_ServerPredictionRunnerUsage
+    type: DesignPatternCheck
+    file: lalkitab/api/server.py
+    expected_roles: ["required_calls"]
+    required_calls: ["PredictionRunner", "load_natal_baseline", "generate_predictions"]
+
+  - id: Pat_ServerUsesCatalogStore
+    type: DesignPatternCheck
+    file: lalkitab/api/server.py
+    expected_roles: ["required_calls"]
+    required_calls: ["list_public_figures", "query_rules", "get_rule"]
+
+  - id: Pat_EngineRunnerPredictionRunner
+    type: DesignPatternCheck
+    file: lalkitab/core/engine_runner.py
+    expected_roles: ["required_calls"]
+    required_calls: ["PredictionRunner"]
 
   - id: Pat_VarshphalMatrixCanonical
     type: DesignPatternCheck
@@ -127,3 +163,6 @@ edges:
   - {source: Arch_Rules_RulesEngine, target: Arch_Schemas_DataContracts, relation: IMPORTS}
   - {source: Arch_Trigraph_Engine, target: Arch_Schemas_LkConstants, relation: IMPORTS}
   - {source: Arch_Trigraph_Engine, target: Arch_Rules_RulesEngine, relation: IMPORTS}
+  - {source: Arch_Api_Server, target: Arch_Core_PredictionRunner, relation: IMPORTS}
+  - {source: Arch_Api_Server, target: Arch_Api_CatalogStore, relation: IMPORTS}
+  - {source: Arch_Api_Server, target: Arch_Api_RequestModels, relation: IMPORTS}
