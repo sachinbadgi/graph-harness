@@ -1,6 +1,13 @@
 domain: "LalKitabHow"
 base_url: "http://127.0.0.1:8000"
 
+lifecycle:
+  states: ["STATELESS_READY"]
+  transitions:
+    How_ApiGenerateChart:
+      from: "STATELESS_READY"
+      to: "STATELESS_READY"
+
 nodes:
   - {id: Role_Native, type: Role, role: NATIVE}
   - {id: Role_Astrologer, type: Role, role: ASTROLOGER}

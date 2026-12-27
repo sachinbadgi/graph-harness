@@ -424,6 +424,21 @@ nodes:
   standard: LAL_KITAB
   story_id: LK-CAP-003
   title: OpenAPI 422 validation guards across parameterized FastAPI routes
+- id: Req_DoctrineIsolation
+  type: Requirement
+  standard: LAL_KITAB
+  story_id: LK-REQ-DOCTRINE-ISOLATION-001
+  title: Isolate non-Lal-Kitab statistical heuristics from core Goswami 1952 doctrine modules
+- id: Req_RuleScopeParity
+  type: Requirement
+  standard: LAL_KITAB
+  story_id: LK-REQ-RULE-SCOPE-PARITY-001
+  title: Enforce timing_mode and AST chart_scope parity and exact-year Varshphal default
+- id: Req_DoctrineGrounding
+  type: Requirement
+  standard: LAL_KITAB
+  story_id: LK-REQ-DOCTRINE-GROUNDING-001
+  title: Lock irreducible non-chart AST operator allowlist and reject new unhandled chart operators
 edges:
 - source: LalKitabPrognostics
   target: Canonical3TierGate
@@ -1357,3 +1372,24 @@ bindings:
   policy: all_variants
   invariant:
     expect_status: 422
+- what_id: Req_DoctrineIsolation
+  how_targets:
+  - How_ApiRulesCatalog
+  channel: api
+  policy: any_how
+  invariant:
+    expect_status: 200
+- what_id: Req_RuleScopeParity
+  how_targets:
+  - How_ApiAnnualPredictions
+  channel: api
+  policy: any_how
+  invariant:
+    expect_status: 200
+- what_id: Req_DoctrineGrounding
+  how_targets:
+  - How_ApiRulesCatalog
+  channel: api
+  policy: any_how
+  invariant:
+    expect_status: 200
