@@ -194,6 +194,7 @@ nodes:
 - id: Req_MarriageTiming
   type: Requirement
   standard: LAL_KITAB
+  when_id: epoch_cycle_1
   story_id: LK-CAP-028
   title: 5-day receptive marriage window via Daur-e-Daur slicing
 - id: Req_AuthenticRemedies
@@ -487,11 +488,19 @@ nodes:
 - id: Ref_lalkitab_domain_forecasting_matrix
   type: ReferenceData
   standard: LAL_KITAB
+  origin: EMPIRICAL_OVERLAY
   source_ref: lalkitab_domain_forecasting_matrix.yaml
 - id: Ref_lalkitab_domain_hazard_acceleration_matrix
   type: ReferenceData
   standard: LAL_KITAB
+  origin: EMPIRICAL_OVERLAY
   source_ref: lalkitab_domain_hazard_acceleration_matrix.yaml
+- id: Overlay_VarshphalCycleMultipliers
+  type: Requirement
+  standard: LAL_KITAB
+  origin: EMPIRICAL_OVERLAY
+  when_id: epoch_cycle_1
+  title: "Trial-and-error 35-year cycle modifiers (1.0/1.2/0.4/1.3x) in VarshphalTimingEngine are empirical overlays, not Goswami 1952 doctrine"
 - id: Ref_lalkitab_ephemeris_benchmark_invariants
   type: ReferenceData
   standard: LAL_KITAB
@@ -523,6 +532,7 @@ nodes:
 - id: Ref_lalkitab_survival_hazard_matrix
   type: ReferenceData
   standard: LAL_KITAB
+  origin: EMPIRICAL_OVERLAY
   source_ref: lalkitab_survival_hazard_matrix.yaml
 - id: Ref_lalkitab_varshphal_matrices
   type: ReferenceData
@@ -720,6 +730,7 @@ bindings:
       month_name: Month 1 (Vaisakh)
 - what_id: Req_MarriageTiming
   origin: ARCHITECTURE
+  when_id: epoch_cycle_1
   how_targets:
   - How_ApiMarriageTiming
   channel: api
@@ -1617,7 +1628,7 @@ bindings:
     expect_keys:
     - domains
 - what_id: Ref_lalkitab_domain_hazard_acceleration_matrix
-  origin: ARCHITECTURE
+  origin: EMPIRICAL_OVERLAY
   how_targets:
   - How_ApiDomainTrajectories
   channel: api
@@ -1697,11 +1708,23 @@ bindings:
     expect_keys:
     - age
 - what_id: Ref_lalkitab_survival_hazard_matrix
-  origin: ARCHITECTURE
+  origin: EMPIRICAL_OVERLAY
   how_targets:
   - How_ApiDomainTrajectories
   channel: api
   policy: all_variants
+- what_id: Overlay_VarshphalCycleMultipliers
+  origin: EMPIRICAL_OVERLAY
+  when_id: epoch_cycle_1
+  how_targets:
+  - How_ApiAnnualPredictions
+  channel: api
+  policy: any_how
+  invariant:
+    expect_status: 200
+    expect_keys:
+    - age
+    - ruler_35yr
   invariant:
     expect_status: 200
     expect_keys:

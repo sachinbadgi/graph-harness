@@ -22,6 +22,16 @@ nodes:
   - {id: epoch_cycle_3, type: Epoch, as_of: "age-71-to-75", origin: DOCTRINE, source_ref: "Goswami1952:book_p212:pdf_p231", source_passage_sha256: "6c12f6c53a390b1214d88ff3f0100f3d3dc5e4679dc71ff5701840f773729cf2"}
   - {id: cutover_dharmi_reset_75, type: Cutover, as_of: "age-76-to-120", origin: DOCTRINE, source_ref: "Goswami1952:book_p212:pdf_p231", source_passage_sha256: "6c12f6c53a390b1214d88ff3f0100f3d3dc5e4679dc71ff5701840f773729cf2"}
   - {id: effective_window_pakka_aayu, type: EffectiveWindow, as_of: "age-16-to-48", origin: DOCTRINE, source_ref: "Goswami1952:book_p227:pdf_p246", source_passage_sha256: "bf0e0cee0d034efb25faa83dcbeba4bd61fcd0dae042bea6a4569aaf9393bcaa"}
+  # Goswami 1952 p. 212 Cycle-1 sub-period ruler windows (exact CYCLE_35_YEAR_RANGES)
+  - {id: window_c1_saturn_01_06, type: EffectiveWindow, ruler: Saturn, as_of: "age-01-to-06", origin: DOCTRINE, source_ref: "Goswami1952:book_p212:pdf_p231", source_passage_sha256: "6c12f6c53a390b1214d88ff3f0100f3d3dc5e4679dc71ff5701840f773729cf2"}
+  - {id: window_c1_rahu_07_12, type: EffectiveWindow, ruler: Rahu, as_of: "age-07-to-12", origin: DOCTRINE, source_ref: "Goswami1952:book_p212:pdf_p231", source_passage_sha256: "6c12f6c53a390b1214d88ff3f0100f3d3dc5e4679dc71ff5701840f773729cf2"}
+  - {id: window_c1_ketu_13_15, type: EffectiveWindow, ruler: Ketu, as_of: "age-13-to-15", origin: DOCTRINE, source_ref: "Goswami1952:book_p212:pdf_p231", source_passage_sha256: "6c12f6c53a390b1214d88ff3f0100f3d3dc5e4679dc71ff5701840f773729cf2"}
+  - {id: window_c1_jupiter_16_21, type: EffectiveWindow, ruler: Jupiter, as_of: "age-16-to-21", origin: DOCTRINE, source_ref: "Goswami1952:book_p212:pdf_p231", source_passage_sha256: "6c12f6c53a390b1214d88ff3f0100f3d3dc5e4679dc71ff5701840f773729cf2"}
+  - {id: window_c1_sun_22_23, type: EffectiveWindow, ruler: Sun, as_of: "age-22-to-23", origin: DOCTRINE, source_ref: "Goswami1952:book_p212:pdf_p231", source_passage_sha256: "6c12f6c53a390b1214d88ff3f0100f3d3dc5e4679dc71ff5701840f773729cf2"}
+  - {id: window_c1_moon_24, type: EffectiveWindow, ruler: Moon, as_of: "age-24-to-24", origin: DOCTRINE, source_ref: "Goswami1952:book_p212:pdf_p231", source_passage_sha256: "6c12f6c53a390b1214d88ff3f0100f3d3dc5e4679dc71ff5701840f773729cf2"}
+  - {id: window_c1_venus_25_27, type: EffectiveWindow, ruler: Venus, as_of: "age-25-to-27", origin: DOCTRINE, source_ref: "Goswami1952:book_p212:pdf_p231", source_passage_sha256: "6c12f6c53a390b1214d88ff3f0100f3d3dc5e4679dc71ff5701840f773729cf2"}
+  - {id: window_c1_mars_28_33, type: EffectiveWindow, ruler: Mars, as_of: "age-28-to-33", origin: DOCTRINE, source_ref: "Goswami1952:book_p212:pdf_p231", source_passage_sha256: "6c12f6c53a390b1214d88ff3f0100f3d3dc5e4679dc71ff5701840f773729cf2"}
+  - {id: window_c1_mercury_34_35, type: EffectiveWindow, ruler: Mercury, as_of: "age-34-to-35", origin: DOCTRINE, source_ref: "Goswami1952:book_p212:pdf_p231", source_passage_sha256: "6c12f6c53a390b1214d88ff3f0100f3d3dc5e4679dc71ff5701840f773729cf2"}
 
 edges:
   - {source: epoch_cycle_1, target: epoch_cycle_2, relation: PRECEDES}
@@ -29,3 +39,20 @@ edges:
   - {source: epoch_cycle_3, target: cutover_dharmi_reset_75, relation: PRECEDES}
   - {source: effective_window_pakka_aayu, target: epoch_cycle_1, relation: EFFECTIVE_AT}
   - {source: effective_window_pakka_aayu, target: epoch_cycle_2, relation: EFFECTIVE_AT}
+  - {source: window_c1_saturn_01_06, target: window_c1_rahu_07_12, relation: PRECEDES}
+  - {source: window_c1_rahu_07_12, target: window_c1_ketu_13_15, relation: PRECEDES}
+  - {source: window_c1_ketu_13_15, target: window_c1_jupiter_16_21, relation: PRECEDES}
+  - {source: window_c1_jupiter_16_21, target: window_c1_sun_22_23, relation: PRECEDES}
+  - {source: window_c1_sun_22_23, target: window_c1_moon_24, relation: PRECEDES}
+  - {source: window_c1_moon_24, target: window_c1_venus_25_27, relation: PRECEDES}
+  - {source: window_c1_venus_25_27, target: window_c1_mars_28_33, relation: PRECEDES}
+  - {source: window_c1_mars_28_33, target: window_c1_mercury_34_35, relation: PRECEDES}
+  - {source: window_c1_saturn_01_06, target: epoch_cycle_1, relation: EFFECTIVE_AT}
+  - {source: window_c1_rahu_07_12, target: epoch_cycle_1, relation: EFFECTIVE_AT}
+  - {source: window_c1_ketu_13_15, target: epoch_cycle_1, relation: EFFECTIVE_AT}
+  - {source: window_c1_jupiter_16_21, target: epoch_cycle_1, relation: EFFECTIVE_AT}
+  - {source: window_c1_sun_22_23, target: epoch_cycle_1, relation: EFFECTIVE_AT}
+  - {source: window_c1_moon_24, target: epoch_cycle_1, relation: EFFECTIVE_AT}
+  - {source: window_c1_venus_25_27, target: epoch_cycle_1, relation: EFFECTIVE_AT}
+  - {source: window_c1_mars_28_33, target: epoch_cycle_1, relation: EFFECTIVE_AT}
+  - {source: window_c1_mercury_34_35, target: epoch_cycle_1, relation: EFFECTIVE_AT}
