@@ -38,3 +38,21 @@ def test_verify_corpus_citations_catches_hash_missing_scope_and_tolerance() -> N
 
     bad_hash = verify_corpus_citations(_index(), {"278": {"text": text, "sha256": "0" * 64}})
     assert bad_hash["violations"]["R_OK"] == ["DOCTRINE_CITATION_HASH_MISMATCH"]
+
+
+def test_verify_corpus_citations_supports_span_and_ocr_aliases() -> None:
+    from symphony_svts.lal_kitab.goswami_corpus import OCR_PLANET_ALIASES, resolve_corpus_span
+
+    assert OCR_PLANET_ALIASES["saturn"] == ("satum",)
+    assert OCR_PLANET_ALIASES["sun"] == ("snn",)
+    p1 = "Satum starts age 1-6."
+    p2 = "Rahu follows ages 7-12."
+    pages = {
+        "212": {"book_page": 212, "pdf_page": 231, "text": p1, "sha256": compute_passage_sha256(p1)},
+        "213": {"book_page": 213, "pdf_page": 232, "text": p2, "sha256": compute_passage_sha256(p2)},
+    }
+    combined, ok, errs = resolve_corpus_span(pages, start_page=212, end_page=213)
+    assert ok is True and errs == []
+    assert "Satum" in combined and "Rahu" in combined
+    _, ok_bad, errs_bad = resolve_corpus_span(pages, start_page=212, end_page=999)
+    assert ok_bad is False and "DOCTRINE_CITATION_MISSING" in errs_bad

@@ -159,10 +159,41 @@ def build_scaffold_nodes(index: GoswamiCorpusIndex) -> List[Dict[str, Any]]:
 
 _ANNUAL_MODES = frozenset({"ANNUAL_TRANSIT", "ANNUAL_VARSHPHAL"})
 
+OCR_PLANET_ALIASES: Dict[str, Tuple[str, ...]] = {
+    "saturn": ("satum",),
+    "sun": ("snn",),
+    "ketu": ("keiu",),
+    "mercury": ("mercurj",),
+}
+
 
 def compute_passage_sha256(passage: str) -> str:
     """Return canonical lowercase SHA-256 hex digest of a cited Goswami 1952 passage."""
     return hashlib.sha256(passage.encode("utf-8")).hexdigest()
+
+
+def resolve_corpus_span(
+    corpus_pages: Mapping[str, Mapping[str, Any]],
+    *,
+    start_page: int,
+    end_page: Optional[int] = None,
+) -> Tuple[str, bool, List[str]]:
+    """Resolve a single book page or inclusive page span with SHA-256 verification."""
+    last = end_page if end_page is not None and end_page >= start_page else start_page
+    chunks: List[str] = []
+    errs: List[str] = []
+    for p in range(start_page, last + 1):
+        entry = corpus_pages.get(str(p))
+        if not entry or not str(entry.get("text") or "").strip():
+            errs.append("DOCTRINE_CITATION_MISSING")
+            continue
+        txt = str(entry["text"])
+        expected = str(entry.get("sha256") or "").strip().lower()
+        if not expected or compute_passage_sha256(txt) != expected:
+            errs.append("DOCTRINE_CITATION_HASH_MISMATCH")
+            continue
+        chunks.append(txt)
+    return "\n".join(chunks), not errs, sorted(set(errs))
 
 
 def verify_corpus_citations(

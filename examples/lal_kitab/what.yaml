@@ -448,6 +448,7 @@ edges:
   relation: PRODUCES
 bindings:
 - what_id: LalKitabPrognostics
+  origin: ARCHITECTURE
   how_targets:
   - How_ApiGenerateChart
   channel: api
@@ -457,6 +458,7 @@ bindings:
     assert_payload:
       dob: '1985-05-15'
 - what_id: NatalChartComputed
+  origin: ARCHITECTURE
   how_targets:
   - How_ApiGenerateChart
   channel: api
@@ -466,6 +468,7 @@ bindings:
     assert_payload:
       name: Audit Native
 - what_id: Canonical3TierGate
+  origin: ARCHITECTURE
   how_targets:
   - How_ApiDomainTrajectories
   - How_ApiAnnualPredictions
@@ -476,6 +479,7 @@ bindings:
     assert_payload:
       max_age: 75
 - what_id: Req_LoginAuth
+  origin: ARCHITECTURE
   how_targets:
   - How_ApiLoginBad
   channel: api
@@ -483,6 +487,7 @@ bindings:
   invariant:
     expect_status: 401
 - what_id: Req_EphemerisHealth
+  origin: ARCHITECTURE
   how_targets:
   - How_ApiEphemerisHealth
   channel: api
@@ -494,6 +499,7 @@ bindings:
       status: HEALTHY
       fallback_active: false
 - what_id: Req_LocationLookupGet
+  origin: ARCHITECTURE
   how_targets:
   - How_ApiSearchLocationGet
   channel: api
@@ -503,6 +509,7 @@ bindings:
     assert_payload:
       locations.0.timezone: Asia/Kolkata
 - what_id: Req_LocationLookupPost
+  origin: ARCHITECTURE
   how_targets:
   - How_ApiSearchLocationPost
   channel: api
@@ -512,6 +519,7 @@ bindings:
     assert_payload:
       locations.0.timezone: Asia/Kolkata
 - what_id: Req_GenerateBirthChart
+  origin: ARCHITECTURE
   how_targets:
   - How_ApiGenerateChart
   channel: api
@@ -523,6 +531,7 @@ bindings:
       dob: '1985-05-15'
       tob: '12:00'
 - what_id: Req_DomainTrajectories
+  origin: ARCHITECTURE
   how_targets:
   - How_ApiDomainTrajectories
   channel: api
@@ -534,6 +543,7 @@ bindings:
       birth_year: 1985
       max_age: 75
 - what_id: Req_BirthChartsList
+  origin: ARCHITECTURE
   how_targets:
   - How_ApiBirthChartsList
   channel: api
@@ -545,6 +555,7 @@ bindings:
       0.client_name: $string
       0.birth_date: $string
 - what_id: Req_BirthChartGet404
+  origin: ARCHITECTURE
   how_targets:
   - How_ApiBirthChartGet
   channel: api
@@ -552,6 +563,7 @@ bindings:
   invariant:
     expect_status: 404
 - what_id: Req_BirthChartDelete404
+  origin: ARCHITECTURE
   how_targets:
   - How_ApiBirthChartDelete
   channel: api
@@ -559,6 +571,7 @@ bindings:
   invariant:
     expect_status: 404
 - what_id: Req_AnnualPredictions
+  origin: ARCHITECTURE
   how_targets:
   - How_ApiAnnualPredictions
   channel: api
@@ -570,6 +583,7 @@ bindings:
       year: 2024
       ruler_35yr: Saturn
 - what_id: Req_MonthlyDailyPredictions
+  origin: ARCHITECTURE
   how_targets:
   - How_ApiMonthlyDaily
   channel: api
@@ -582,6 +596,7 @@ bindings:
       month_index: 1
       month_name: Month 1 (Vaisakh)
 - what_id: Req_MarriageTiming
+  origin: ARCHITECTURE
   how_targets:
   - How_ApiMarriageTiming
   channel: api
@@ -592,6 +607,7 @@ bindings:
       running_age: 28
       period_ruler_35yr: Mars
 - what_id: Req_AuthenticRemedies
+  origin: ARCHITECTURE
   how_targets:
   - How_ApiAuthenticRemedies
   channel: api
@@ -602,6 +618,7 @@ bindings:
       age: 40
       is_remediable: true
 - what_id: Req_SimulateRemedies
+  origin: ARCHITECTURE
   how_targets:
   - How_ApiSimulateRemedies
   channel: api
@@ -612,6 +629,7 @@ bindings:
     - simulation_matrix
     - lifetime_timeline
 - what_id: Req_RulesCatalog
+  origin: ARCHITECTURE
   how_targets:
   - How_ApiRulesCatalog
   channel: api
@@ -623,6 +641,7 @@ bindings:
       limit: 50
       offset: 0
 - what_id: Req_RuleDetail
+  origin: ARCHITECTURE
   how_targets:
   - How_ApiRuleDetail
   channel: api
@@ -632,6 +651,7 @@ bindings:
     assert_payload:
       audit_status: APPROVED
 - what_id: Req_RuleFlaggedExcluded
+  origin: ARCHITECTURE
   how_targets:
   - How_ApiRuleFlaggedBlocked
   channel: api
@@ -639,6 +659,7 @@ bindings:
   invariant:
     expect_status: 404
 - what_id: Req_AskChart
+  origin: ARCHITECTURE
   how_targets:
   - How_ApiAskChart
   channel: api
@@ -649,6 +670,7 @@ bindings:
       target_domain: profession
       llm_call_required: false
 - what_id: Req_AskChartStream
+  origin: ARCHITECTURE
   how_targets:
   - How_ApiAskChartStream
   channel: api
@@ -657,6 +679,7 @@ bindings:
     expect_status: 200
     expect_text: CONCLUDE
 - what_id: Req_PublicFigures
+  origin: ARCHITECTURE
   how_targets:
   - How_ApiPublicFigures
   channel: api
@@ -669,6 +692,7 @@ bindings:
       0.rodden_rating: $string
       0.event_count: $number
 - what_id: Req_MetricsTestRuns
+  origin: ARCHITECTURE
   how_targets:
   - How_ApiMetricsTestRuns
   channel: api
@@ -678,6 +702,7 @@ bindings:
     assert_payload:
       figures_queued: 5
 - what_id: Req_MetricsTaskStatus
+  origin: ARCHITECTURE
   how_targets:
   - How_ApiMetricsTaskStatus
   channel: api
@@ -685,6 +710,7 @@ bindings:
   invariant:
     expect_status: 404
 - what_id: Req_UiLoginScreen
+  origin: ARCHITECTURE
   how_targets:
   - Role_Anonymous
   - How_LoginScreen
@@ -694,6 +720,7 @@ bindings:
   invariant:
     expect_status: 401
 - what_id: Req_UiKundaliInput
+  origin: ARCHITECTURE
   how_targets:
   - Role_Native
   - How_KundaliInput
@@ -704,6 +731,7 @@ bindings:
     expect_status: 200
     expect_text: Birth Details
 - what_id: Req_UiEnrichedChart
+  origin: ARCHITECTURE
   how_targets:
   - Role_Native
   - How_EnrichedChart
@@ -714,6 +742,7 @@ bindings:
     expect_status: 200
     expect_text: Lal Kitab v4 Engine
 - what_id: Req_UiAspectNetwork
+  origin: ARCHITECTURE
   how_targets:
   - Role_Astrologer
   - How_AspectNetwork
@@ -724,6 +753,7 @@ bindings:
     expect_status: 200
     expect_text: Lal Kitab v4 Engine
 - what_id: Req_UiVarshphalView
+  origin: ARCHITECTURE
   how_targets:
   - Role_Astrologer
   - How_VarshphalView
@@ -734,6 +764,7 @@ bindings:
     expect_status: 200
     expect_text: Life Timeline Navigator
 - what_id: Req_UiStateLedger
+  origin: ARCHITECTURE
   how_targets:
   - Role_Astrologer
   - How_StateLedger
@@ -744,6 +775,7 @@ bindings:
     expect_status: 200
     expect_text: Canonical 3-Tier
 - what_id: Req_UiRemedyPanel
+  origin: ARCHITECTURE
   how_targets:
   - Role_Native
   - How_RemedyPanel
@@ -754,6 +786,7 @@ bindings:
     expect_status: 200
     expect_text: Remedies
 - what_id: Req_UiForensicReport
+  origin: ARCHITECTURE
   how_targets:
   - Role_Native
   - How_ForensicReport
@@ -764,6 +797,7 @@ bindings:
     expect_status: 200
     expect_text: Planetary Energy Model
 - what_id: Req_UiMonthlyDailyView
+  origin: ARCHITECTURE
   how_targets:
   - Role_Astrologer
   - How_MonthlyDailyView
@@ -774,6 +808,7 @@ bindings:
     expect_status: 200
     expect_text: Lal Kitab v4 Engine
 - what_id: Req_UiMarriageTiming
+  origin: ARCHITECTURE
   how_targets:
   - Role_Native
   - How_MarriageTimingPanel
@@ -784,6 +819,7 @@ bindings:
     expect_status: 200
     expect_text: Lal Kitab v4 Engine
 - what_id: Req_UiRulesInspector
+  origin: ARCHITECTURE
   how_targets:
   - Role_Astrologer
   - How_RulesInspector
@@ -795,11 +831,14 @@ bindings:
     expect_status: 200
     expect_text: Rules Engine Inspector
 - what_id: Rule_JupiterMaturity16
+  origin: DOCTRINE
   when_id: epoch_cycle_1
   how_targets:
   - How_ApiAnnualPredictions
   channel: api
   policy: any_how
+  source_ref: Goswami1952:book_p212:pdf_p231
+  source_passage_sha256: 6c12f6c53a390b1214d88ff3f0100f3d3dc5e4679dc71ff5701840f773729cf2
   inputs:
     How_ApiAnnualPredictions:
       age: 16
@@ -811,11 +850,14 @@ bindings:
       year: 2000
       ruler_35yr: Jupiter
 - what_id: Rule_SaturnMaturity36
+  origin: DOCTRINE
   when_id: epoch_cycle_2
   how_targets:
   - How_ApiAnnualPredictions
   channel: api
   policy: any_how
+  source_ref: Goswami1952:book_p212:pdf_p231
+  source_passage_sha256: 6c12f6c53a390b1214d88ff3f0100f3d3dc5e4679dc71ff5701840f773729cf2
   inputs:
     How_ApiAnnualPredictions:
       age: 36
@@ -827,11 +869,14 @@ bindings:
       year: 2020
       ruler_35yr: Saturn
 - what_id: Rule_RahuMaturity42
+  origin: DOCTRINE
   when_id: epoch_cycle_2
   how_targets:
   - How_ApiAnnualPredictions
   channel: api
   policy: any_how
+  source_ref: Goswami1952:book_p212:pdf_p231
+  source_passage_sha256: 6c12f6c53a390b1214d88ff3f0100f3d3dc5e4679dc71ff5701840f773729cf2
   inputs:
     How_ApiAnnualPredictions:
       age: 42
@@ -843,11 +888,14 @@ bindings:
       year: 2026
       ruler_35yr: Rahu
 - what_id: Rule_KetuMaturity48
+  origin: DOCTRINE
   when_id: epoch_cycle_2
   how_targets:
   - How_ApiAnnualPredictions
   channel: api
   policy: any_how
+  source_ref: Goswami1952:book_p212:pdf_p231
+  source_passage_sha256: 6c12f6c53a390b1214d88ff3f0100f3d3dc5e4679dc71ff5701840f773729cf2
   inputs:
     How_ApiAnnualPredictions:
       age: 48
@@ -859,11 +907,14 @@ bindings:
       year: 2032
       ruler_35yr: Ketu
 - what_id: Rule_Cycle3Maturity71
+  origin: DOCTRINE
   when_id: epoch_cycle_3
   how_targets:
   - How_ApiAnnualPredictions
   channel: api
   policy: any_how
+  source_ref: Goswami1952:book_p212:pdf_p231
+  source_passage_sha256: 6c12f6c53a390b1214d88ff3f0100f3d3dc5e4679dc71ff5701840f773729cf2
   inputs:
     How_ApiAnnualPredictions:
       age: 71
@@ -875,37 +926,44 @@ bindings:
       year: 2055
       ruler_35yr: Saturn
 - what_id: Req_CodeSchemasPure
+  origin: ARCHITECTURE
   how_targets:
   - Arch_Schemas_DataContracts
   channel: code
   policy: any_how
 - what_id: Req_CodeCoreNoUiLeak
+  origin: ARCHITECTURE
   how_targets:
   - Arch_Core_PredictionRunner
   - Arch_Core_SynthesisReporter
   channel: code
   policy: all_variants
 - what_id: Req_CodeRulesNoApiUi
+  origin: ARCHITECTURE
   how_targets:
   - Arch_Rules_RulesEngine
   channel: code
   policy: any_how
 - what_id: Req_CodeApprovedOnlyFilter
+  origin: ARCHITECTURE
   how_targets:
   - Pat_RulesEngineApprovedOnly
   channel: code
   policy: any_how
 - what_id: Req_CodeUiXssEscape
+  origin: ARCHITECTURE
   how_targets:
   - Pat_UiGeneratorEscapeHtml
   channel: code
   policy: any_how
 - what_id: Req_CodeServerHardening
+  origin: ARCHITECTURE
   how_targets:
   - Pat_ServerHardenedRulesApi
   channel: code
   policy: any_how
 - what_id: Req_CodeAuthenticDoctrine
+  origin: ARCHITECTURE
   how_targets:
   - Pat_VarshphalMatrixCanonical
   - Pat_RulesEngineGrammarOperators
@@ -913,6 +971,7 @@ bindings:
   channel: code
   policy: all_variants
 - what_id: Ref_enriched_rules_db
+  origin: ARCHITECTURE
   how_targets:
   - How_ApiRulesCatalog
   channel: api
@@ -922,6 +981,7 @@ bindings:
     expect_keys:
     - total
 - what_id: Ref_batch10_5planes_augmentations
+  origin: ARCHITECTURE
   how_targets:
   - How_ApiRulesCatalog
   channel: api
@@ -931,6 +991,7 @@ bindings:
     expect_keys:
     - total
 - what_id: Ref_batch10_wealth_exegesis_catalog
+  origin: ARCHITECTURE
   how_targets:
   - How_ApiRulesCatalog
   channel: api
@@ -940,6 +1001,7 @@ bindings:
     expect_keys:
     - total
 - what_id: Ref_batch11_5planes_augmentations
+  origin: ARCHITECTURE
   how_targets:
   - How_ApiRulesCatalog
   channel: api
@@ -949,6 +1011,7 @@ bindings:
     expect_keys:
     - total
 - what_id: Ref_batch11_wealth_exegesis_catalog
+  origin: ARCHITECTURE
   how_targets:
   - How_ApiRulesCatalog
   channel: api
@@ -958,6 +1021,7 @@ bindings:
     expect_keys:
     - total
 - what_id: Ref_batch12_5planes_augmentations
+  origin: ARCHITECTURE
   how_targets:
   - How_ApiRulesCatalog
   channel: api
@@ -967,6 +1031,7 @@ bindings:
     expect_keys:
     - total
 - what_id: Ref_batch12_wealth_exegesis_catalog
+  origin: ARCHITECTURE
   how_targets:
   - How_ApiRulesCatalog
   channel: api
@@ -976,6 +1041,7 @@ bindings:
     expect_keys:
     - total
 - what_id: Ref_batch13_5planes_augmentations
+  origin: ARCHITECTURE
   how_targets:
   - How_ApiRulesCatalog
   channel: api
@@ -985,6 +1051,7 @@ bindings:
     expect_keys:
     - total
 - what_id: Ref_batch13_progeny_exegesis_catalog
+  origin: ARCHITECTURE
   how_targets:
   - How_ApiRulesCatalog
   channel: api
@@ -994,6 +1061,7 @@ bindings:
     expect_keys:
     - total
 - what_id: Ref_batch14_5planes_augmentations
+  origin: ARCHITECTURE
   how_targets:
   - How_ApiRulesCatalog
   channel: api
@@ -1003,6 +1071,7 @@ bindings:
     expect_keys:
     - total
 - what_id: Ref_batch14_progeny_exegesis_catalog
+  origin: ARCHITECTURE
   how_targets:
   - How_ApiRulesCatalog
   channel: api
@@ -1012,6 +1081,7 @@ bindings:
     expect_keys:
     - total
 - what_id: Ref_batch15_5planes_augmentations
+  origin: ARCHITECTURE
   how_targets:
   - How_ApiRulesCatalog
   channel: api
@@ -1021,6 +1091,7 @@ bindings:
     expect_keys:
     - total
 - what_id: Ref_batch15_longevity_property_exegesis_catalog
+  origin: ARCHITECTURE
   how_targets:
   - How_ApiRulesCatalog
   channel: api
@@ -1030,6 +1101,7 @@ bindings:
     expect_keys:
     - total
 - what_id: Ref_batch16_5planes_augmentations
+  origin: ARCHITECTURE
   how_targets:
   - How_ApiRulesCatalog
   channel: api
@@ -1039,6 +1111,7 @@ bindings:
     expect_keys:
     - total
 - what_id: Ref_batch16_property_enemies_gains_exegesis_catalog
+  origin: ARCHITECTURE
   how_targets:
   - How_ApiRulesCatalog
   channel: api
@@ -1048,6 +1121,7 @@ bindings:
     expect_keys:
     - total
 - what_id: Ref_batch17_5planes_augmentations
+  origin: ARCHITECTURE
   how_targets:
   - How_ApiRulesCatalog
   channel: api
@@ -1057,6 +1131,7 @@ bindings:
     expect_keys:
     - total
 - what_id: Ref_batch17_final_exegesis_catalog
+  origin: ARCHITECTURE
   how_targets:
   - How_ApiRulesCatalog
   channel: api
@@ -1066,6 +1141,7 @@ bindings:
     expect_keys:
     - total
 - what_id: Ref_batch1_5planes_augmentations
+  origin: ARCHITECTURE
   how_targets:
   - How_ApiRulesCatalog
   channel: api
@@ -1075,6 +1151,7 @@ bindings:
     expect_keys:
     - total
 - what_id: Ref_batch1_marriage_exegesis_catalog
+  origin: ARCHITECTURE
   how_targets:
   - How_ApiMarriageTiming
   channel: api
@@ -1084,6 +1161,7 @@ bindings:
     expect_keys:
     - running_age
 - what_id: Ref_batch2_5planes_augmentations
+  origin: ARCHITECTURE
   how_targets:
   - How_ApiRulesCatalog
   channel: api
@@ -1093,6 +1171,7 @@ bindings:
     expect_keys:
     - total
 - what_id: Ref_batch2_marriage_exegesis_catalog
+  origin: ARCHITECTURE
   how_targets:
   - How_ApiMarriageTiming
   channel: api
@@ -1102,6 +1181,7 @@ bindings:
     expect_keys:
     - running_age
 - what_id: Ref_batch3_5planes_augmentations
+  origin: ARCHITECTURE
   how_targets:
   - How_ApiRulesCatalog
   channel: api
@@ -1111,6 +1191,7 @@ bindings:
     expect_keys:
     - total
 - what_id: Ref_batch3_marriage_exegesis_catalog
+  origin: ARCHITECTURE
   how_targets:
   - How_ApiMarriageTiming
   channel: api
@@ -1120,6 +1201,7 @@ bindings:
     expect_keys:
     - running_age
 - what_id: Ref_batch4_5planes_augmentations
+  origin: ARCHITECTURE
   how_targets:
   - How_ApiRulesCatalog
   channel: api
@@ -1129,6 +1211,7 @@ bindings:
     expect_keys:
     - total
 - what_id: Ref_batch4_health_exegesis_catalog
+  origin: ARCHITECTURE
   how_targets:
   - How_ApiRulesCatalog
   channel: api
@@ -1138,6 +1221,7 @@ bindings:
     expect_keys:
     - total
 - what_id: Ref_batch5_5planes_augmentations
+  origin: ARCHITECTURE
   how_targets:
   - How_ApiRulesCatalog
   channel: api
@@ -1147,6 +1231,7 @@ bindings:
     expect_keys:
     - total
 - what_id: Ref_batch5_health_exegesis_catalog
+  origin: ARCHITECTURE
   how_targets:
   - How_ApiRulesCatalog
   channel: api
@@ -1156,6 +1241,7 @@ bindings:
     expect_keys:
     - total
 - what_id: Ref_batch6_5planes_augmentations
+  origin: ARCHITECTURE
   how_targets:
   - How_ApiRulesCatalog
   channel: api
@@ -1165,6 +1251,7 @@ bindings:
     expect_keys:
     - total
 - what_id: Ref_batch6_health_exegesis_catalog
+  origin: ARCHITECTURE
   how_targets:
   - How_ApiRulesCatalog
   channel: api
@@ -1174,6 +1261,7 @@ bindings:
     expect_keys:
     - total
 - what_id: Ref_batch7_5planes_augmentations
+  origin: ARCHITECTURE
   how_targets:
   - How_ApiRulesCatalog
   channel: api
@@ -1183,6 +1271,7 @@ bindings:
     expect_keys:
     - total
 - what_id: Ref_batch7_career_exegesis_catalog
+  origin: ARCHITECTURE
   how_targets:
   - How_ApiRulesCatalog
   channel: api
@@ -1192,6 +1281,7 @@ bindings:
     expect_keys:
     - total
 - what_id: Ref_batch8_5planes_augmentations
+  origin: ARCHITECTURE
   how_targets:
   - How_ApiRulesCatalog
   channel: api
@@ -1201,6 +1291,7 @@ bindings:
     expect_keys:
     - total
 - what_id: Ref_batch8_career_exegesis_catalog
+  origin: ARCHITECTURE
   how_targets:
   - How_ApiRulesCatalog
   channel: api
@@ -1210,6 +1301,7 @@ bindings:
     expect_keys:
     - total
 - what_id: Ref_batch9_5planes_augmentations
+  origin: ARCHITECTURE
   how_targets:
   - How_ApiRulesCatalog
   channel: api
@@ -1219,6 +1311,7 @@ bindings:
     expect_keys:
     - total
 - what_id: Ref_batch9_wealth_exegesis_catalog
+  origin: ARCHITECTURE
   how_targets:
   - How_ApiRulesCatalog
   channel: api
@@ -1228,6 +1321,7 @@ bindings:
     expect_keys:
     - total
 - what_id: Ref_lalkitab_astrological_grammar
+  origin: ARCHITECTURE
   how_targets:
   - How_ApiRulesCatalog
   channel: api
@@ -1237,6 +1331,7 @@ bindings:
     expect_keys:
     - total
 - what_id: Ref_lalkitab_chart_systems_reference
+  origin: ARCHITECTURE
   how_targets:
   - How_ApiRulesCatalog
   channel: api
@@ -1246,6 +1341,7 @@ bindings:
     expect_keys:
     - total
 - what_id: Ref_lalkitab_domain_forecasting_matrix
+  origin: ARCHITECTURE
   how_targets:
   - How_ApiDomainTrajectories
   channel: api
@@ -1255,6 +1351,7 @@ bindings:
     expect_keys:
     - domains
 - what_id: Ref_lalkitab_domain_hazard_acceleration_matrix
+  origin: ARCHITECTURE
   how_targets:
   - How_ApiDomainTrajectories
   channel: api
@@ -1264,6 +1361,7 @@ bindings:
     expect_keys:
     - domains
 - what_id: Ref_lalkitab_ephemeris_benchmark_invariants
+  origin: ARCHITECTURE
   how_targets:
   - How_ApiEphemerisHealth
   channel: api
@@ -1273,6 +1371,7 @@ bindings:
     expect_keys:
     - status
 - what_id: Ref_lalkitab_event_rule_mapping_catalogue
+  origin: ARCHITECTURE
   how_targets:
   - How_ApiRulesCatalog
   channel: api
@@ -1282,6 +1381,7 @@ bindings:
     expect_keys:
     - total
 - what_id: Ref_lalkitab_geographic_locations
+  origin: ARCHITECTURE
   how_targets:
   - How_ApiSearchLocationGet
   channel: api
@@ -1291,6 +1391,7 @@ bindings:
     expect_keys:
     - locations
 - what_id: Ref_lalkitab_planetary_articles
+  origin: ARCHITECTURE
   how_targets:
   - How_ApiRulesCatalog
   channel: api
@@ -1300,6 +1401,7 @@ bindings:
     expect_keys:
     - total
 - what_id: Ref_lalkitab_rarity_quantile_matrix
+  origin: ARCHITECTURE
   how_targets:
   - How_ApiRulesCatalog
   channel: api
@@ -1309,6 +1411,7 @@ bindings:
     expect_keys:
     - total
 - what_id: Ref_lalkitab_reference_tables
+  origin: ARCHITECTURE
   how_targets:
   - How_ApiRulesCatalog
   channel: api
@@ -1318,6 +1421,7 @@ bindings:
     expect_keys:
     - total
 - what_id: Ref_lalkitab_remedies_and_prohibitions_catalog
+  origin: ARCHITECTURE
   how_targets:
   - How_ApiAuthenticRemedies
   channel: api
@@ -1327,6 +1431,7 @@ bindings:
     expect_keys:
     - age
 - what_id: Ref_lalkitab_survival_hazard_matrix
+  origin: ARCHITECTURE
   how_targets:
   - How_ApiDomainTrajectories
   channel: api
@@ -1336,6 +1441,7 @@ bindings:
     expect_keys:
     - domains
 - what_id: Ref_lalkitab_varshphal_matrices
+  origin: ARCHITECTURE
   how_targets:
   - How_ApiAnnualPredictions
   channel: api
@@ -1345,6 +1451,7 @@ bindings:
     expect_keys:
     - age
 - what_id: Req_RulesLimit422
+  origin: ARCHITECTURE
   how_targets:
   - How_ApiRulesLimitBlocked
   channel: api
@@ -1352,6 +1459,7 @@ bindings:
   invariant:
     expect_status: 422
 - what_id: Req_ApiValidation422
+  origin: ARCHITECTURE
   how_targets:
   - How_ApiLogin422
   - How_ApiSearchLocationGet422
@@ -1373,6 +1481,7 @@ bindings:
   invariant:
     expect_status: 422
 - what_id: Req_DoctrineIsolation
+  origin: ARCHITECTURE
   how_targets:
   - How_ApiRulesCatalog
   channel: api
@@ -1380,6 +1489,7 @@ bindings:
   invariant:
     expect_status: 200
 - what_id: Req_RuleScopeParity
+  origin: ARCHITECTURE
   how_targets:
   - How_ApiAnnualPredictions
   channel: api
@@ -1387,6 +1497,7 @@ bindings:
   invariant:
     expect_status: 200
 - what_id: Req_DoctrineGrounding
+  origin: ARCHITECTURE
   how_targets:
   - How_ApiRulesCatalog
   channel: api
