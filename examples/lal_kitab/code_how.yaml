@@ -106,32 +106,33 @@ nodes:
   - id: Pat_RulesEngineGrammarOperators
     type: DesignPatternCheck
     file: lalkitab/rules/rules_engine.py
-    expected_roles: ["required_calls"]
-    required_calls: ["_is_planet_manda", "HOUSE_ASPECT_TARGETS"]
+    expected_roles: ["required_calls", "required_refs"]
+    required_calls: ["_is_planet_manda"]
+    required_refs: ["HOUSE_ASPECT_TARGETS"]
 
   - id: Pat_AntiGemstoneRemedyProtocol
     type: DesignPatternCheck
     file: lalkitab/rules/authentic_remedy_engine.py
-    expected_roles: ["required_calls"]
-    required_calls: ["get_chart_execution_protocol"]
+    expected_roles: ["required_refs"]
+    required_refs: ["def get_chart_execution_protocol"]
 
   - id: Pat_RemedyEngineSsotImports
     type: DesignPatternCheck
     file: lalkitab/rules/remedy_engine.py
-    expected_roles: ["required_calls"]
-    required_calls: ["PUCCA_GHARS_EXTENDED", "LK_MASNUI_TO_STANDARD", "LK_GOSWAMI_PAIR_TARGETS"]
+    expected_roles: ["required_refs"]
+    required_refs: ["PUCCA_GHARS_EXTENDED", "LK_MASNUI_TO_STANDARD", "LK_GOSWAMI_PAIR_TARGETS"]
 
   - id: Pat_ReferenceDataSsotProjections
     type: DesignPatternCheck
     file: lalkitab/schemas/reference_data.py
-    expected_roles: ["required_calls"]
-    required_calls: ["natural_relationships", "house_aspect_data"]
+    expected_roles: ["required_refs"]
+    required_refs: ["natural_relationships", "house_aspect_data"]
 
   - id: Pat_LkConstantsMasnuiSsot
     type: DesignPatternCheck
     file: lalkitab/schemas/lk_constants.py
-    expected_roles: ["required_calls"]
-    required_calls: ["MASNUI_FORMATION_RULES", "MASNUI_TO_STANDARD"]
+    expected_roles: ["required_refs"]
+    required_refs: ["MASNUI_FORMATION_RULES", "MASNUI_TO_STANDARD"]
 
   - id: Pat_Canonical3TierEngine
     type: DesignPatternCheck
@@ -142,8 +143,9 @@ nodes:
   - id: Pat_VarshphalTimingEngine
     type: DesignPatternCheck
     file: lalkitab/rules/varshphal_timing_engine.py
-    expected_roles: ["required_calls"]
-    required_calls: ["get_varshphal_house", "CHIRAG_HOUSES"]
+    expected_roles: ["required_calls", "required_refs"]
+    required_calls: ["get_varshphal_house"]
+    required_refs: ["CHIRAG_HOUSES"]
 
   - id: Pat_LifelineMilestonesEngine
     type: DesignPatternCheck
@@ -154,8 +156,9 @@ nodes:
   - id: Pat_TrigraphEngineGoswamiAlignment
     type: DesignPatternCheck
     file: lalkitab/trigraph/engine.py
-    expected_roles: ["required_calls"]
-    required_calls: ["CYCLE_35_YEAR_RANGES", "compile_what_graph", "build_when_graph"]
+    expected_roles: ["required_calls", "required_refs"]
+    required_calls: ["compile_what_graph", "build_when_graph"]
+    required_refs: ["CYCLE_35_YEAR_RANGES"]
 
 edges:
   - {source: Arch_Core_PredictionRunner, target: Arch_Core_SynthesisReporter, relation: IMPORTS}
