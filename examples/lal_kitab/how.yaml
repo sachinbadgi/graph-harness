@@ -365,6 +365,13 @@ nodes:
     method: "GET"
     expect_status: 404
 
+  - id: How_ApiBenchmarksConfusionMatrix
+    type: ApiEndpointState
+    actor: ASTROLOGER
+    endpoint: "/api/benchmarks/confusion-matrix"
+    method: "GET"
+    expect_status: 200
+
   - id: How_ApiLogin422
     type: ApiEndpointState
     endpoint: "/login"
@@ -513,6 +520,7 @@ edges:
   - {source: How_RemedyPanel, target: How_ApiSimulateRemedies, relation: TRANSITIONS_TO}
   - {source: How_ForensicReport, target: How_ApiMetricsTestRuns, relation: TRANSITIONS_TO}
   - {source: How_ForensicReport, target: How_ApiMetricsTaskStatus, relation: TRANSITIONS_TO}
+  - {source: How_ForensicReport, target: How_ApiBenchmarksConfusionMatrix, relation: TRANSITIONS_TO}
   - {source: How_MonthlyDailyView, target: How_ApiMonthlyDaily, relation: TRANSITIONS_TO}
   - {source: How_MarriageTimingPanel, target: How_ApiMarriageTiming, relation: TRANSITIONS_TO}
   - {source: How_RulesInspector, target: How_ApiRulesCatalog, relation: TRANSITIONS_TO}

@@ -855,6 +855,22 @@
           }
         }
       }
+    },
+    "/api/benchmarks/confusion-matrix": {
+      "get": {
+        "summary": "Get Public Figures Confusion Matrix",
+        "operationId": "get_public_figures_confusion_matrix_api_benchmarks_confusion_matrix_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {

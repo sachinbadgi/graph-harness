@@ -439,6 +439,16 @@ nodes:
   standard: LAL_KITAB
   story_id: LK-REQ-DOCTRINE-GROUNDING-001
   title: Require citation grounding and fail closed on unavailable non-chart context
+- id: Req_BenchmarksConfusionMatrix
+  type: Requirement
+  standard: LAL_KITAB
+  story_id: LK-CAP-016
+  title: Public figures confusion matrix benchmark API returns summary, delta, and stats
+- id: Req_CodeSsotArchitecture
+  type: Requirement
+  standard: LAL_KITAB
+  story_id: LK-REF-DATASET-MASTER
+  title: Core engines and reference schemas enforce single-source-of-truth Goswami projections
 edges:
 - source: LalKitabPrognostics
   target: Canonical3TierGate
@@ -849,6 +859,101 @@ bindings:
       age: 16
       year: 2000
       ruler_35yr: Jupiter
+- what_id: Rule_SunMaturity22
+  origin: DOCTRINE
+  when_id: epoch_cycle_1
+  how_targets:
+  - How_ApiAnnualPredictions
+  channel: api
+  policy: any_how
+  source_ref: Goswami1952:book_p212:pdf_p231
+  source_passage_sha256: 6c12f6c53a390b1214d88ff3f0100f3d3dc5e4679dc71ff5701840f773729cf2
+  inputs:
+    How_ApiAnnualPredictions:
+      age: 22
+      birth_year: 1985
+  invariant:
+    expect_status: 200
+    assert_payload:
+      age: 22
+      year: 2006
+      ruler_35yr: Sun
+- what_id: Rule_MoonMaturity24
+  origin: DOCTRINE
+  when_id: epoch_cycle_1
+  how_targets:
+  - How_ApiAnnualPredictions
+  channel: api
+  policy: any_how
+  source_ref: Goswami1952:book_p212:pdf_p231
+  source_passage_sha256: 6c12f6c53a390b1214d88ff3f0100f3d3dc5e4679dc71ff5701840f773729cf2
+  inputs:
+    How_ApiAnnualPredictions:
+      age: 24
+      birth_year: 1985
+  invariant:
+    expect_status: 200
+    assert_payload:
+      age: 24
+      year: 2008
+      ruler_35yr: Moon
+- what_id: Rule_VenusMaturity25
+  origin: DOCTRINE
+  when_id: epoch_cycle_1
+  how_targets:
+  - How_ApiAnnualPredictions
+  channel: api
+  policy: any_how
+  source_ref: Goswami1952:book_p212:pdf_p231
+  source_passage_sha256: 6c12f6c53a390b1214d88ff3f0100f3d3dc5e4679dc71ff5701840f773729cf2
+  inputs:
+    How_ApiAnnualPredictions:
+      age: 25
+      birth_year: 1985
+  invariant:
+    expect_status: 200
+    assert_payload:
+      age: 25
+      year: 2009
+      ruler_35yr: Venus
+- what_id: Rule_MarsMaturity28
+  origin: DOCTRINE
+  when_id: epoch_cycle_1
+  how_targets:
+  - How_ApiAnnualPredictions
+  channel: api
+  policy: any_how
+  source_ref: Goswami1952:book_p212:pdf_p231
+  source_passage_sha256: 6c12f6c53a390b1214d88ff3f0100f3d3dc5e4679dc71ff5701840f773729cf2
+  inputs:
+    How_ApiAnnualPredictions:
+      age: 28
+      birth_year: 1985
+  invariant:
+    expect_status: 200
+    assert_payload:
+      age: 28
+      year: 2012
+      ruler_35yr: Mars
+- what_id: Rule_MercuryMaturity34
+  origin: DOCTRINE
+  when_id: epoch_cycle_1
+  how_targets:
+  - How_ApiAnnualPredictions
+  channel: api
+  policy: any_how
+  source_ref: Goswami1952:book_p212:pdf_p231
+  source_passage_sha256: 6c12f6c53a390b1214d88ff3f0100f3d3dc5e4679dc71ff5701840f773729cf2
+  inputs:
+    How_ApiAnnualPredictions:
+      age: 34
+      birth_year: 1985
+  invariant:
+    expect_status: 200
+    assert_payload:
+      age: 34
+      year: 2018
+      ruler_35yr: Mercury
 - what_id: Rule_SaturnMaturity36
   origin: DOCTRINE
   when_id: epoch_cycle_2
@@ -1488,6 +1593,9 @@ bindings:
   policy: any_how
   invariant:
     expect_status: 200
+    expect_keys:
+    - total
+    - limit
 - what_id: Req_RuleScopeParity
   origin: ARCHITECTURE
   how_targets:
@@ -1496,11 +1604,48 @@ bindings:
   policy: any_how
   invariant:
     expect_status: 200
+    expect_keys:
+    - age
+    - ruler_35yr
 - what_id: Req_DoctrineGrounding
   origin: ARCHITECTURE
   how_targets:
   - How_ApiRulesCatalog
   channel: api
   policy: any_how
+  invariant:
+    expect_status: 200
+    expect_keys:
+    - total
+- what_id: Req_BenchmarksConfusionMatrix
+  origin: ARCHITECTURE
+  how_targets:
+  - How_ApiBenchmarksConfusionMatrix
+  channel: api
+  policy: all_variants
+  invariant:
+    expect_status: 200
+    expect_keys:
+    - summary
+    - previous_summary
+    - delta
+    - stats
+    - epochal
+    - sources
+- what_id: Req_CodeSsotArchitecture
+  origin: ARCHITECTURE
+  how_targets:
+  - Arch_Schemas_ReferenceData
+  - Arch_Schemas_LkConstants
+  - Arch_Trigraph_Engine
+  - Pat_RemedyEngineSsotImports
+  - Pat_ReferenceDataSsotProjections
+  - Pat_LkConstantsMasnuiSsot
+  - Pat_Canonical3TierEngine
+  - Pat_VarshphalTimingEngine
+  - Pat_LifelineMilestonesEngine
+  - Pat_TrigraphEngineGoswamiAlignment
+  channel: code
+  policy: all_variants
   invariant:
     expect_status: 200
