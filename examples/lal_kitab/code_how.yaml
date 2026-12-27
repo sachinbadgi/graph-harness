@@ -65,7 +65,7 @@ nodes:
     type: ArchModule
     module: lalkitab.api.server
     expected_roles: ["should_not_import"]
-    should_not_import: ["lalkitab.ui*", "sqlite3"]
+    should_not_import: ["lalkitab.ui*", "sqlite3", "lalkitab.rules.empirical_benchmark_engine*"]
 
   - id: Arch_Api_CatalogStore
     type: ArchModule
