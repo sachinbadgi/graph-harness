@@ -1820,11 +1820,9 @@ bindings:
 - what_id: Req_CodeSsotArchitecture
   origin: ARCHITECTURE
   how_targets:
-  - Arch_Schemas_ReferenceData
   - Arch_Schemas_LkConstants
   - Arch_Trigraph_Engine
   - Pat_RemedyEngineSsotImports
-  - Pat_ReferenceDataSsotProjections
   - Pat_LkConstantsMasnuiSsot
   - Pat_Canonical3TierEngine
   - Pat_VarshphalTimingEngine

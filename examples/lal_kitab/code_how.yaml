@@ -25,12 +25,6 @@ nodes:
     expected_roles: ["should_not_import"]
     should_not_import: ["lalkitab.api*", "lalkitab.ui*"]
 
-  - id: Arch_Schemas_ReferenceData
-    type: ArchModule
-    module: lalkitab.schemas.reference_data
-    expected_roles: ["should_not_import"]
-    should_not_import: ["lalkitab.rules*", "lalkitab.core*", "lalkitab.api*", "lalkitab.ui*"]
-
   - id: Arch_Schemas_LkConstants
     type: ArchModule
     module: lalkitab.schemas.lk_constants
@@ -121,12 +115,6 @@ nodes:
     file: lalkitab/rules/remedy_engine.py
     expected_roles: ["required_refs"]
     required_refs: ["PUCCA_GHARS_EXTENDED", "LK_MASNUI_TO_STANDARD", "LK_GOSWAMI_PAIR_TARGETS"]
-
-  - id: Pat_ReferenceDataSsotProjections
-    type: DesignPatternCheck
-    file: lalkitab/schemas/reference_data.py
-    expected_roles: ["required_refs"]
-    required_refs: ["natural_relationships", "house_aspect_data"]
 
   - id: Pat_LkConstantsMasnuiSsot
     type: DesignPatternCheck
