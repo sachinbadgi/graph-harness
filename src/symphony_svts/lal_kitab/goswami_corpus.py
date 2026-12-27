@@ -6,12 +6,13 @@ non-duplicate suppression, and positive source_page provenance. Zero Core L2/L3 
 
 from contextlib import closing
 from dataclasses import dataclass, field
+import hashlib
 import json
 import os
 from pathlib import Path
 import re
 import sqlite3
-from typing import Any, Dict, List, Optional, Tuple, Union
+from typing import Any, Dict, List, Mapping, Optional, Tuple, Union
 
 
 @dataclass(frozen=True)
@@ -154,3 +155,50 @@ def build_scaffold_nodes(index: GoswamiCorpusIndex) -> List[Dict[str, Any]]:
         }
         for rid, span in sorted(index.approved_rules.items())
     ]
+
+
+_ANNUAL_MODES = frozenset({"ANNUAL_TRANSIT", "ANNUAL_VARSHPHAL"})
+
+
+def compute_passage_sha256(passage: str) -> str:
+    """Return canonical lowercase SHA-256 hex digest of a cited Goswami 1952 passage."""
+    return hashlib.sha256(passage.encode("utf-8")).hexdigest()
+
+
+def verify_corpus_citations(
+    index: GoswamiCorpusIndex,
+    corpus_pages: Mapping[str, Mapping[str, Any]],
+    *,
+    rule_metadata: Optional[Mapping[str, Mapping[str, Any]]] = None,
+) -> Dict[str, Any]:
+    """Deterministically verify APPROVED rules against extracted Goswami 1952 page SHA-256 & scope parity."""
+    violations: Dict[str, List[str]] = {}
+    verified = 0
+    for rid, cite in sorted(index.approved_rules.items()):
+        errs: List[str] = []
+        page_entry = corpus_pages.get(str(cite.source_page))
+        if not page_entry or not str(page_entry.get("text") or "").strip():
+            errs.append("DOCTRINE_CITATION_MISSING")
+        else:
+            computed = compute_passage_sha256(str(page_entry["text"]))
+            expected = str(page_entry.get("sha256") or "").strip().lower()
+            if not expected or computed != expected:
+                errs.append("DOCTRINE_CITATION_HASH_MISMATCH")
+        meta = (rule_metadata or {}).get(rid) or {}
+        tm = str(meta.get("timing_mode") or "").strip().upper()
+        scope = str(meta.get("ast_chart_scope") or "").strip().lower()
+        if tm in _ANNUAL_MODES and scope == "birth_only":
+            errs.append("ANNUAL_SCOPE_MISMATCH")
+        if tm in _ANNUAL_MODES and int(meta.get("temporal_tolerance_years", 0)) != 0:
+            errs.append("NON_CANONICAL_TEMPORAL_TOLERANCE")
+        if errs:
+            violations[rid] = errs
+        else:
+            verified += 1
+    return {
+        "total": len(index.approved_rules),
+        "verified": verified,
+        "failed": len(violations),
+        "ok": not violations,
+        "violations": violations,
+    }

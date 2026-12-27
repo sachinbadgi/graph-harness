@@ -1,0 +1,40 @@
+"""Deterministic unit tests for Goswami 1952 passage SHA-256 and scope-parity verification."""
+
+from symphony_svts.lal_kitab.goswami_corpus import (
+    GoswamiCorpusIndex,
+    GoswamiRuleCitation,
+    compute_passage_sha256,
+    verify_corpus_citations,
+)
+
+
+def _index() -> GoswamiCorpusIndex:
+    r1 = GoswamiRuleCitation("R_OK", "R_OK", 278, "marriage", "SELF", 0.9, "v")
+    r2 = GoswamiRuleCitation("R_MISSING", "R_MISSING", 999, "marriage", "SELF", 0.9, "v")
+    r3 = GoswamiRuleCitation("R_SCOPE", "R_SCOPE", 278, "marriage", "SELF", 0.9, "v")
+    return GoswamiCorpusIndex(
+        approved_rules={"R_OK": r1, "R_MISSING": r2, "R_SCOPE": r3},
+        by_source_rule_id={"R_OK": "R_OK", "R_MISSING": "R_MISSING", "R_SCOPE": "R_SCOPE"},
+    )
+
+
+def test_verify_corpus_citations_catches_hash_missing_scope_and_tolerance() -> None:
+    text = "In the annual chart, Mercury or Venus brings marriage."
+    sha = compute_passage_sha256(text)
+    report = verify_corpus_citations(
+        _index(),
+        {"278": {"text": text, "sha256": sha}},
+        rule_metadata={
+            "R_OK": {"timing_mode": "ANNUAL_VARSHPHAL", "ast_chart_scope": "annual_only", "temporal_tolerance_years": 0},
+            "R_SCOPE": {"timing_mode": "ANNUAL_TRANSIT", "ast_chart_scope": "birth_only", "temporal_tolerance_years": 2},
+        },
+    )
+    assert report["total"] == 3
+    assert report["verified"] == 1
+    assert report["failed"] == 2
+    assert report["ok"] is False
+    assert report["violations"]["R_MISSING"] == ["DOCTRINE_CITATION_MISSING"]
+    assert report["violations"]["R_SCOPE"] == ["ANNUAL_SCOPE_MISMATCH", "NON_CANONICAL_TEMPORAL_TOLERANCE"]
+
+    bad_hash = verify_corpus_citations(_index(), {"278": {"text": text, "sha256": "0" * 64}})
+    assert bad_hash["violations"]["R_OK"] == ["DOCTRINE_CITATION_HASH_MISMATCH"]
