@@ -428,17 +428,17 @@ nodes:
   type: Requirement
   standard: LAL_KITAB
   story_id: LK-REQ-DOCTRINE-ISOLATION-001
-  title: Isolate non-Lal-Kitab statistical heuristics from core Goswami 1952 doctrine modules
+  title: Separate classical Lal Kitab doctrine from empirical heuristic overlays
 - id: Req_RuleScopeParity
   type: Requirement
   standard: LAL_KITAB
   story_id: LK-REQ-RULE-SCOPE-PARITY-001
-  title: Enforce timing_mode and AST chart_scope parity and exact-year Varshphal default
+  title: Align rule timing scope with evaluated chart type and exact annual Varshphal matching
 - id: Req_DoctrineGrounding
   type: Requirement
   standard: LAL_KITAB
   story_id: LK-REQ-DOCTRINE-GROUNDING-001
-  title: Lock irreducible non-chart AST operator allowlist and reject new unhandled chart operators
+  title: Require citation grounding and fail closed on unavailable non-chart context
 edges:
 - source: LalKitabPrognostics
   target: Canonical3TierGate
