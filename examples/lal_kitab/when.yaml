@@ -2,19 +2,19 @@ temporal_baselines:
   epoch_cycle_1:
     start_age: 1
     end_age: 35
-    params: {cycle_index: 1, rarity_threshold: 3.5, temporal_tolerance_years: 0}
+    params: {cycle_index: 1, rarity_threshold: 3.5, temporal_tolerance_years: 0, scope: chart_universal}
   epoch_cycle_2:
     start_age: 36
     end_age: 70
-    params: {cycle_index: 2, rarity_threshold: 3.5, temporal_tolerance_years: 0}
+    params: {cycle_index: 2, rarity_threshold: 3.5, temporal_tolerance_years: 0, scope: chart_universal}
   epoch_cycle_3:
     start_age: 71
     end_age: 75
-    params: {cycle_index: 3, rarity_threshold: 3.5, temporal_tolerance_years: 0}
+    params: {cycle_index: 3, rarity_threshold: 3.5, temporal_tolerance_years: 0, scope: chart_universal}
   cutover_dharmi_reset_75:
     start_age: 76
     end_age: 120
-    params: {cycle_index: 3, dharmi_reset: true, temporal_tolerance_years: 0}
+    params: {cycle_index: 3, dharmi_reset: true, temporal_tolerance_years: 0, scope: chart_universal}
 
 nodes:
   - {id: epoch_cycle_1, type: Epoch, as_of: "age-01-to-35", origin: DOCTRINE, source_ref: "Goswami1952:book_p212:pdf_p231", source_passage_sha256: "6c12f6c53a390b1214d88ff3f0100f3d3dc5e4679dc71ff5701840f773729cf2"}

@@ -101,6 +101,19 @@ nodes:
   source_ref: "Goswami1952:book_p227:pdf_p246"
   source_passage_sha256: "bf0e0cee0d034efb25faa83dcbeba4bd61fcd0dae042bea6a4569aaf9393bcaa"
   title: "Jupiter Pakka Aayu awakening at age 16"
+- id: Req_DomainAgnosticCoreEvaluation
+  type: Requirement
+  standard: LAL_KITAB
+  when_id: epoch_cycle_1
+  origin: DOCTRINE
+  source_ref: "Goswami1952:book_p212:pdf_p231"
+  source_passage_sha256: "6c12f6c53a390b1214d88ff3f0100f3d3dc5e4679dc71ff5701840f773729cf2"
+  title: "Core Varshphal evaluation filters natal rule hits universally using rotation, fixed-house/H1 arrival, cycle ruler, and timing gates; domain is strictly a reporting projection"
+- id: Req_CoreJsonStructuralIntegrity
+  type: Requirement
+  standard: LAL_KITAB
+  origin: ARCHITECTURE
+  title: "Prediction JSON derives polarity from rule effect polarity, labels annual activation_status (EXACT_REMATCH/ANNUAL_ONLY/NATAL_STATIC), populates Masnui and Teva statuses in ChartEnricher, and scores timing_confidence universally"
 - id: Rule_SunMaturity22
   type: Requirement
   standard: LAL_KITAB
@@ -1828,6 +1841,25 @@ bindings:
   - Pat_VarshphalTimingEngine
   - Pat_LifelineMilestonesEngine
   - Pat_TrigraphEngineGoswamiAlignment
+  channel: code
+  policy: all_variants
+  invariant:
+    expect_status: 200
+- what_id: Req_DomainAgnosticCoreEvaluation
+  origin: DOCTRINE
+  source_ref: "Goswami1952:book_p212:pdf_p231"
+  source_passage_sha256: "6c12f6c53a390b1214d88ff3f0100f3d3dc5e4679dc71ff5701840f773729cf2"
+  how_targets:
+  - Pat_VarshphalUniversalEval
+  channel: code
+  policy: all_variants
+  invariant:
+    expect_status: 200
+- what_id: Req_CoreJsonStructuralIntegrity
+  origin: ARCHITECTURE
+  how_targets:
+  - Pat_ChartEnricherTevaMasnui
+  - Pat_ContextualAssemblerPolarity
   channel: code
   policy: all_variants
   invariant:

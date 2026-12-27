@@ -135,6 +135,51 @@ nodes:
     required_calls: ["get_varshphal_house"]
     required_refs: ["CHIRAG_HOUSES"]
 
+  - id: Pat_VarshphalUniversalEval
+    type: DesignPatternCheck
+    file: lalkitab/rules/varshphal_timing_engine.py
+    expected_roles: ["required_calls", "required_refs"]
+    required_calls: ["evaluate_annual_chart_state", "filter_natal_rules_for_varshphal", "project_domain_report"]
+    required_refs: ["def evaluate_annual_chart_state", "def filter_natal_rules_for_varshphal", "def project_domain_report"]
+
+  - id: Pat_ChartEnricherTevaMasnui
+    type: DesignPatternCheck
+    file: lalkitab/core/chart_enricher.py
+    expected_roles: ["required_calls", "required_refs"]
+    required_calls: ["classify_teva_types", "evaluate_inverse_aspects", "evaluate_joint_wall", "is_lk_mahadasha_shielded"]
+    required_refs: ["MASNUI_FORMATION_RULES", "dharmi_kundli_status", "mangal_badh_status", "birthday_birthtime_pair"]
+
+  - id: Pat_VarshphalClassicalGrammarWiring
+    type: DesignPatternCheck
+    file: lalkitab/rules/varshphal_timing_engine.py
+    expected_roles: ["required_calls", "required_refs"]
+    required_calls: ["evaluate_inverse_aspects", "evaluate_joint_wall", "is_in_40_day_grace", "is_lk_mahadasha_shielded", "get_conjoined_effective_age"]
+    required_refs: ["longevity", "grace_window", "birthday_birthtime_pair"]
+
+  - id: Pat_ChartTransformerMatrixSsot
+    type: DesignPatternCheck
+    file: lalkitab/core/chart_transformer.py
+    expected_roles: ["required_refs"]
+    required_refs: ["VARSHPHAL_YEAR_MATRIX"]
+
+  - id: Pat_StateLedgerDecay
+    type: DesignPatternCheck
+    file: lalkitab/core/state_ledger.py
+    expected_roles: ["required_refs"]
+    required_refs: ["def apply_annual_decay", "DEFAULT_TRAUMA_DECAY_RATE"]
+
+  - id: Pat_ChartEnricherLedgerWiring
+    type: DesignPatternCheck
+    file: lalkitab/core/chart_enricher.py
+    expected_roles: ["required_refs"]
+    required_refs: ["ledger_summary", "cumulative_strength_summary", "calculate_chart_strengths"]
+
+  - id: Pat_ContextualAssemblerPolarity
+    type: DesignPatternCheck
+    file: lalkitab/core/contextual_assembler.py
+    expected_roles: ["required_refs"]
+    required_refs: ["_is_malefic_hit", "activation_status", "polarity", "rarity_weight", "information_bits"]
+
   - id: Pat_LifelineMilestonesEngine
     type: DesignPatternCheck
     file: lalkitab/rules/lifeline_milestones_engine.py
