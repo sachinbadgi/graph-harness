@@ -180,6 +180,18 @@ nodes:
     expected_roles: ["required_refs"]
     required_refs: ["_is_malefic_hit", "activation_status", "polarity", "rarity_weight", "information_bits"]
 
+  - id: Pat_GocharTransitHelper
+    type: DesignPatternCheck
+    file: lalkitab/rules/gochar_transit_helper.py
+    expected_roles: ["required_refs"]
+    required_refs: ["def compute_gochar_snapshot", "sky_signature", "double_transit_houses"]
+
+  - id: Pat_BenchmarkExactVarshphalAge
+    type: DesignPatternCheck
+    file: lalkitab/rules/empirical_benchmark_engine.py
+    expected_roles: ["required_refs"]
+    required_refs: ["def compute_exact_varshphal_age", "def is_placeholder_event_date", "def is_junk_biographical_event"]
+
   - id: Pat_LifelineMilestonesEngine
     type: DesignPatternCheck
     file: lalkitab/rules/lifeline_milestones_engine.py
