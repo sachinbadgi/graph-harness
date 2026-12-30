@@ -155,6 +155,9 @@ def load_spec(spec_path: str, domain: str = "Domain", strict: bool = False) -> D
     """Loads a single YAML spec file or merges a directory of YAML specs."""
     p = Path(spec_path)
     spec = normalize_rules(load_spec_directory(str(p), domain=domain, strict=strict) if p.is_dir() else DomainSpec(**read_yaml(p)))
+    if any(n.get("profile") for n in spec.nodes) or (spec.lifecycle or {}).get("uses"):
+        from symphony_svts.profiles import expand_how_profiles, expand_when_lifecycle
+        spec = expand_when_lifecycle(expand_how_profiles(spec))
     validate_nodes(spec.nodes); return spec
 
 

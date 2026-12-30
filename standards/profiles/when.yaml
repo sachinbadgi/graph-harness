@@ -1,0 +1,29 @@
+version: "1.0"
+lifecycles:
+  four_eyes_maker_checker:
+    states: ["DRAFT", "PENDING_APPROVAL", "APPROVED", "REJECTED"]
+    maker_roles: ["MAKER"]
+    checker_roles: ["CHECKER"]
+    self_approval_forbidden: true
+    transitions:
+      submit: {from: "DRAFT", to: "PENDING_APPROVAL", allowed_roles: ["MAKER"]}
+      approve: {from: "PENDING_APPROVAL", to: "APPROVED", allowed_roles: ["CHECKER"]}
+      reject: {from: "PENDING_APPROVAL", to: "REJECTED", allowed_roles: ["CHECKER"]}
+  four_eyes_settlement:
+    states: ["PROPOSED", "AUTHORIZED", "SETTLED", "CANCELLED"]
+    maker_roles: ["MAKER", "TREASURY_OPS"]
+    checker_roles: ["CHECKER", "SETTLEMENT_OFFICER"]
+    self_approval_forbidden: true
+    transitions:
+      authorize: {from: "PROPOSED", to: "AUTHORIZED", allowed_roles: ["CHECKER", "SETTLEMENT_OFFICER"]}
+      settle: {from: "AUTHORIZED", to: "SETTLED", allowed_roles: ["SETTLEMENT_OFFICER"]}
+      cancel: {from: "PROPOSED", to: "CANCELLED", allowed_roles: ["MAKER", "CHECKER"]}
+  diligence_signoff_gate:
+    states: ["SEARCHED", "SHORTLISTED", "DILIGENCE_CLEARED", "DEED_REGISTERED"]
+    maker_roles: ["PRIMARY_BUYER"]
+    checker_roles: ["LEGAL_ADVOCATE"]
+    self_approval_forbidden: true
+    transitions:
+      shortlist: {from: "SEARCHED", to: "SHORTLISTED", allowed_roles: ["PRIMARY_BUYER"]}
+      signoff: {from: "SHORTLISTED", to: "DILIGENCE_CLEARED", allowed_roles: ["LEGAL_ADVOCATE"]}
+      register: {from: "DILIGENCE_CLEARED", to: "DEED_REGISTERED", allowed_roles: ["PRIMARY_BUYER", "LEGAL_ADVOCATE"]}
