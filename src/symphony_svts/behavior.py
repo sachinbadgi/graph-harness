@@ -195,8 +195,11 @@ def default_endpoint_handler(node: Dict[str, Any], context: Any) -> str:
     method = node.get("method", "get").lower()
     cv = context.get("case_vars") or {}
     data_val = dict(node["data"]) if isinstance(node.get("data"), dict) else ({} if (cv.get("inputs") and method in ("post", "put", "patch")) else node.get("data"))
+    ep, node_inp = node.get("endpoint", ""), _case_inputs(node, context)
+    if any(k.startswith(("{", "?", "$.")) for k in node_inp):
+        from symphony_svts.profiles.how_profiles import expand_parameterized_inputs
+        _r = expand_parameterized_inputs({**node, "data": data_val}, node_inp); ep, data_val, node_inp = _r.get("endpoint", ep), _r.get("data", data_val), {}
     if isinstance(data_val, dict):
-        node_inp = _case_inputs(node, context)
         if node_inp:
             data_val.update(node_inp)
         if "boundary_value" in cv:
@@ -218,15 +221,17 @@ def default_endpoint_handler(node: Dict[str, Any], context: Any) -> str:
         status_line = f"assert response.status == {exp_status}"
     else:
         status_line = "expect(response).to_be_ok()"
-    ep_expr = _fmt_captured(node.get("endpoint", ""))
-    lines += [f'response = {req}.{method}({ep_expr}{kwargs})', status_line]
+    ep_expr, pre_rb, post_rb = _fmt_captured(ep), [], []
+    if node.get("readback"):
+        from symphony_svts.profiles.how_profiles import render_readback_lines; pre_rb, post_rb = render_readback_lines(node, req, data_val, exp_status)
+    lines += [*pre_rb, f'response = {req}.{method}({ep_expr}{kwargs})', status_line]
     if "assert_payload" in node or "capture" in node:
         lines.append('payload = response.json()')
     if "assert_payload" in node:
         lines.extend(_assert_payload_line(k, v) for k, v in node["assert_payload"].items())
     for var, key in node.get("capture", {}).items():
         lines.append(f'captured[{json.dumps(var)}] = {_json_get(key)}')
-    return "\n".join(lines)
+    return "\n".join(lines + post_rb)
 
 
 NODE_HANDLERS["ApiEndpointState"] = default_endpoint_handler

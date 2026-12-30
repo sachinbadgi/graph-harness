@@ -1,0 +1,52 @@
+version: "1.0"
+profiles:
+  readonly_query_api:
+    type: ApiEndpointState
+    method: get
+    expect_status: 200
+    nfr:
+      idempotent: true
+      latency_sla_ms: 300
+  mutating_ledger_api:
+    type: ApiEndpointState
+    method: post
+    expect_status: 200
+    nfr:
+      atomicity: true
+      audit_immutable: true
+      latency_sla_ms: 800
+    readback:
+      rollback_on_4xx: true
+  idempotent_command_api:
+    type: ApiEndpointState
+    method: post
+    expect_status: 200
+    nfr:
+      idempotent: true
+      idempotency_key_header: "Idempotency-Key"
+      atomicity: true
+      latency_sla_ms: 800
+    readback:
+      rollback_on_4xx: true
+  paginated_audit_api:
+    type: ApiEndpointState
+    method: get
+    expect_status: 200
+    nfr:
+      idempotent: true
+      audit_immutable: true
+      pagination_max_limit: 100
+      latency_sla_ms: 500
+  ifml_worklist_screen:
+    type: ScreenState
+    nfr:
+      aria_landmark: "main"
+      wcag_level: "AA"
+      latency_sla_ms: 1500
+  ifml_detail_tabs_screen:
+    type: ScreenState
+    nfr:
+      aria_landmark: "main"
+      aria_tablist: true
+      wcag_level: "AA"
+      latency_sla_ms: 1500
