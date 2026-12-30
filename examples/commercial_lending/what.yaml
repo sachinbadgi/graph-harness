@@ -1,1416 +1,2176 @@
-domain: "CommercialLendingWhat"
-plugins: ["symphony_svts.finance.fibo:register_finance_plugin"]
-
+domain: CommercialLendingWhat
+plugins:
+- symphony_svts.finance.fibo:register_finance_plugin
 nodes:
-  - id: CorporateLoan
-    type: ServiceDomain
-    standard: BIAN
-
-  - id: DisbursedLoanActive
-    type: ContractState
-    standard: ACTUS
-
-  - id: LoanDisbursementGate
-    type: ConvergenceGate
-    standard: FINOS_CDM
-
-  - id: Req_CockpitAndLogout
-    type: Requirement
-  - id: Req_BianCollateralLifecycle
-    type: Requirement
-    standard: BIAN
-  - id: Req_BianDrawdownExecute
-    type: Requirement
-    standard: BIAN
-  - id: Req_BianFacilityOnboard
-    type: Requirement
-    standard: BIAN
-  - id: Rule_BianFacilityOnboardIneligible
-    type: Rule
-    standard: FINOS_CDM
-  - id: Req_OpenApiAndState
-    type: Requirement
-  - id: Req_DrawdownShockRepay
-    type: Requirement
-  - id: Req_DrawdownDualControl
-    type: Requirement
-  - id: Req_UiDrawdownDualControl
-    type: Requirement
-  - id: Rule_DrawdownRejected
-    type: Rule
-  - id: Req_DrawdownCancel
-    type: Requirement
-  - id: Req_UiDrawdownCancel
-    type: Requirement
-  - id: Req_CollateralCreateValid
-    type: Requirement
-  - id: Rule_CollateralRejectIneligible
-    type: Rule
-  - id: Req_CollateralDualControl
-    type: Requirement
-  - id: Req_CollateralCancel
-    type: Requirement
-  - id: Req_ReleaseDualControl
-    type: Requirement
-  - id: Rule_BlockedReleaseOnLtvBreach
-    type: Rule
-  - id: Req_ValuationRetryAndEscalateResolve
-    type: Requirement
-  - id: Req_ValuationResolve
-    type: Requirement
-  - id: Rule_UiDrawdownAndCure
-    type: Requirement
-
-  - id: Rule_ReleasePendingBlocked
-    type: Rule
-
-  - id: Rule_CdmRatingMin
-    type: Rule
-    standard: FINOS_CDM
-    field: credit_rating
-    on_fail: {expect_status: 422}
-
-  - id: Rule_CdmCurrencyMin
-    type: Rule
-    standard: FINOS_CDM
-    field: currency
-    on_fail: {expect_status: 422}
-
-  - id: Rule_CdmAssetClassMin
-    type: Rule
-    standard: FINOS_CDM
-    field: asset_class
-    on_fail: {expect_status: 422}
-
-  - id: Rule_OnboardRequestedAmountMin
-    type: Rule
-    standard: BIAN
-    field: requested_amount
-    op: ">="
-    on_fail: {expect_status: 422}
-
-  - id: Rule_OnboardMarketValueMin
-    type: Rule
-    standard: FINOS_CDM
-    field: market_value
-    op: ">="
-    on_fail: {expect_status: 422}
-
-  - id: Rule_OnboardMaturityMin
-    type: Rule
-    standard: FINOS_CDM
-    field: maturity_years
-    op: ">="
-    on_fail: {expect_status: 422}
-
-  - id: Rule_OnboardMaxLtvRange
-    type: Rule
-    standard: FINOS_CDM
-    field: max_ltv_covenant
-    op: "<="
-    on_fail: {expect_status: 422}
-
-  - id: Rule_OnboardAppIdRequired
-    type: Rule
-    standard: BIAN
-    field: application_id
-    on_fail: {expect_status: 422}
-
-  - id: Rule_DrawdownAuthActionEnum
-    type: Rule
-    field: action
-    op: "in"
-    allowed: ["approve", "reject"]
-    invalid: "invalid_op"
-    on_fail: {expect_status: 422}
-
-  - id: Rule_ValuationResolveNoteRequired
-    type: Rule
-    field: resolution_note
-    op: non_empty
-    on_fail: {expect_status: 422}
-
-  - id: Req_ValuationResolvePremature409
-    type: Requirement
-
-  - id: Rule_CollateralAuthActionEnum
-    type: Rule
-    field: action
-    op: "in"
-    allowed: ["approve", "reject"]
-    invalid: "invalid_op"
-    on_fail: {expect_status: 422}
-
-  - id: Rule_ValuationResolveNoteRequired
-    type: Rule
-    field: resolution_note
-    op: non_empty
-    on_fail: {expect_status: 422}
-
-  - id: Req_ValuationResolvePremature409
-    type: Requirement
-
-  - id: Rule_CollateralProposeAssetClass
-    type: Rule
-    standard: FINOS_CDM
-    field: asset_class
-    on_fail: {expect_status: 422}
-
-  - id: Rule_CollateralProposeCurrency
-    type: Rule
-    standard: FINOS_CDM
-    field: currency
-    on_fail: {expect_status: 422}
-
-  - id: Rule_CollateralProposeMarketValueMin
-    type: Rule
-    standard: FINOS_CDM
-    field: market_value
-    op: ">="
-    on_fail: {expect_status: 422}
-
-  - id: Rule_CollateralProposeRatingMin
-    type: Rule
-    standard: FINOS_CDM
-    field: credit_rating
-    on_fail: {expect_status: 422}
-
-  - id: Rule_RepayAmountMin
-    type: Rule
-    field: amount
-    op: ">="
-    param: requested_amount_min
-    on_fail: {expect_status: 422}
-
-  - id: Rule_ValuationCureAmountMin
-    type: Rule
-    standard: FINOS_CDM
-    field: cure_amount
-    op: ">="
-    on_fail: {expect_status: 422}
-
-  - id: Rule_ReleaseAuthActionEnum
-    type: Rule
-    field: action
-    op: "in"
-    allowed: ["approve", "reject"]
-    invalid: "invalid_op"
-    on_fail: {expect_status: 422}
-
-  - id: Rule_ValuationResolveNoteRequired
-    type: Rule
-    field: resolution_note
-    op: non_empty
-    on_fail: {expect_status: 422}
-
-  - id: Req_ValuationResolvePremature409
-    type: Requirement
-
-  - id: Rule_UiCollateralMaturityMin
-    type: Rule
-    field: maturity_years
-    op: ">="
-    param: maturity_years_min
-    on_fail: {expect_alert: "Collateral Ineligible"}
-
-  - id: Rule_UiCollateralCurrency
-    type: Rule
-    field: currency
-    op: "in"
-    allowed: ["USD", "EUR"]
-    invalid: "GBP"
-    on_fail: {expect_alert: "Collateral Ineligible"}
-
-  - id: Rule_UiCollateralMarketValueMin
-    type: Rule
-    field: market_value
-    op: ">="
-    param: market_value_min
-    on_fail: {expect_alert: "Collateral Ineligible"}
-
-  - id: Rule_UiCollateralRatingMin
-    type: Rule
-    field: credit_rating
-    op: "in"
-    allowed: ["AAA", "AA+", "AA", "AA-", "A+", "A", "A-", "BBB+", "BBB"]
-    invalid: "CCC"
-    on_fail: {expect_alert: "Collateral Ineligible"}
-
-  - id: Rule_CollateralProposeAssetIdRequired
-    type: Rule
-    field: asset_id
-    op: "non_empty"
-    on_fail: {expect_status: 422}
-
-  - id: Rule_ValuationOracleOkBool
-    type: Rule
-    field: oracle_ok
-    op: "bool"
-    on_fail: {expect_status: 422}
-
-  - id: Rule_UiCollateralAssetIdRequired
-    type: Rule
-    field: asset_id
-    op: "non_empty"
-    on_fail: {expect_alert: "Collateral Ineligible"}
-
-  - id: Rule_CollateralProposeMaturityMin
-    type: Rule
-    standard: FINOS_CDM
-    field: maturity_years
-    op: ">="
-    on_fail: {expect_status: 422}
-
-  - id: Rule_ValuationResolveActionEnum
-    type: Rule
-    field: action
-    op: "in"
-    allowed: ["approve", "reject"]
-    invalid: "invalid_op"
-    on_fail: {expect_status: 422}
-
-  - id: Rule_ValuationResolveNoteRequired
-    type: Rule
-    field: resolution_note
-    op: non_empty
-    on_fail: {expect_status: 422}
-
-  - id: Req_ValuationResolvePremature409
-    type: Requirement
-
-  - id: Rule_DrawdownRejectReasonRequired
-    type: Rule
-    field: reason
-    op: "non_empty"
-    on_fail: {expect_status: 422}
-
-  - id: Rule_UiRepayAmountMin
-    type: Rule
-    field: amount
-    op: ">="
-    param: requested_amount_min
-    on_fail: {expect_alert: "Collateral Ineligible"}
-
-  - id: Req_ExternalSeededCollateral
-    type: Requirement
-
-  - id: Req_AsyncBureauEnrichment
-    type: Requirement
-    factors:
-      application_id: ["APP-BUREAU-01", "APP-PRIME-99"]
-      requested_amount: [1.0, 50000.0, 250000.0]
-
-  - id: Rule_ExternalUnseededCollateral404
-    type: Rule
-
-  - id: Rule_BureauStatusUnknown404
-    type: Rule
-
-  - id: Req_BureauJobFailed
-    type: Requirement
-
-  - id: Rule_BureauRequestedAmountMin
-    type: Rule
-    field: requested_amount
-    op: ">="
-    param: requested_amount_min
-    on_fail: {expect_status: 422}
-
-  - id: Rule_BureauAppIdRequired
-    type: Rule
-    field: application_id
-    op: "non_empty"
-    on_fail: {expect_status: 422}
-
-  - id: Req_RcfDrawdownDualControl
-    type: Requirement
-    standard: ACTUS
-
-  - id: Req_RcfDrawdownAndRepayRestoresHeadroom
-    type: Requirement
-    standard: ACTUS
-
-  - id: Req_TermRepayDoesNotRestoreHeadroom
-    type: Requirement
-    standard: ACTUS
-
-  - id: Req_LimitAmendDualControl
-    type: Requirement
-    standard: BIAN
-
-  - id: Rule_LimitAmendBelowUtilized409
-    type: Requirement
-
-  - id: Req_FacilityFreezeAndUnfreeze
-    type: Requirement
-    standard: BIAN
-
-  - id: Rule_DrawdownBlockedWhenFrozen409
-    type: Rule
-
-  - id: Req_CollateralRevalueAndMarginFreeze
-    type: Requirement
-    standard: FINOS_CDM
-
-  - id: Rule_UnfreezeBlockedDuringMarginCall409
-    type: Rule
-
-  - id: Req_CollateralSubstitutionDualControl
-    type: Requirement
-    standard: BIAN
-
-  - id: Rule_CollateralSubstituteLtvBreach409
-    type: Rule
-    standard: FINOS_CDM
-
-  - id: Req_UiPostApprovalCockpit
-    type: Requirement
-
-  - id: Rule_LimitAmendFacilityEnum
-    type: Rule
-    field: facility_id
-    op: "in"
-    allowed: ["FAC-TERM-01", "FAC-RCF-01"]
-    invalid: "FAC-UNKNOWN"
-    on_fail: {expect_status: 422}
-
-  - id: Rule_LimitAmendNewLimitMin
-    type: Rule
-    field: new_limit
-    op: ">="
-    param: requested_amount_min
-    on_fail: {expect_status: 422}
-
-  - id: Rule_LimitAmendAuthActionEnum
-    type: Rule
-    field: action
-    op: "in"
-    allowed: ["approve", "reject"]
-    invalid: "invalid_op"
-    on_fail: {expect_status: 422}
-
-  - id: Rule_FreezeFacilityEnum
-    type: Rule
-    field: facility_id
-    op: "in"
-    allowed: ["FAC-TERM-01", "FAC-RCF-01"]
-    invalid: "FAC-UNKNOWN"
-    on_fail: {expect_status: 422}
-
-  - id: Rule_UnfreezeFacilityEnum
-    type: Rule
-    field: facility_id
-    op: "in"
-    allowed: ["FAC-TERM-01", "FAC-RCF-01"]
-    invalid: "FAC-UNKNOWN"
-    on_fail: {expect_status: 422}
-
-  - id: Rule_RevalueAssetIdRequired
-    type: Rule
-    field: asset_id
-    op: "non_empty"
-    on_fail: {expect_status: 422}
-
-  - id: Rule_RevalueMarketValueMin
-    type: Rule
-    standard: FINOS_CDM
-    field: market_value
-    op: ">="
-    param: market_value_min
-    on_fail: {expect_status: 422}
-
-  - id: Rule_SubstituteReleaseAssetRequired
-    type: Rule
-    field: release_asset_id
-    op: "non_empty"
-    on_fail: {expect_status: 422}
-
-  - id: Rule_SubstituteNewAssetRequired
-    type: Rule
-    field: asset_id
-    op: "non_empty"
-    on_fail: {expect_status: 422}
-
-  - id: Rule_SubstituteAssetClassEnum
-    type: Rule
-    standard: FINOS_CDM
-    field: asset_class
-    op: "in"
-    allowed: ["SOVEREIGN_BOND", "INVESTMENT_GRADE_CORP", "CASH_USD"]
-    invalid: "EQUITY"
-    on_fail: {expect_status: 422}
-
-  - id: Rule_SubstituteCurrencyEnum
-    type: Rule
-    standard: FINOS_CDM
-    field: currency
-    op: "in"
-    allowed: ["USD", "EUR"]
-    invalid: "GBP"
-    on_fail: {expect_status: 422}
-
-  - id: Rule_SubstituteMarketValueMin
-    type: Rule
-    standard: FINOS_CDM
-    field: market_value
-    op: ">="
-    param: market_value_min
-    on_fail: {expect_status: 422}
-
-  - id: Rule_SubstituteRatingEnum
-    type: Rule
-    standard: FINOS_CDM
-    field: credit_rating
-    op: "in"
-    allowed: ["AAA", "AA+", "AA", "AA-", "A+", "A", "A-", "BBB+", "BBB"]
-    invalid: "CCC"
-    on_fail: {expect_status: 422}
-
-  - id: Rule_SubstituteMaturityMin
-    type: Rule
-    standard: FINOS_CDM
-    field: maturity_years
-    op: ">="
-    param: maturity_years_min
-    on_fail: {expect_status: 422}
-
-  - id: Rule_SubstituteAuthActionEnum
-    type: Rule
-    field: action
-    op: "in"
-    allowed: ["approve", "reject"]
-    invalid: "invalid_op"
-    on_fail: {expect_status: 422}
-
-  - id: Rule_LimitAmendAuthActionRequired
-    type: Rule
-    field: action
-    op: "non_empty"
-    on_fail: {expect_status: 422}
-
-  - id: Rule_FreezeFacilityRequired
-    type: Rule
-    field: facility_id
-    op: "non_empty"
-    on_fail: {expect_status: 422}
-
-  - id: Rule_UnfreezeFacilityRequired
-    type: Rule
-    field: facility_id
-    op: "non_empty"
-    on_fail: {expect_status: 422}
-
-  - id: Rule_SubstituteAuthActionRequired
-    type: Rule
-    field: action
-    op: "non_empty"
-    on_fail: {expect_status: 422}
-
-  - id: Rule_CollateralRevalue404
-    type: Rule
-
-  - id: Rule_LimitAmendAuthorize409
-    type: Rule
-
-  - id: Rule_CollateralSubstituteAuthorize409
-    type: Rule
-
+- id: CorporateLoan
+  type: ServiceDomain
+  standard: BIAN
+- id: DisbursedLoanActive
+  type: ContractState
+  standard: ACTUS
+- id: LoanDisbursementGate
+  type: ConvergenceGate
+  standard: FINOS_CDM
+- id: Req_CockpitAndLogout
+  type: Requirement
+- id: Req_BianCollateralLifecycle
+  type: Requirement
+  standard: BIAN
+- id: Req_BianDrawdownExecute
+  type: Requirement
+  standard: BIAN
+- id: Req_BianFacilityOnboard
+  type: Requirement
+  standard: BIAN
+- id: Rule_BianFacilityOnboardIneligible
+  type: Rule
+  standard: FINOS_CDM
+- id: Req_OpenApiAndState
+  type: Requirement
+- id: Req_DrawdownShockRepay
+  type: Requirement
+- id: Req_DrawdownDualControl
+  type: Requirement
+- id: Req_UiDrawdownDualControl
+  type: Requirement
+- id: Rule_DrawdownRejected
+  type: Rule
+- id: Req_DrawdownCancel
+  type: Requirement
+- id: Req_UiDrawdownCancel
+  type: Requirement
+- id: Req_CollateralCreateValid
+  type: Requirement
+- id: Rule_CollateralRejectIneligible
+  type: Rule
+- id: Req_CollateralDualControl
+  type: Requirement
+- id: Req_CollateralCancel
+  type: Requirement
+- id: Req_ReleaseDualControl
+  type: Requirement
+- id: Rule_BlockedReleaseOnLtvBreach
+  type: Rule
+- id: Req_ValuationRetryAndEscalateResolve
+  type: Requirement
+- id: Req_ValuationResolve
+  type: Requirement
+- id: Rule_UiDrawdownAndCure
+  type: Requirement
+- id: Rule_ReleasePendingBlocked
+  type: Rule
+- id: Rule_CdmRatingMin
+  type: Rule
+  standard: FINOS_CDM
+  field: credit_rating
+  on_fail:
+    expect_status: 422
+- id: Rule_CdmCurrencyMin
+  type: Rule
+  standard: FINOS_CDM
+  field: currency
+  on_fail:
+    expect_status: 422
+- id: Rule_CdmAssetClassMin
+  type: Rule
+  standard: FINOS_CDM
+  field: asset_class
+  on_fail:
+    expect_status: 422
+- id: Rule_OnboardRequestedAmountMin
+  type: Rule
+  standard: BIAN
+  field: requested_amount
+  op: '>='
+  on_fail:
+    expect_status: 422
+- id: Rule_OnboardMarketValueMin
+  type: Rule
+  standard: FINOS_CDM
+  field: market_value
+  op: '>='
+  on_fail:
+    expect_status: 422
+- id: Rule_OnboardMaturityMin
+  type: Rule
+  standard: FINOS_CDM
+  field: maturity_years
+  op: '>='
+  on_fail:
+    expect_status: 422
+- id: Rule_OnboardMaxLtvRange
+  type: Rule
+  standard: FINOS_CDM
+  field: max_ltv_covenant
+  op: <=
+  on_fail:
+    expect_status: 422
+- id: Rule_OnboardAppIdRequired
+  type: Rule
+  standard: BIAN
+  field: application_id
+  on_fail:
+    expect_status: 422
+- id: Rule_DrawdownAuthActionEnum
+  type: Rule
+  field: action
+  op: in
+  allowed:
+  - approve
+  - reject
+  invalid: invalid_op
+  on_fail:
+    expect_status: 422
+- id: Rule_ValuationResolveNoteRequired
+  type: Rule
+  field: resolution_note
+  op: non_empty
+  on_fail:
+    expect_status: 422
+- id: Req_ValuationResolvePremature409
+  type: Requirement
+- id: Rule_CollateralAuthActionEnum
+  type: Rule
+  field: action
+  op: in
+  allowed:
+  - approve
+  - reject
+  invalid: invalid_op
+  on_fail:
+    expect_status: 422
+- id: Rule_ValuationResolveNoteRequired
+  type: Rule
+  field: resolution_note
+  op: non_empty
+  on_fail:
+    expect_status: 422
+- id: Req_ValuationResolvePremature409
+  type: Requirement
+- id: Rule_CollateralProposeAssetClass
+  type: Rule
+  standard: FINOS_CDM
+  field: asset_class
+  on_fail:
+    expect_status: 422
+- id: Rule_CollateralProposeCurrency
+  type: Rule
+  standard: FINOS_CDM
+  field: currency
+  on_fail:
+    expect_status: 422
+- id: Rule_CollateralProposeMarketValueMin
+  type: Rule
+  standard: FINOS_CDM
+  field: market_value
+  op: '>='
+  on_fail:
+    expect_status: 422
+- id: Rule_CollateralProposeRatingMin
+  type: Rule
+  standard: FINOS_CDM
+  field: credit_rating
+  on_fail:
+    expect_status: 422
+- id: Rule_RepayAmountMin
+  type: Rule
+  field: amount
+  op: '>='
+  param: requested_amount_min
+  on_fail:
+    expect_status: 422
+- id: Rule_ValuationCureAmountMin
+  type: Rule
+  standard: FINOS_CDM
+  field: cure_amount
+  op: '>='
+  on_fail:
+    expect_status: 422
+- id: Rule_ReleaseAuthActionEnum
+  type: Rule
+  field: action
+  op: in
+  allowed:
+  - approve
+  - reject
+  invalid: invalid_op
+  on_fail:
+    expect_status: 422
+- id: Rule_ValuationResolveNoteRequired
+  type: Rule
+  field: resolution_note
+  op: non_empty
+  on_fail:
+    expect_status: 422
+- id: Req_ValuationResolvePremature409
+  type: Requirement
+- id: Rule_UiCollateralMaturityMin
+  type: Rule
+  field: maturity_years
+  op: '>='
+  param: maturity_years_min
+  on_fail:
+    expect_alert: Collateral Ineligible
+- id: Rule_UiCollateralCurrency
+  type: Rule
+  field: currency
+  op: in
+  allowed:
+  - USD
+  - EUR
+  invalid: GBP
+  on_fail:
+    expect_alert: Collateral Ineligible
+- id: Rule_UiCollateralMarketValueMin
+  type: Rule
+  field: market_value
+  op: '>='
+  param: market_value_min
+  on_fail:
+    expect_alert: Collateral Ineligible
+- id: Rule_UiCollateralRatingMin
+  type: Rule
+  field: credit_rating
+  op: in
+  allowed:
+  - AAA
+  - AA+
+  - AA
+  - AA-
+  - A+
+  - A
+  - A-
+  - BBB+
+  - BBB
+  invalid: CCC
+  on_fail:
+    expect_alert: Collateral Ineligible
+- id: Rule_CollateralProposeAssetIdRequired
+  type: Rule
+  field: asset_id
+  op: non_empty
+  on_fail:
+    expect_status: 422
+- id: Rule_ValuationOracleOkBool
+  type: Rule
+  field: oracle_ok
+  op: bool
+  on_fail:
+    expect_status: 422
+- id: Rule_UiCollateralAssetIdRequired
+  type: Rule
+  field: asset_id
+  op: non_empty
+  on_fail:
+    expect_alert: Collateral Ineligible
+- id: Rule_CollateralProposeMaturityMin
+  type: Rule
+  standard: FINOS_CDM
+  field: maturity_years
+  op: '>='
+  on_fail:
+    expect_status: 422
+- id: Rule_ValuationResolveActionEnum
+  type: Rule
+  field: action
+  op: in
+  allowed:
+  - approve
+  - reject
+  invalid: invalid_op
+  on_fail:
+    expect_status: 422
+- id: Rule_ValuationResolveNoteRequired
+  type: Rule
+  field: resolution_note
+  op: non_empty
+  on_fail:
+    expect_status: 422
+- id: Req_ValuationResolvePremature409
+  type: Requirement
+- id: Rule_DrawdownRejectReasonRequired
+  type: Rule
+  field: reason
+  op: non_empty
+  on_fail:
+    expect_status: 422
+- id: Rule_UiRepayAmountMin
+  type: Rule
+  field: amount
+  op: '>='
+  param: requested_amount_min
+  on_fail:
+    expect_alert: Collateral Ineligible
+- id: Req_ExternalSeededCollateral
+  type: Requirement
+- id: Req_AsyncBureauEnrichment
+  type: Requirement
+  factors:
+    application_id:
+    - APP-BUREAU-01
+    - APP-PRIME-99
+    requested_amount:
+    - 1.0
+    - 50000.0
+    - 250000.0
+- id: Rule_ExternalUnseededCollateral404
+  type: Rule
+- id: Rule_BureauStatusUnknown404
+  type: Rule
+- id: Req_BureauJobFailed
+  type: Requirement
+- id: Rule_BureauRequestedAmountMin
+  type: Rule
+  field: requested_amount
+  op: '>='
+  param: requested_amount_min
+  on_fail:
+    expect_status: 422
+- id: Rule_BureauAppIdRequired
+  type: Rule
+  field: application_id
+  op: non_empty
+  on_fail:
+    expect_status: 422
+- id: Req_RcfDrawdownDualControl
+  type: Requirement
+  standard: ACTUS
+- id: Req_RcfDrawdownAndRepayRestoresHeadroom
+  type: Requirement
+  standard: ACTUS
+- id: Req_TermRepayDoesNotRestoreHeadroom
+  type: Requirement
+  standard: ACTUS
+- id: Req_LimitAmendDualControl
+  type: Requirement
+  standard: BIAN
+- id: Rule_LimitAmendBelowUtilized409
+  type: Requirement
+- id: Req_FacilityFreezeAndUnfreeze
+  type: Requirement
+  standard: BIAN
+- id: Rule_DrawdownBlockedWhenFrozen409
+  type: Rule
+- id: Req_CollateralRevalueAndMarginFreeze
+  type: Requirement
+  standard: FINOS_CDM
+- id: Rule_UnfreezeBlockedDuringMarginCall409
+  type: Rule
+- id: Req_CollateralSubstitutionDualControl
+  type: Requirement
+  standard: BIAN
+- id: Rule_CollateralSubstituteLtvBreach409
+  type: Rule
+  standard: FINOS_CDM
+- id: Req_UiPostApprovalCockpit
+  type: Requirement
+- id: Rule_LimitAmendFacilityEnum
+  type: Rule
+  field: facility_id
+  op: in
+  allowed:
+  - FAC-TERM-01
+  - FAC-RCF-01
+  invalid: FAC-UNKNOWN
+  on_fail:
+    expect_status: 422
+- id: Rule_LimitAmendNewLimitMin
+  type: Rule
+  field: new_limit
+  op: '>='
+  param: requested_amount_min
+  on_fail:
+    expect_status: 422
+- id: Rule_LimitAmendAuthActionEnum
+  type: Rule
+  field: action
+  op: in
+  allowed:
+  - approve
+  - reject
+  invalid: invalid_op
+  on_fail:
+    expect_status: 422
+- id: Rule_FreezeFacilityEnum
+  type: Rule
+  field: facility_id
+  op: in
+  allowed:
+  - FAC-TERM-01
+  - FAC-RCF-01
+  invalid: FAC-UNKNOWN
+  on_fail:
+    expect_status: 422
+- id: Rule_UnfreezeFacilityEnum
+  type: Rule
+  field: facility_id
+  op: in
+  allowed:
+  - FAC-TERM-01
+  - FAC-RCF-01
+  invalid: FAC-UNKNOWN
+  on_fail:
+    expect_status: 422
+- id: Rule_RevalueAssetIdRequired
+  type: Rule
+  field: asset_id
+  op: non_empty
+  on_fail:
+    expect_status: 422
+- id: Rule_RevalueMarketValueMin
+  type: Rule
+  standard: FINOS_CDM
+  field: market_value
+  op: '>='
+  param: market_value_min
+  on_fail:
+    expect_status: 422
+- id: Rule_SubstituteReleaseAssetRequired
+  type: Rule
+  field: release_asset_id
+  op: non_empty
+  on_fail:
+    expect_status: 422
+- id: Rule_SubstituteNewAssetRequired
+  type: Rule
+  field: asset_id
+  op: non_empty
+  on_fail:
+    expect_status: 422
+- id: Rule_SubstituteAssetClassEnum
+  type: Rule
+  standard: FINOS_CDM
+  field: asset_class
+  op: in
+  allowed:
+  - SOVEREIGN_BOND
+  - INVESTMENT_GRADE_CORP
+  - CASH_USD
+  invalid: EQUITY
+  on_fail:
+    expect_status: 422
+- id: Rule_SubstituteCurrencyEnum
+  type: Rule
+  standard: FINOS_CDM
+  field: currency
+  op: in
+  allowed:
+  - USD
+  - EUR
+  invalid: GBP
+  on_fail:
+    expect_status: 422
+- id: Rule_SubstituteMarketValueMin
+  type: Rule
+  standard: FINOS_CDM
+  field: market_value
+  op: '>='
+  param: market_value_min
+  on_fail:
+    expect_status: 422
+- id: Rule_SubstituteRatingEnum
+  type: Rule
+  standard: FINOS_CDM
+  field: credit_rating
+  op: in
+  allowed:
+  - AAA
+  - AA+
+  - AA
+  - AA-
+  - A+
+  - A
+  - A-
+  - BBB+
+  - BBB
+  invalid: CCC
+  on_fail:
+    expect_status: 422
+- id: Rule_SubstituteMaturityMin
+  type: Rule
+  standard: FINOS_CDM
+  field: maturity_years
+  op: '>='
+  param: maturity_years_min
+  on_fail:
+    expect_status: 422
+- id: Rule_SubstituteAuthActionEnum
+  type: Rule
+  field: action
+  op: in
+  allowed:
+  - approve
+  - reject
+  invalid: invalid_op
+  on_fail:
+    expect_status: 422
+- id: Rule_LimitAmendAuthActionRequired
+  type: Rule
+  field: action
+  op: non_empty
+  on_fail:
+    expect_status: 422
+- id: Rule_FreezeFacilityRequired
+  type: Rule
+  field: facility_id
+  op: non_empty
+  on_fail:
+    expect_status: 422
+- id: Rule_UnfreezeFacilityRequired
+  type: Rule
+  field: facility_id
+  op: non_empty
+  on_fail:
+    expect_status: 422
+- id: Rule_SubstituteAuthActionRequired
+  type: Rule
+  field: action
+  op: non_empty
+  on_fail:
+    expect_status: 422
+- id: Rule_CollateralRevalue404
+  type: Rule
+- id: Rule_LimitAmendAuthorize409
+  type: Rule
+- id: Rule_CollateralSubstituteAuthorize409
+  type: Rule
+- id: Rule_LegacyMaxLtv
+  type: Rule
+  when_id: Epoch_Legacy2019
+  field: max_ltv_covenant
+  op: <=
+  max: 0.9
+  on_fail:
+    expect_status: 422
+- id: Rule_TargetMaxLtv
+  type: Rule
+  when_id: Cutover_2026
+  field: max_ltv_covenant
+  op: <=
+  max: 0.8
+  on_fail:
+    expect_status: 422
+- id: Rule_BureauLegacyTaxOptional
+  type: Rule
+  when_id: Epoch_Legacy2019
+  field: requested_amount
+  op: '>='
+  min: 1000.0
+  on_fail:
+    expect_status: 422
+- id: Rule_BureauTargetTaxRequired
+  type: Rule
+  when_id: Cutover_2026
+  field: tax_id
+  op: non_empty
+  on_fail:
+    expect_status: 422
+- id: Rule_BureauAsyncLegacy2019
+  type: Requirement
+  when_id: Epoch_Legacy2019
+- id: Rule_BureauAsyncTarget2026
+  type: Requirement
+  when_id: Cutover_2026
+- id: Rule_UiCollateralLegacy2019
+  type: Requirement
+  when_id: Epoch_Legacy2019
+- id: Rule_UiCollateralTarget2026
+  type: Requirement
+  when_id: Cutover_2026
+- id: Rule_EsgScoreCutover2026
+  type: Rule
+  when_id: Cutover_2026
+  field: esg_score
+  op: '>='
+  min: 50
+  on_fail:
+    expect_status: 422
+- id: Req_BatchSweepLegacy2019
+  type: Requirement
+  when_id: Epoch_Legacy2019
+- id: Req_BatchSweepCutover2026
+  type: Requirement
+  when_id: Cutover_2026
+- id: Req_HeadroomLegacy2019Clean
+  type: Requirement
+  when_id: Epoch_Legacy2019
+- id: Req_HeadroomCutover2026Breach
+  type: Requirement
+  when_id: Cutover_2026
+- id: Req_HeadroomQuarantineAndUiAlert
+  type: Requirement
+  when_id: Cutover_2026
+- id: Req_BatchInfraFailDependencyGate
+  type: Requirement
 edges:
-  - source: CorporateLoan
-    target: LoanDisbursementGate
-    relation: ENFORCES
-    witness_count: 2
-  - source: LoanDisbursementGate
-    target: DisbursedLoanActive
-    relation: REQUIRES
-    witness_count: 2
-  - source: Rule_DrawdownRejected
-    target: Req_DrawdownDualControl
-    relation: CONTRASTS_WITH
-    witness_count: 2
-  - source: Rule_CollateralRejectIneligible
-    target: Req_CollateralCreateValid
-    relation: CONTRASTS_WITH
-    witness_count: 2
-  - source: Rule_BlockedReleaseOnLtvBreach
-    target: Req_ReleaseDualControl
-    relation: CONTRASTS_WITH
-    witness_count: 2
-  - {source: CorporateLoan, target: Req_AsyncBureauEnrichment, relation: GOVERNS, witness_count: 2}
-  - {source: CorporateLoan, target: Req_BatchInfraFailDependencyGate, relation: GOVERNS, witness_count: 2}
-  - {source: CorporateLoan, target: Req_BatchSweepCutover2026, relation: GOVERNS, witness_count: 2}
-  - {source: CorporateLoan, target: Req_BatchSweepLegacy2019, relation: GOVERNS, witness_count: 2}
-  - {source: CorporateLoan, target: Req_BianCollateralLifecycle, relation: GOVERNS, witness_count: 2}
-  - {source: CorporateLoan, target: Req_BianDrawdownExecute, relation: GOVERNS, witness_count: 2}
-  - {source: CorporateLoan, target: Req_BianFacilityOnboard, relation: GOVERNS, witness_count: 2}
-  - {source: CorporateLoan, target: Req_BureauJobFailed, relation: GOVERNS, witness_count: 2}
-  - {source: CorporateLoan, target: Req_CockpitAndLogout, relation: GOVERNS, witness_count: 2}
-  - {source: CorporateLoan, target: Req_CollateralCancel, relation: GOVERNS, witness_count: 2}
-  - {source: CorporateLoan, target: Req_CollateralCreateValid, relation: GOVERNS, witness_count: 2}
-  - {source: CorporateLoan, target: Req_CollateralDualControl, relation: GOVERNS, witness_count: 2}
-  - {source: CorporateLoan, target: Req_CollateralRevalueAndMarginFreeze, relation: GOVERNS, witness_count: 2}
-  - {source: CorporateLoan, target: Req_CollateralSubstitutionDualControl, relation: GOVERNS, witness_count: 2}
-  - {source: CorporateLoan, target: Req_DrawdownCancel, relation: GOVERNS, witness_count: 2}
-  - {source: CorporateLoan, target: Req_DrawdownDualControl, relation: GOVERNS, witness_count: 2}
-  - {source: CorporateLoan, target: Req_DrawdownShockRepay, relation: GOVERNS, witness_count: 2}
-  - {source: CorporateLoan, target: Req_ExternalSeededCollateral, relation: GOVERNS, witness_count: 2}
-  - {source: CorporateLoan, target: Req_FacilityFreezeAndUnfreeze, relation: GOVERNS, witness_count: 2}
-  - {source: CorporateLoan, target: Req_HeadroomCutover2026Breach, relation: GOVERNS, witness_count: 2}
-  - {source: CorporateLoan, target: Req_HeadroomLegacy2019Clean, relation: GOVERNS, witness_count: 2}
-  - {source: CorporateLoan, target: Req_HeadroomQuarantineAndUiAlert, relation: GOVERNS, witness_count: 2}
-  - {source: CorporateLoan, target: Req_LimitAmendDualControl, relation: GOVERNS, witness_count: 2}
-  - {source: CorporateLoan, target: Req_OpenApiAndState, relation: GOVERNS, witness_count: 2}
-  - {source: CorporateLoan, target: Req_RcfDrawdownAndRepayRestoresHeadroom, relation: GOVERNS, witness_count: 2}
-  - {source: CorporateLoan, target: Req_RcfDrawdownDualControl, relation: GOVERNS, witness_count: 2}
-  - {source: CorporateLoan, target: Req_ReleaseDualControl, relation: GOVERNS, witness_count: 2}
-  - {source: CorporateLoan, target: Req_TermRepayDoesNotRestoreHeadroom, relation: GOVERNS, witness_count: 2}
-  - {source: CorporateLoan, target: Req_UiDrawdownCancel, relation: GOVERNS, witness_count: 2}
-  - {source: CorporateLoan, target: Req_UiDrawdownDualControl, relation: GOVERNS, witness_count: 2}
-  - {source: CorporateLoan, target: Req_UiPostApprovalCockpit, relation: GOVERNS, witness_count: 2}
-  - {source: CorporateLoan, target: Req_ValuationResolve, relation: GOVERNS, witness_count: 2}
-  - {source: CorporateLoan, target: Req_ValuationResolvePremature409, relation: GOVERNS, witness_count: 2}
-  - {source: CorporateLoan, target: Req_ValuationRetryAndEscalateResolve, relation: GOVERNS, witness_count: 2}
-  - {source: LoanDisbursementGate, target: Rule_BianFacilityOnboardIneligible, relation: ENFORCES, witness_count: 2}
-  - {source: LoanDisbursementGate, target: Rule_BlockedReleaseOnLtvBreach, relation: ENFORCES, witness_count: 2}
-  - {source: LoanDisbursementGate, target: Rule_BureauAppIdRequired, relation: ENFORCES, witness_count: 2}
-  - {source: CorporateLoan, target: Rule_BureauAsyncLegacy2019, relation: GOVERNS, witness_count: 2}
-  - {source: CorporateLoan, target: Rule_BureauAsyncTarget2026, relation: GOVERNS, witness_count: 2}
-  - {source: LoanDisbursementGate, target: Rule_BureauLegacyTaxOptional, relation: ENFORCES, witness_count: 2}
-  - {source: LoanDisbursementGate, target: Rule_BureauRequestedAmountMin, relation: ENFORCES, witness_count: 2}
-  - {source: LoanDisbursementGate, target: Rule_BureauStatusUnknown404, relation: ENFORCES, witness_count: 2}
-  - {source: LoanDisbursementGate, target: Rule_BureauTargetTaxRequired, relation: ENFORCES, witness_count: 2}
-  - {source: LoanDisbursementGate, target: Rule_CdmAssetClassMin, relation: ENFORCES, witness_count: 2}
-  - {source: LoanDisbursementGate, target: Rule_CdmCurrencyMin, relation: ENFORCES, witness_count: 2}
-  - {source: LoanDisbursementGate, target: Rule_CdmRatingMin, relation: ENFORCES, witness_count: 2}
-  - {source: LoanDisbursementGate, target: Rule_CollateralAuthActionEnum, relation: ENFORCES, witness_count: 2}
-  - {source: LoanDisbursementGate, target: Rule_CollateralProposeAssetClass, relation: ENFORCES, witness_count: 2}
-  - {source: LoanDisbursementGate, target: Rule_CollateralProposeAssetIdRequired, relation: ENFORCES, witness_count: 2}
-  - {source: LoanDisbursementGate, target: Rule_CollateralProposeCurrency, relation: ENFORCES, witness_count: 2}
-  - {source: LoanDisbursementGate, target: Rule_CollateralProposeMarketValueMin, relation: ENFORCES, witness_count: 2}
-  - {source: LoanDisbursementGate, target: Rule_CollateralProposeMaturityMin, relation: ENFORCES, witness_count: 2}
-  - {source: LoanDisbursementGate, target: Rule_CollateralProposeRatingMin, relation: ENFORCES, witness_count: 2}
-  - {source: LoanDisbursementGate, target: Rule_CollateralRejectIneligible, relation: ENFORCES, witness_count: 2}
-  - {source: LoanDisbursementGate, target: Rule_CollateralRevalue404, relation: ENFORCES, witness_count: 2}
-  - {source: LoanDisbursementGate, target: Rule_CollateralSubstituteAuthorize409, relation: ENFORCES, witness_count: 2}
-  - {source: LoanDisbursementGate, target: Rule_CollateralSubstituteLtvBreach409, relation: ENFORCES, witness_count: 2}
-  - {source: LoanDisbursementGate, target: Rule_DrawdownAuthActionEnum, relation: ENFORCES, witness_count: 2}
-  - {source: LoanDisbursementGate, target: Rule_DrawdownBlockedWhenFrozen409, relation: ENFORCES, witness_count: 2}
-  - {source: LoanDisbursementGate, target: Rule_DrawdownRejectReasonRequired, relation: ENFORCES, witness_count: 2}
-  - {source: LoanDisbursementGate, target: Rule_DrawdownRejected, relation: ENFORCES, witness_count: 2}
-  - {source: LoanDisbursementGate, target: Rule_EsgScoreCutover2026, relation: ENFORCES, witness_count: 2}
-  - {source: LoanDisbursementGate, target: Rule_ExternalUnseededCollateral404, relation: ENFORCES, witness_count: 2}
-  - {source: LoanDisbursementGate, target: Rule_FreezeFacilityEnum, relation: ENFORCES, witness_count: 2}
-  - {source: LoanDisbursementGate, target: Rule_FreezeFacilityRequired, relation: ENFORCES, witness_count: 2}
-  - {source: LoanDisbursementGate, target: Rule_LegacyMaxLtv, relation: ENFORCES, witness_count: 2}
-  - {source: LoanDisbursementGate, target: Rule_LimitAmendAuthActionEnum, relation: ENFORCES, witness_count: 2}
-  - {source: LoanDisbursementGate, target: Rule_LimitAmendAuthActionRequired, relation: ENFORCES, witness_count: 2}
-  - {source: LoanDisbursementGate, target: Rule_LimitAmendAuthorize409, relation: ENFORCES, witness_count: 2}
-  - {source: CorporateLoan, target: Rule_LimitAmendBelowUtilized409, relation: GOVERNS, witness_count: 2}
-  - {source: LoanDisbursementGate, target: Rule_LimitAmendFacilityEnum, relation: ENFORCES, witness_count: 2}
-  - {source: LoanDisbursementGate, target: Rule_LimitAmendNewLimitMin, relation: ENFORCES, witness_count: 2}
-  - {source: LoanDisbursementGate, target: Rule_OnboardAppIdRequired, relation: ENFORCES, witness_count: 2}
-  - {source: LoanDisbursementGate, target: Rule_OnboardMarketValueMin, relation: ENFORCES, witness_count: 2}
-  - {source: LoanDisbursementGate, target: Rule_OnboardMaturityMin, relation: ENFORCES, witness_count: 2}
-  - {source: LoanDisbursementGate, target: Rule_OnboardMaxLtvRange, relation: ENFORCES, witness_count: 2}
-  - {source: LoanDisbursementGate, target: Rule_OnboardRequestedAmountMin, relation: ENFORCES, witness_count: 2}
-  - {source: LoanDisbursementGate, target: Rule_ReleaseAuthActionEnum, relation: ENFORCES, witness_count: 2}
-  - {source: LoanDisbursementGate, target: Rule_ReleasePendingBlocked, relation: ENFORCES, witness_count: 2}
-  - {source: LoanDisbursementGate, target: Rule_RepayAmountMin, relation: ENFORCES, witness_count: 2}
-  - {source: LoanDisbursementGate, target: Rule_RevalueAssetIdRequired, relation: ENFORCES, witness_count: 2}
-  - {source: LoanDisbursementGate, target: Rule_RevalueMarketValueMin, relation: ENFORCES, witness_count: 2}
-  - {source: LoanDisbursementGate, target: Rule_SubstituteAssetClassEnum, relation: ENFORCES, witness_count: 2}
-  - {source: LoanDisbursementGate, target: Rule_SubstituteAuthActionEnum, relation: ENFORCES, witness_count: 2}
-  - {source: LoanDisbursementGate, target: Rule_SubstituteAuthActionRequired, relation: ENFORCES, witness_count: 2}
-  - {source: LoanDisbursementGate, target: Rule_SubstituteCurrencyEnum, relation: ENFORCES, witness_count: 2}
-  - {source: LoanDisbursementGate, target: Rule_SubstituteMarketValueMin, relation: ENFORCES, witness_count: 2}
-  - {source: LoanDisbursementGate, target: Rule_SubstituteMaturityMin, relation: ENFORCES, witness_count: 2}
-  - {source: LoanDisbursementGate, target: Rule_SubstituteNewAssetRequired, relation: ENFORCES, witness_count: 2}
-  - {source: LoanDisbursementGate, target: Rule_SubstituteRatingEnum, relation: ENFORCES, witness_count: 2}
-  - {source: LoanDisbursementGate, target: Rule_SubstituteReleaseAssetRequired, relation: ENFORCES, witness_count: 2}
-  - {source: LoanDisbursementGate, target: Rule_TargetMaxLtv, relation: ENFORCES, witness_count: 2}
-  - {source: LoanDisbursementGate, target: Rule_UiCollateralAssetIdRequired, relation: ENFORCES, witness_count: 2}
-  - {source: LoanDisbursementGate, target: Rule_UiCollateralCurrency, relation: ENFORCES, witness_count: 2}
-  - {source: CorporateLoan, target: Rule_UiCollateralLegacy2019, relation: GOVERNS, witness_count: 2}
-  - {source: LoanDisbursementGate, target: Rule_UiCollateralMarketValueMin, relation: ENFORCES, witness_count: 2}
-  - {source: LoanDisbursementGate, target: Rule_UiCollateralMaturityMin, relation: ENFORCES, witness_count: 2}
-  - {source: LoanDisbursementGate, target: Rule_UiCollateralRatingMin, relation: ENFORCES, witness_count: 2}
-  - {source: CorporateLoan, target: Rule_UiCollateralTarget2026, relation: GOVERNS, witness_count: 2}
-  - {source: CorporateLoan, target: Rule_UiDrawdownAndCure, relation: GOVERNS, witness_count: 2}
-  - {source: LoanDisbursementGate, target: Rule_UiRepayAmountMin, relation: ENFORCES, witness_count: 2}
-  - {source: LoanDisbursementGate, target: Rule_UnfreezeBlockedDuringMarginCall409, relation: ENFORCES, witness_count: 2}
-  - {source: LoanDisbursementGate, target: Rule_UnfreezeFacilityEnum, relation: ENFORCES, witness_count: 2}
-  - {source: LoanDisbursementGate, target: Rule_UnfreezeFacilityRequired, relation: ENFORCES, witness_count: 2}
-  - {source: LoanDisbursementGate, target: Rule_ValuationCureAmountMin, relation: ENFORCES, witness_count: 2}
-  - {source: LoanDisbursementGate, target: Rule_ValuationOracleOkBool, relation: ENFORCES, witness_count: 2}
-  - {source: LoanDisbursementGate, target: Rule_ValuationResolveActionEnum, relation: ENFORCES, witness_count: 2}
-  - {source: LoanDisbursementGate, target: Rule_ValuationResolveNoteRequired, relation: ENFORCES, witness_count: 2}
-
+- source: CorporateLoan
+  target: LoanDisbursementGate
+  relation: ENFORCES
+  witness_count: 2
+- source: LoanDisbursementGate
+  target: DisbursedLoanActive
+  relation: REQUIRES
+  witness_count: 2
+- source: Rule_DrawdownRejected
+  target: Req_DrawdownDualControl
+  relation: CONTRASTS_WITH
+  witness_count: 2
+- source: Rule_CollateralRejectIneligible
+  target: Req_CollateralCreateValid
+  relation: CONTRASTS_WITH
+  witness_count: 2
+- source: Rule_BlockedReleaseOnLtvBreach
+  target: Req_ReleaseDualControl
+  relation: CONTRASTS_WITH
+  witness_count: 2
+- source: CorporateLoan
+  target: Req_AsyncBureauEnrichment
+  relation: GOVERNS
+  witness_count: 2
+- source: CorporateLoan
+  target: Req_BatchInfraFailDependencyGate
+  relation: GOVERNS
+  witness_count: 2
+- source: CorporateLoan
+  target: Req_BatchSweepCutover2026
+  relation: GOVERNS
+  witness_count: 2
+- source: CorporateLoan
+  target: Req_BatchSweepLegacy2019
+  relation: GOVERNS
+  witness_count: 2
+- source: CorporateLoan
+  target: Req_BianCollateralLifecycle
+  relation: GOVERNS
+  witness_count: 2
+- source: CorporateLoan
+  target: Req_BianDrawdownExecute
+  relation: GOVERNS
+  witness_count: 2
+- source: CorporateLoan
+  target: Req_BianFacilityOnboard
+  relation: GOVERNS
+  witness_count: 2
+- source: CorporateLoan
+  target: Req_BureauJobFailed
+  relation: GOVERNS
+  witness_count: 2
+- source: CorporateLoan
+  target: Req_CockpitAndLogout
+  relation: GOVERNS
+  witness_count: 2
+- source: CorporateLoan
+  target: Req_CollateralCancel
+  relation: GOVERNS
+  witness_count: 2
+- source: CorporateLoan
+  target: Req_CollateralCreateValid
+  relation: GOVERNS
+  witness_count: 2
+- source: CorporateLoan
+  target: Req_CollateralDualControl
+  relation: GOVERNS
+  witness_count: 2
+- source: CorporateLoan
+  target: Req_CollateralRevalueAndMarginFreeze
+  relation: GOVERNS
+  witness_count: 2
+- source: CorporateLoan
+  target: Req_CollateralSubstitutionDualControl
+  relation: GOVERNS
+  witness_count: 2
+- source: CorporateLoan
+  target: Req_DrawdownCancel
+  relation: GOVERNS
+  witness_count: 2
+- source: CorporateLoan
+  target: Req_DrawdownDualControl
+  relation: GOVERNS
+  witness_count: 2
+- source: CorporateLoan
+  target: Req_DrawdownShockRepay
+  relation: GOVERNS
+  witness_count: 2
+- source: CorporateLoan
+  target: Req_ExternalSeededCollateral
+  relation: GOVERNS
+  witness_count: 2
+- source: CorporateLoan
+  target: Req_FacilityFreezeAndUnfreeze
+  relation: GOVERNS
+  witness_count: 2
+- source: CorporateLoan
+  target: Req_HeadroomCutover2026Breach
+  relation: GOVERNS
+  witness_count: 2
+- source: CorporateLoan
+  target: Req_HeadroomLegacy2019Clean
+  relation: GOVERNS
+  witness_count: 2
+- source: CorporateLoan
+  target: Req_HeadroomQuarantineAndUiAlert
+  relation: GOVERNS
+  witness_count: 2
+- source: CorporateLoan
+  target: Req_LimitAmendDualControl
+  relation: GOVERNS
+  witness_count: 2
+- source: CorporateLoan
+  target: Req_OpenApiAndState
+  relation: GOVERNS
+  witness_count: 2
+- source: CorporateLoan
+  target: Req_RcfDrawdownAndRepayRestoresHeadroom
+  relation: GOVERNS
+  witness_count: 2
+- source: CorporateLoan
+  target: Req_RcfDrawdownDualControl
+  relation: GOVERNS
+  witness_count: 2
+- source: CorporateLoan
+  target: Req_ReleaseDualControl
+  relation: GOVERNS
+  witness_count: 2
+- source: CorporateLoan
+  target: Req_TermRepayDoesNotRestoreHeadroom
+  relation: GOVERNS
+  witness_count: 2
+- source: CorporateLoan
+  target: Req_UiDrawdownCancel
+  relation: GOVERNS
+  witness_count: 2
+- source: CorporateLoan
+  target: Req_UiDrawdownDualControl
+  relation: GOVERNS
+  witness_count: 2
+- source: CorporateLoan
+  target: Req_UiPostApprovalCockpit
+  relation: GOVERNS
+  witness_count: 2
+- source: CorporateLoan
+  target: Req_ValuationResolve
+  relation: GOVERNS
+  witness_count: 2
+- source: CorporateLoan
+  target: Req_ValuationResolvePremature409
+  relation: GOVERNS
+  witness_count: 2
+- source: CorporateLoan
+  target: Req_ValuationRetryAndEscalateResolve
+  relation: GOVERNS
+  witness_count: 2
+- source: LoanDisbursementGate
+  target: Rule_BianFacilityOnboardIneligible
+  relation: ENFORCES
+  witness_count: 2
+- source: LoanDisbursementGate
+  target: Rule_BlockedReleaseOnLtvBreach
+  relation: ENFORCES
+  witness_count: 2
+- source: LoanDisbursementGate
+  target: Rule_BureauAppIdRequired
+  relation: ENFORCES
+  witness_count: 2
+- source: CorporateLoan
+  target: Rule_BureauAsyncLegacy2019
+  relation: GOVERNS
+  witness_count: 2
+- source: CorporateLoan
+  target: Rule_BureauAsyncTarget2026
+  relation: GOVERNS
+  witness_count: 2
+- source: LoanDisbursementGate
+  target: Rule_BureauLegacyTaxOptional
+  relation: ENFORCES
+  witness_count: 2
+- source: LoanDisbursementGate
+  target: Rule_BureauRequestedAmountMin
+  relation: ENFORCES
+  witness_count: 2
+- source: LoanDisbursementGate
+  target: Rule_BureauStatusUnknown404
+  relation: ENFORCES
+  witness_count: 2
+- source: LoanDisbursementGate
+  target: Rule_BureauTargetTaxRequired
+  relation: ENFORCES
+  witness_count: 2
+- source: LoanDisbursementGate
+  target: Rule_CdmAssetClassMin
+  relation: ENFORCES
+  witness_count: 2
+- source: LoanDisbursementGate
+  target: Rule_CdmCurrencyMin
+  relation: ENFORCES
+  witness_count: 2
+- source: LoanDisbursementGate
+  target: Rule_CdmRatingMin
+  relation: ENFORCES
+  witness_count: 2
+- source: LoanDisbursementGate
+  target: Rule_CollateralAuthActionEnum
+  relation: ENFORCES
+  witness_count: 2
+- source: LoanDisbursementGate
+  target: Rule_CollateralProposeAssetClass
+  relation: ENFORCES
+  witness_count: 2
+- source: LoanDisbursementGate
+  target: Rule_CollateralProposeAssetIdRequired
+  relation: ENFORCES
+  witness_count: 2
+- source: LoanDisbursementGate
+  target: Rule_CollateralProposeCurrency
+  relation: ENFORCES
+  witness_count: 2
+- source: LoanDisbursementGate
+  target: Rule_CollateralProposeMarketValueMin
+  relation: ENFORCES
+  witness_count: 2
+- source: LoanDisbursementGate
+  target: Rule_CollateralProposeMaturityMin
+  relation: ENFORCES
+  witness_count: 2
+- source: LoanDisbursementGate
+  target: Rule_CollateralProposeRatingMin
+  relation: ENFORCES
+  witness_count: 2
+- source: LoanDisbursementGate
+  target: Rule_CollateralRejectIneligible
+  relation: ENFORCES
+  witness_count: 2
+- source: LoanDisbursementGate
+  target: Rule_CollateralRevalue404
+  relation: ENFORCES
+  witness_count: 2
+- source: LoanDisbursementGate
+  target: Rule_CollateralSubstituteAuthorize409
+  relation: ENFORCES
+  witness_count: 2
+- source: LoanDisbursementGate
+  target: Rule_CollateralSubstituteLtvBreach409
+  relation: ENFORCES
+  witness_count: 2
+- source: LoanDisbursementGate
+  target: Rule_DrawdownAuthActionEnum
+  relation: ENFORCES
+  witness_count: 2
+- source: LoanDisbursementGate
+  target: Rule_DrawdownBlockedWhenFrozen409
+  relation: ENFORCES
+  witness_count: 2
+- source: LoanDisbursementGate
+  target: Rule_DrawdownRejectReasonRequired
+  relation: ENFORCES
+  witness_count: 2
+- source: LoanDisbursementGate
+  target: Rule_DrawdownRejected
+  relation: ENFORCES
+  witness_count: 2
+- source: LoanDisbursementGate
+  target: Rule_EsgScoreCutover2026
+  relation: ENFORCES
+  witness_count: 2
+- source: LoanDisbursementGate
+  target: Rule_ExternalUnseededCollateral404
+  relation: ENFORCES
+  witness_count: 2
+- source: LoanDisbursementGate
+  target: Rule_FreezeFacilityEnum
+  relation: ENFORCES
+  witness_count: 2
+- source: LoanDisbursementGate
+  target: Rule_FreezeFacilityRequired
+  relation: ENFORCES
+  witness_count: 2
+- source: LoanDisbursementGate
+  target: Rule_LegacyMaxLtv
+  relation: ENFORCES
+  witness_count: 2
+- source: LoanDisbursementGate
+  target: Rule_LimitAmendAuthActionEnum
+  relation: ENFORCES
+  witness_count: 2
+- source: LoanDisbursementGate
+  target: Rule_LimitAmendAuthActionRequired
+  relation: ENFORCES
+  witness_count: 2
+- source: LoanDisbursementGate
+  target: Rule_LimitAmendAuthorize409
+  relation: ENFORCES
+  witness_count: 2
+- source: CorporateLoan
+  target: Rule_LimitAmendBelowUtilized409
+  relation: GOVERNS
+  witness_count: 2
+- source: LoanDisbursementGate
+  target: Rule_LimitAmendFacilityEnum
+  relation: ENFORCES
+  witness_count: 2
+- source: LoanDisbursementGate
+  target: Rule_LimitAmendNewLimitMin
+  relation: ENFORCES
+  witness_count: 2
+- source: LoanDisbursementGate
+  target: Rule_OnboardAppIdRequired
+  relation: ENFORCES
+  witness_count: 2
+- source: LoanDisbursementGate
+  target: Rule_OnboardMarketValueMin
+  relation: ENFORCES
+  witness_count: 2
+- source: LoanDisbursementGate
+  target: Rule_OnboardMaturityMin
+  relation: ENFORCES
+  witness_count: 2
+- source: LoanDisbursementGate
+  target: Rule_OnboardMaxLtvRange
+  relation: ENFORCES
+  witness_count: 2
+- source: LoanDisbursementGate
+  target: Rule_OnboardRequestedAmountMin
+  relation: ENFORCES
+  witness_count: 2
+- source: LoanDisbursementGate
+  target: Rule_ReleaseAuthActionEnum
+  relation: ENFORCES
+  witness_count: 2
+- source: LoanDisbursementGate
+  target: Rule_ReleasePendingBlocked
+  relation: ENFORCES
+  witness_count: 2
+- source: LoanDisbursementGate
+  target: Rule_RepayAmountMin
+  relation: ENFORCES
+  witness_count: 2
+- source: LoanDisbursementGate
+  target: Rule_RevalueAssetIdRequired
+  relation: ENFORCES
+  witness_count: 2
+- source: LoanDisbursementGate
+  target: Rule_RevalueMarketValueMin
+  relation: ENFORCES
+  witness_count: 2
+- source: LoanDisbursementGate
+  target: Rule_SubstituteAssetClassEnum
+  relation: ENFORCES
+  witness_count: 2
+- source: LoanDisbursementGate
+  target: Rule_SubstituteAuthActionEnum
+  relation: ENFORCES
+  witness_count: 2
+- source: LoanDisbursementGate
+  target: Rule_SubstituteAuthActionRequired
+  relation: ENFORCES
+  witness_count: 2
+- source: LoanDisbursementGate
+  target: Rule_SubstituteCurrencyEnum
+  relation: ENFORCES
+  witness_count: 2
+- source: LoanDisbursementGate
+  target: Rule_SubstituteMarketValueMin
+  relation: ENFORCES
+  witness_count: 2
+- source: LoanDisbursementGate
+  target: Rule_SubstituteMaturityMin
+  relation: ENFORCES
+  witness_count: 2
+- source: LoanDisbursementGate
+  target: Rule_SubstituteNewAssetRequired
+  relation: ENFORCES
+  witness_count: 2
+- source: LoanDisbursementGate
+  target: Rule_SubstituteRatingEnum
+  relation: ENFORCES
+  witness_count: 2
+- source: LoanDisbursementGate
+  target: Rule_SubstituteReleaseAssetRequired
+  relation: ENFORCES
+  witness_count: 2
+- source: LoanDisbursementGate
+  target: Rule_TargetMaxLtv
+  relation: ENFORCES
+  witness_count: 2
+- source: LoanDisbursementGate
+  target: Rule_UiCollateralAssetIdRequired
+  relation: ENFORCES
+  witness_count: 2
+- source: LoanDisbursementGate
+  target: Rule_UiCollateralCurrency
+  relation: ENFORCES
+  witness_count: 2
+- source: CorporateLoan
+  target: Rule_UiCollateralLegacy2019
+  relation: GOVERNS
+  witness_count: 2
+- source: LoanDisbursementGate
+  target: Rule_UiCollateralMarketValueMin
+  relation: ENFORCES
+  witness_count: 2
+- source: LoanDisbursementGate
+  target: Rule_UiCollateralMaturityMin
+  relation: ENFORCES
+  witness_count: 2
+- source: LoanDisbursementGate
+  target: Rule_UiCollateralRatingMin
+  relation: ENFORCES
+  witness_count: 2
+- source: CorporateLoan
+  target: Rule_UiCollateralTarget2026
+  relation: GOVERNS
+  witness_count: 2
+- source: CorporateLoan
+  target: Rule_UiDrawdownAndCure
+  relation: GOVERNS
+  witness_count: 2
+- source: LoanDisbursementGate
+  target: Rule_UiRepayAmountMin
+  relation: ENFORCES
+  witness_count: 2
+- source: LoanDisbursementGate
+  target: Rule_UnfreezeBlockedDuringMarginCall409
+  relation: ENFORCES
+  witness_count: 2
+- source: LoanDisbursementGate
+  target: Rule_UnfreezeFacilityEnum
+  relation: ENFORCES
+  witness_count: 2
+- source: LoanDisbursementGate
+  target: Rule_UnfreezeFacilityRequired
+  relation: ENFORCES
+  witness_count: 2
+- source: LoanDisbursementGate
+  target: Rule_ValuationCureAmountMin
+  relation: ENFORCES
+  witness_count: 2
+- source: LoanDisbursementGate
+  target: Rule_ValuationOracleOkBool
+  relation: ENFORCES
+  witness_count: 2
+- source: LoanDisbursementGate
+  target: Rule_ValuationResolveActionEnum
+  relation: ENFORCES
+  witness_count: 2
+- source: LoanDisbursementGate
+  target: Rule_ValuationResolveNoteRequired
+  relation: ENFORCES
+  witness_count: 2
 bindings:
-  - what_id: CorporateLoan
-    how_targets: ["How_Cockpit", "How_ApiState"]
-    channel: hybrid
-    policy: any_how
-    invariant:
-      expect_status: 200
-      assert_payload:
-        margin_region_state: "HEALTHY"
-
-  - what_id: Rule_UiDrawdownAndCure
-    how_targets: ["How_ApiDrawdown", "How_ApiShock", "How_ApiRepay", "How_CockpitCured"]
-    channel: hybrid
-    policy: any_how
-    invariant:
-      expect_text: "Covenant Restored"
-
-  - what_id: DisbursedLoanActive
-    how_targets: ["Role_Checker", "How_ApiDrawdown", "How_ApiState"]
-    channel: api
-    policy: any_how
-    invariant:
-      expect_status: 200
-      assert_payload:
-        covenant.current_ltv: "0.6803"
-        loan.status: "ACTIVE PERFORMING"
-
-  - what_id: LoanDisbursementGate
-    how_targets: ["Role_Checker", "How_ApiDrawdown", "How_ApiShock"]
-    channel: api
-    policy: any_how
-    invariant:
-      expect_status: 200
-
-  - what_id: Req_CockpitAndLogout
-    how_targets: ["Role_Maker", "How_Cockpit", "How_Logout"]
-    channel: ui
-    policy: any_how
-    invariant:
-      expect_text: "Institutional Lending Portal - Sign In"
-
-  - what_id: Req_OpenApiAndState
-    how_targets: ["How_Cockpit", "How_ApiOpenApi"]
-    channel: hybrid
-    policy: any_how
-    invariant:
-      expect_status: 200
-      assert_payload:
-        openapi: "3.0.3"
-
-  - what_id: Req_DrawdownShockRepay
-    how_targets: ["How_ApiDrawdown", "How_ApiShock", "How_ApiRepay"]
-    channel: api
-    policy: any_how
-    invariant:
-      expect_status: 200
-
-  - what_id: Req_DrawdownDualControl
-    how_targets: ["Role_Maker", "How_ApiDrawdownPropose", "How_ApiDrawdownAuthorize"]
-    channel: api
-    policy: any_how
-    invariant:
-      expect_status: 200
-
-  - what_id: Req_UiDrawdownDualControl
-    how_targets: ["Role_Maker", "How_UiDrawdownPropose", "How_UiDrawdownAuthorize"]
-    channel: ui
-    policy: any_how
-    invariant:
-      expect_text: "ACTIVE PERFORMING"
-
-  - what_id: Rule_DrawdownRejected
-    how_targets: ["Role_Maker", "How_ApiDrawdownPropose", "How_ApiDrawdownReject"]
-    channel: api
-    policy: any_how
-    invariant:
-      expect_status: 200
-
-  - what_id: Req_DrawdownCancel
-    how_targets: ["Role_Maker", "How_ApiDrawdownPropose", "How_ApiDrawdownCancel"]
-    channel: api
-    policy: any_how
-    invariant:
-      expect_status: 200
-
-  - what_id: Req_UiDrawdownCancel
-    how_targets: ["Role_Maker", "How_UiDrawdownPropose", "How_UiDrawdownCancel"]
-    channel: ui
-    policy: any_how
-    invariant:
-      expect_text: "Drawdown proposal recalled by Maker"
-
-  - what_id: Req_CollateralCreateValid
-    how_targets: ["Role_Maker", "How_ApiCollateralCreate", "How_ApiStateAfterCollateral"]
-    channel: api
-    policy: any_how
-    inputs:
-      How_ApiCollateralCreate:
-        asset_id: "UST-10Y-02"
-        asset_class: "SOVEREIGN_BOND"
-        currency: "USD"
-        market_value: "1000000.00"
-        credit_rating: "AAA"
-    invariant:
-      expect_status: 200
-      assert_payload:
-        collateral.total_net_value: "3920000.00"
-
-  - what_id: Rule_CollateralRejectIneligible
-    how_targets: ["Role_Maker", "How_ApiCollateralCreate", "How_ApiStateAfterCollateral"]
-    channel: api
-    policy: any_how
-    inputs:
-      How_ApiCollateralCreate:
-        asset_id: "JGB-10Y-01"
-        asset_class: "SOVEREIGN_BOND"
-        currency: "JPY"
-        market_value: "500000.00"
-        credit_rating: "CCC"
-    invariant:
-      expect_status: 200
-      assert_payload:
-        collateral.total_net_value: "2940000.00"
-
-  - what_id: Req_CollateralDualControl
-    how_targets: ["Role_Maker", "How_ApiCollateralPropose", "How_ApiCollateralAuthorize"]
-    channel: api
-    policy: any_how
-    invariant:
-      expect_status: 200
-
-  - what_id: Req_CollateralCancel
-    how_targets: ["Role_Maker", "How_ApiCollateralPropose", "How_ApiCollateralCancel"]
-    channel: api
-    policy: any_how
-    invariant:
-      expect_status: 200
-
-  - what_id: Req_ReleaseDualControl
-    how_targets: ["Role_Maker", "How_ApiReleasePropose", "How_ApiReleaseAuthorize"]
-    channel: api
-    policy: any_how
-    invariant:
-      expect_status: 200
-
-  - what_id: Rule_BlockedReleaseOnLtvBreach
-    how_targets: ["Role_Checker", "How_ApiDrawdown", "How_ApiReleasePropose", "How_ApiStateAfterCollateral"]
-    channel: api
-    policy: any_how
-    invariant:
-      expect_status: 200
-      assert_payload:
-        pending_releases: []
-        collateral.total_net_value: "2940000.00"
-
-  - what_id: Req_ValuationRetryAndEscalateResolve
-    how_targets: ["How_ApiDrawdown", "How_ApiShock", "How_ApiValuationRetry", "How_ApiValuationRetrySecond", "How_ApiStateEscalated"]
-    channel: api
-    policy: any_how
-    invariant:
-      expect_status: 200
-      assert_payload:
-        margin_region_state: "ESCALATED_RISK_REVIEW"
-        valuation_retries: 2
-
-  - what_id: Req_ValuationResolve
-    how_targets: ["How_ApiDrawdown", "How_ApiShock", "How_ApiValuationRetry", "How_ApiValuationRetrySecond", "How_ApiValuationResolve"]
-    channel: api
-    policy: any_how
-    inputs:
-      action: "approve"
-      resolution_note: "Verified independent appraisal"
-    invariant:
-      expect_status: 200
-
-  - what_id: Rule_UiDrawdownAndCure
-    how_targets: ["How_ApiDrawdown", "How_ApiShock", "How_ApiRepay", "How_CockpitCured"]
-    channel: hybrid
-    policy: any_how
-    invariant:
-      expect_text: "Covenant Restored"
-
-  - what_id: Rule_ReleasePendingBlocked
-    how_targets: ["Role_Checker", "How_ApiReleaseAuthorize_PENDING_APPROVAL_Blocked"]
-    channel: api
-    policy: any_how
-    invariant:
-      expect_status: 409
-
-  - what_id: Req_BianCollateralLifecycle
-    how_targets: ["Role_Maker", "How_ApiBianCollateralCreate", "How_ApiBianCollateralPropose", "How_ApiBianCollateralAuthorize"]
-    channel: api
-    policy: any_how
-    invariant:
-      expect_status: 200
-
-  - what_id: Req_BianDrawdownExecute
-    how_targets: ["How_ApiBianCollateralPropose", "How_ApiBianCollateralAuthorize", "How_ApiBianDrawdownExecute"]
-    channel: api
-    policy: any_how
-    invariant:
-      expect_status: 200
-
-  - what_id: Req_BianFacilityOnboard
-    how_targets: ["Role_Maker", "How_ApiBianFacilityOnboard"]
-    channel: api
-    policy: any_how
-    invariant:
-      expect_status: 200
-      assert_payload:
-        status: "onboarded"
-        contract_id: "APP-ONBOARD-01"
-        notional: "$exists"
-        ltv_satisfied: true
-
-  - what_id: Rule_BianFacilityOnboardIneligible
-    how_targets: ["Role_Maker", "How_ApiBianFacilityOnboardIneligible"]
-    channel: api
-    policy: any_how
-    invariant:
-      expect_status: 422
-
-  - what_id: Rule_CdmRatingMin
-    how_targets: ["Role_Maker", "How_ApiBianFacilityOnboard"]
-    channel: api
-    policy: any_how
-    invariant:
-      expect_status: 200
-
-  - what_id: Rule_CdmCurrencyMin
-    how_targets: ["Role_Maker", "How_ApiBianFacilityOnboard"]
-    channel: api
-    policy: any_how
-    invariant:
-      expect_status: 200
-
-  - what_id: Rule_CdmAssetClassMin
-    how_targets: ["Role_Maker", "How_ApiBianFacilityOnboard"]
-    channel: api
-    policy: any_how
-    invariant:
-      expect_status: 200
-
-  - what_id: Rule_CdmRatingMin
-    how_targets: ["Role_Maker", "How_ApiCollateralCreateJson"]
-    channel: api
-    policy: all_variants
-    invariant:
-      expect_status: 200
-
-  - what_id: Rule_CdmCurrencyMin
-    how_targets: ["Role_Maker", "How_ApiCollateralCreateJson"]
-    channel: api
-    policy: all_variants
-    invariant:
-      expect_status: 200
-
-  - what_id: Rule_CdmAssetClassMin
-    how_targets: ["Role_Maker", "How_ApiCollateralCreateJson"]
-    channel: api
-    policy: all_variants
-    invariant:
-      expect_status: 200
-
-  - what_id: Rule_OnboardRequestedAmountMin
-    how_targets: ["Role_Maker", "How_ApiBianFacilityOnboard"]
-    channel: api
-    policy: any_how
-    invariant:
-      expect_status: 200
-
-  - what_id: Rule_OnboardMarketValueMin
-    how_targets: ["Role_Maker", "How_ApiBianFacilityOnboard"]
-    channel: api
-    policy: any_how
-    invariant:
-      expect_status: 200
-
-  - what_id: Rule_OnboardMaturityMin
-    how_targets: ["Role_Maker", "How_ApiBianFacilityOnboard"]
-    channel: api
-    policy: any_how
-    invariant:
-      expect_status: 200
-
-  - what_id: Rule_OnboardMaxLtvRange
-    how_targets: ["Role_Maker", "How_ApiBianFacilityOnboard"]
-    channel: api
-    policy: any_how
-    invariant:
-      expect_status: 200
-
-  - what_id: Rule_OnboardAppIdRequired
-    how_targets: ["Role_Maker", "How_ApiBianFacilityOnboard"]
-    channel: api
-    policy: any_how
-    invariant:
-      expect_status: 200
-
-  - what_id: Rule_DrawdownAuthActionEnum
-    how_targets: ["Role_Maker", "How_ApiDrawdownPropose", "How_ApiDrawdownAuthorize"]
-    channel: api
-    policy: any_how
-    invariant:
-      expect_status: 200
-
-  - what_id: Rule_CollateralAuthActionEnum
-    how_targets: ["Role_Maker", "How_ApiCollateralPropose", "How_ApiCollateralAuthorize"]
-    channel: api
-    policy: any_how
-    invariant:
-      expect_status: 200
-
-  - what_id: Rule_CollateralProposeAssetClass
-    how_targets: ["Role_Maker", "How_ApiCollateralPropose"]
-    channel: api
-    policy: any_how
-    invariant:
-      expect_status: 200
-
-  - what_id: Rule_CollateralProposeCurrency
-    how_targets: ["Role_Maker", "How_ApiCollateralPropose"]
-    channel: api
-    policy: any_how
-    invariant:
-      expect_status: 200
-
-  - what_id: Rule_CollateralProposeMarketValueMin
-    how_targets: ["Role_Maker", "How_ApiCollateralPropose"]
-    channel: api
-    policy: any_how
-    invariant:
-      expect_status: 200
-
-  - what_id: Rule_CollateralProposeRatingMin
-    how_targets: ["Role_Maker", "How_ApiCollateralPropose"]
-    channel: api
-    policy: any_how
-    invariant:
-      expect_status: 200
-
-  - what_id: Rule_RepayAmountMin
-    how_targets: ["How_ApiDrawdown", "How_ApiShock", "How_ApiRepay"]
-    channel: api
-    policy: any_how
-    invariant:
-      expect_status: 200
-
-  - what_id: Rule_ValuationCureAmountMin
-    how_targets: ["How_ApiShock", "How_ApiValuationRetry"]
-    channel: api
-    policy: any_how
-    invariant:
-      expect_status: 200
-
-  - what_id: Rule_ReleaseAuthActionEnum
-    how_targets: ["Role_Maker", "How_ApiCollateralCreate", "How_ApiReleasePropose", "How_ApiReleaseAuthorize"]
-    channel: api
-    policy: any_how
-    invariant:
-      expect_status: 200
-
-  - what_id: Rule_UiCollateralMaturityMin
-    how_targets: ["Role_Maker", "How_UiCollateralPropose"]
-    channel: ui
-    policy: any_how
-    invariant:
-      expect_text: "Awaiting Checker Authorization"
-
-  - what_id: Rule_UiCollateralCurrency
-    how_targets: ["Role_Maker", "How_UiCollateralPropose"]
-    channel: ui
-    policy: any_how
-    invariant:
-      expect_text: "Awaiting Checker Authorization"
-
-  - what_id: Rule_UiCollateralMarketValueMin
-    how_targets: ["Role_Maker", "How_UiCollateralPropose"]
-    channel: ui
-    policy: any_how
-    invariant:
-      expect_text: "Awaiting Checker Authorization"
-
-  - what_id: Rule_UiCollateralRatingMin
-    how_targets: ["Role_Maker", "How_UiCollateralPropose"]
-    channel: ui
-    policy: any_how
-    invariant:
-      expect_text: "Awaiting Checker Authorization"
-
-  - what_id: Rule_CollateralProposeAssetIdRequired
-    how_targets: ["Role_Maker", "How_ApiCollateralPropose"]
-    channel: api
-    policy: any_how
-    invariant:
-      expect_status: 200
-
-  - what_id: Rule_ValuationOracleOkBool
-    how_targets: ["How_ApiShock", "How_ApiValuationRetry"]
-    channel: api
-    policy: any_how
-    invariant:
-      expect_status: 200
-
-  - what_id: Rule_UiCollateralAssetIdRequired
-    how_targets: ["Role_Maker", "How_UiCollateralPropose"]
-    channel: ui
-    policy: any_how
-    invariant:
-      expect_text: "Awaiting Checker Authorization"
-
-  - what_id: Rule_CollateralProposeMaturityMin
-    how_targets: ["Role_Maker", "How_ApiCollateralPropose"]
-    channel: api
-    policy: any_how
-    invariant:
-      expect_status: 200
-
-  - what_id: Rule_ValuationResolveActionEnum
-    how_targets: ["How_ApiDrawdown", "How_ApiShock", "How_ApiValuationRetry", "How_ApiValuationRetrySecond", "How_ApiValuationResolve"]
-    channel: api
-    policy: any_how
-    inputs:
-      action: "approve"
-      resolution_note: "Verified independent appraisal"
-    invariant:
-      expect_status: 200
-  - what_id: Rule_ValuationResolveNoteRequired
-    how_targets: ["How_ApiDrawdown", "How_ApiShock", "How_ApiValuationRetry", "How_ApiValuationRetrySecond", "How_ApiValuationResolve"]
-    channel: api
-    policy: any_how
-    inputs:
-      action: "approve"
-      resolution_note: "Verified independent appraisal"
-    invariant:
-      expect_status: 200
-  - what_id: Req_ValuationResolvePremature409
-    how_targets: ["How_ApiValuationResolve_Premature_409"]
-    channel: api
-    policy: any_how
-    invariant:
-      expect_status: 409
-
-  - what_id: Rule_DrawdownRejectReasonRequired
-    how_targets: ["Role_Maker", "How_ApiDrawdownPropose", "How_ApiDrawdownReject"]
-    channel: api
-    policy: any_how
-    invariant:
-      expect_status: 200
-
-  - what_id: Rule_UiRepayAmountMin
-    how_targets: ["How_ApiDrawdown", "How_UiRepay"]
-    channel: ui
-    policy: any_how
-    invariant:
-      expect_text: "Active Role"
-
-  - what_id: Req_ExternalSeededCollateral
-    how_targets: ["How_ApiExternalSeededCollateral"]
-    channel: api
-    policy: any_how
-    invariant:
-      expect_status: 200
-      assert_payload:
-        asset_id: "EXT-SOV-01"
-        status: "VERIFIED"
-
-  - what_id: Req_AsyncBureauEnrichment
-    how_targets: ["How_ApiBureauCheck", "How_AsyncBureauStatus", "How_ApiBureauStatus"]
-    channel: api
-    policy: any_how
-    invariant:
-      expect_status: 200
-      assert_payload:
-        job_id: "$string"
-        status: "completed"
-        credit_score: "$number"
-
-  - what_id: Rule_BureauRequestedAmountMin
-    how_targets: ["How_ApiBureauCheck"]
-    channel: api
-    policy: any_how
-    inputs:
-      application_id: "APP-BUREAU-OK"
-      requested_amount: 50000.0
-    invariant:
-      expect_status: 202
-
-  - what_id: Rule_BureauAppIdRequired
-    how_targets: ["How_ApiBureauCheck"]
-    channel: api
-    policy: any_how
-    inputs:
-      application_id: "APP-BUREAU-OK"
-      requested_amount: 50000.0
-    invariant:
-      expect_status: 202
-
-  - what_id: Rule_ExternalUnseededCollateral404
-    how_targets: ["How_ApiExternalUnseededCollateral404"]
-    channel: api
-    policy: any_how
-    invariant:
-      expect_status: 404
-
-  - what_id: Rule_BureauStatusUnknown404
-    how_targets: ["How_ApiBureauStatusUnknown404"]
-    channel: api
-    policy: any_how
-    invariant:
-      expect_status: 404
-
-  - what_id: Req_BureauJobFailed
-    how_targets: ["How_ApiState", "How_ApiBureauCheckFail", "How_ApiBureauStatusFailed"]
-    channel: api
-    policy: any_how
-    invariant:
-      expect_status: 200
-      assert_payload:
-        status: "FAILED"
-        credit_score: 0
-
-  - what_id: Req_RcfDrawdownDualControl
-    how_targets: ["Role_Maker", "How_ApiRcfDrawdownPropose", "How_ApiRcfDrawdownAuthorize"]
-    channel: api
-    policy: any_how
-    invariant:
-      dual_control: true
-
-  - what_id: Req_RcfDrawdownAndRepayRestoresHeadroom
-    how_targets: ["How_ApiRcfDrawdownPropose", "How_ApiRcfDrawdownAuthorize", "How_ApiRcfRepay", "How_ApiStateAfterRcfRepay"]
-    channel: api
-    policy: any_how
-    invariant:
-      expect_status: 200
-      assert_payload:
-        facilities.FAC-RCF-01.utilized: "250000.00"
-        facilities.FAC-RCF-01.available_headroom: "2750000.00"
-        facilities.FAC-RCF-01.revolving: true
-
-  - what_id: Req_TermRepayDoesNotRestoreHeadroom
-    how_targets: ["How_ApiDrawdown", "How_ApiTermRepay", "How_ApiStateAfterTermRepay"]
-    channel: api
-    policy: any_how
-    invariant:
-      expect_status: 200
-      assert_payload:
-        facilities.FAC-TERM-01.utilized: "1750000.00"
-        facilities.FAC-TERM-01.available_headroom: "0.00"
-        facilities.FAC-TERM-01.revolving: false
-
-  - what_id: Req_LimitAmendDualControl
-    how_targets: ["Role_Maker", "How_ApiLimitAmendPropose", "How_ApiLimitAmendAuthorize"]
-    channel: api
-    policy: any_how
-    invariant:
-      expect_status: 200
-
-  - what_id: Rule_LimitAmendBelowUtilized409
-    how_targets: ["Role_Maker", "How_ApiRcfDrawdownPropose", "How_ApiRcfDrawdownAuthorize", "How_ApiLimitAmendBelowUtilized409"]
-    channel: api
-    policy: any_how
-    invariant:
-      expect_status: 409
-
-  - what_id: Req_FacilityFreezeAndUnfreeze
-    how_targets: ["Role_Checker", "How_ApiFacilityFreeze", "How_ApiFacilityUnfreeze"]
-    channel: api
-    policy: any_how
-    invariant:
-      expect_status: 200
-
-  - what_id: Rule_DrawdownBlockedWhenFrozen409
-    how_targets: ["How_ApiFacilityFreeze", "How_ApiDrawdownFrozenBlocked"]
-    channel: api
-    policy: any_how
-    invariant:
-      expect_status: 409
-
-  - what_id: Req_CollateralRevalueAndMarginFreeze
-    how_targets: ["Role_Maker", "How_ApiCollateralRevalueBreach"]
-    channel: api
-    policy: any_how
-    invariant:
-      expect_status: 200
-      assert_payload:
-        margin_region_state: "MARGIN_CALL_PENDING"
-
-  - what_id: Rule_UnfreezeBlockedDuringMarginCall409
-    how_targets: ["How_ApiCollateralRevalueBreach", "How_ApiFacilityUnfreezeMarginBlocked"]
-    channel: api
-    policy: any_how
-    invariant:
-      expect_status: 409
-
-  - what_id: Req_CollateralSubstitutionDualControl
-    how_targets: ["Role_Maker", "How_ApiCollateralSubstitutePropose", "How_ApiCollateralSubstituteAuthorize"]
-    channel: api
-    policy: any_how
-    invariant:
-      expect_status: 200
-
-  - what_id: Rule_CollateralSubstituteLtvBreach409
-    how_targets: ["Role_Maker", "How_ApiCollateralSubstituteLtvBreach409"]
-    channel: api
-    policy: any_how
-    invariant:
-      expect_status: 409
-
-  - what_id: Req_UiPostApprovalCockpit
-    how_targets: ["Role_Maker", "How_UiLimitAmendPropose", "How_UiCollateralSubstitutePropose"]
-    channel: ui
-    policy: all_variants
-    invariant:
-      expect_text: "Active Role"
-
-  - what_id: Rule_LimitAmendFacilityEnum
-    how_targets: ["Role_Maker", "How_ApiLimitAmendProposeOnly"]
-    channel: api
-    policy: any_how
-    invariant:
-      expect_status: 200
-
-  - what_id: Rule_LimitAmendNewLimitMin
-    how_targets: ["Role_Maker", "How_ApiLimitAmendProposeOnly"]
-    channel: api
-    policy: any_how
-    invariant:
-      expect_status: 200
-
-  - what_id: Rule_LimitAmendAuthActionEnum
-    how_targets: ["Role_Maker", "How_ApiLimitAmendPropose", "How_ApiLimitAmendAuthorize"]
-    channel: api
-    policy: any_how
-    invariant:
-      expect_status: 200
-
-  - what_id: Rule_FreezeFacilityEnum
-    how_targets: ["Role_Checker", "How_ApiFacilityFreezeOnly"]
-    channel: api
-    policy: any_how
-    invariant:
-      expect_status: 200
-
-  - what_id: Rule_UnfreezeFacilityEnum
-    how_targets: ["Role_Checker", "How_ApiFacilityUnfreezeOnly"]
-    channel: api
-    policy: any_how
-    invariant:
-      expect_status: 200
-
-  - what_id: Rule_RevalueAssetIdRequired
-    how_targets: ["Role_Maker", "How_ApiCollateralRevalueBreach"]
-    channel: api
-    policy: any_how
-    invariant:
-      expect_status: 200
-
-  - what_id: Rule_RevalueMarketValueMin
-    how_targets: ["Role_Maker", "How_ApiCollateralRevalueBreach"]
-    channel: api
-    policy: any_how
-    invariant:
-      expect_status: 200
-
-  - what_id: Rule_SubstituteReleaseAssetRequired
-    how_targets: ["Role_Maker", "How_ApiCollateralSubstitutePropose"]
-    channel: api
-    policy: any_how
-    invariant:
-      expect_status: 200
-
-  - what_id: Rule_SubstituteNewAssetRequired
-    how_targets: ["Role_Maker", "How_ApiCollateralSubstitutePropose"]
-    channel: api
-    policy: any_how
-    invariant:
-      expect_status: 200
-
-  - what_id: Rule_SubstituteAssetClassEnum
-    how_targets: ["Role_Maker", "How_ApiCollateralSubstitutePropose"]
-    channel: api
-    policy: any_how
-    invariant:
-      expect_status: 200
-
-  - what_id: Rule_SubstituteCurrencyEnum
-    how_targets: ["Role_Maker", "How_ApiCollateralSubstitutePropose"]
-    channel: api
-    policy: any_how
-    invariant:
-      expect_status: 200
-
-  - what_id: Rule_SubstituteMarketValueMin
-    how_targets: ["Role_Maker", "How_ApiCollateralSubstitutePropose"]
-    channel: api
-    policy: any_how
-    invariant:
-      expect_status: 200
-
-  - what_id: Rule_SubstituteRatingEnum
-    how_targets: ["Role_Maker", "How_ApiCollateralSubstitutePropose"]
-    channel: api
-    policy: any_how
-    invariant:
-      expect_status: 200
-
-  - what_id: Rule_SubstituteMaturityMin
-    how_targets: ["Role_Maker", "How_ApiCollateralSubstitutePropose"]
-    channel: api
-    policy: any_how
-    invariant:
-      expect_status: 200
-
-  - what_id: Rule_SubstituteAuthActionEnum
-    how_targets: ["Role_Maker", "How_ApiCollateralSubstitutePropose", "How_ApiCollateralSubstituteAuthorize"]
-    channel: api
-    policy: any_how
-    invariant:
-      expect_status: 200
-
-  - what_id: Rule_LimitAmendAuthActionRequired
-    how_targets: ["Role_Maker", "How_ApiLimitAmendPropose", "How_ApiLimitAmendAuthorize"]
-    channel: api
-    policy: any_how
-    invariant:
-      expect_status: 200
-
-  - what_id: Rule_FreezeFacilityRequired
-    how_targets: ["Role_Checker", "How_ApiFacilityFreezeOnly"]
-    channel: api
-    policy: any_how
-    invariant:
-      expect_status: 200
-
-  - what_id: Rule_UnfreezeFacilityRequired
-    how_targets: ["Role_Checker", "How_ApiFacilityUnfreezeOnly"]
-    channel: api
-    policy: any_how
-    invariant:
-      expect_status: 200
-
-  - what_id: Rule_SubstituteAuthActionRequired
-    how_targets: ["Role_Maker", "How_ApiCollateralSubstitutePropose", "How_ApiCollateralSubstituteAuthorize"]
-    channel: api
-    policy: any_how
-    invariant:
-      expect_status: 200
-
-  - what_id: Rule_CollateralRevalue404
-    how_targets: ["Role_Maker", "How_ApiCollateralRevalue404"]
-    channel: api
-    policy: any_how
-    invariant:
-      expect_status: 404
-
-  - what_id: Rule_LimitAmendAuthorize409
-    how_targets: ["Role_Checker", "How_ApiLimitAmendAuthorize409"]
-    channel: api
-    policy: any_how
-    invariant:
-      expect_status: 409
-
-  - what_id: Rule_CollateralSubstituteAuthorize409
-    how_targets: ["Role_Checker", "How_ApiCollateralSubstituteAuthorize409"]
-    channel: api
-    policy: any_how
-    invariant:
-      expect_status: 409
+- what_id: CorporateLoan
+  how_targets:
+  - How_Cockpit
+  - How_ApiState
+  channel: hybrid
+  policy: any_how
+  invariant:
+    expect_status: 200
+    assert_payload:
+      margin_region_state: HEALTHY
+- what_id: Rule_UiDrawdownAndCure
+  how_targets:
+  - How_ApiDrawdown
+  - How_ApiShock
+  - How_ApiRepay
+  - How_CockpitCured
+  channel: hybrid
+  policy: any_how
+  invariant:
+    expect_text: Covenant Restored
+- what_id: DisbursedLoanActive
+  how_targets:
+  - Role_Checker
+  - How_ApiDrawdown
+  - How_ApiState
+  channel: api
+  policy: any_how
+  invariant:
+    expect_status: 200
+    assert_payload:
+      covenant.current_ltv: '0.6803'
+      loan.status: ACTIVE PERFORMING
+- what_id: LoanDisbursementGate
+  how_targets:
+  - Role_Checker
+  - How_ApiDrawdown
+  - How_ApiShock
+  channel: api
+  policy: any_how
+  invariant:
+    expect_status: 200
+- what_id: Req_CockpitAndLogout
+  how_targets:
+  - Role_Maker
+  - How_Cockpit
+  - How_Logout
+  channel: ui
+  policy: any_how
+  invariant:
+    expect_text: Institutional Lending Portal - Sign In
+- what_id: Req_OpenApiAndState
+  how_targets:
+  - How_Cockpit
+  - How_ApiOpenApi
+  channel: hybrid
+  policy: any_how
+  invariant:
+    expect_status: 200
+    assert_payload:
+      openapi: 3.0.3
+- what_id: Req_DrawdownShockRepay
+  how_targets:
+  - How_ApiDrawdown
+  - How_ApiShock
+  - How_ApiRepay
+  channel: api
+  policy: any_how
+  invariant:
+    expect_status: 200
+- what_id: Req_DrawdownDualControl
+  how_targets:
+  - Role_Maker
+  - How_ApiDrawdownPropose
+  - How_ApiDrawdownAuthorize
+  channel: api
+  policy: any_how
+  invariant:
+    expect_status: 200
+- what_id: Req_UiDrawdownDualControl
+  how_targets:
+  - Role_Maker
+  - How_UiDrawdownPropose
+  - How_UiDrawdownAuthorize
+  channel: ui
+  policy: any_how
+  invariant:
+    expect_text: ACTIVE PERFORMING
+- what_id: Rule_DrawdownRejected
+  how_targets:
+  - Role_Maker
+  - How_ApiDrawdownPropose
+  - How_ApiDrawdownReject
+  channel: api
+  policy: any_how
+  invariant:
+    expect_status: 200
+- what_id: Req_DrawdownCancel
+  how_targets:
+  - Role_Maker
+  - How_ApiDrawdownPropose
+  - How_ApiDrawdownCancel
+  channel: api
+  policy: any_how
+  invariant:
+    expect_status: 200
+- what_id: Req_UiDrawdownCancel
+  how_targets:
+  - Role_Maker
+  - How_UiDrawdownPropose
+  - How_UiDrawdownCancel
+  channel: ui
+  policy: any_how
+  invariant:
+    expect_text: Drawdown proposal recalled by Maker
+- what_id: Req_CollateralCreateValid
+  how_targets:
+  - Role_Maker
+  - How_ApiCollateralCreate
+  - How_ApiStateAfterCollateral
+  channel: api
+  policy: any_how
+  inputs:
+    How_ApiCollateralCreate:
+      asset_id: UST-10Y-02
+      asset_class: SOVEREIGN_BOND
+      currency: USD
+      market_value: '1000000.00'
+      credit_rating: AAA
+  invariant:
+    expect_status: 200
+    assert_payload:
+      collateral.total_net_value: '3920000.00'
+- what_id: Rule_CollateralRejectIneligible
+  how_targets:
+  - Role_Maker
+  - How_ApiCollateralCreate
+  - How_ApiStateAfterCollateral
+  channel: api
+  policy: any_how
+  inputs:
+    How_ApiCollateralCreate:
+      asset_id: JGB-10Y-01
+      asset_class: SOVEREIGN_BOND
+      currency: JPY
+      market_value: '500000.00'
+      credit_rating: CCC
+  invariant:
+    expect_status: 200
+    assert_payload:
+      collateral.total_net_value: '2940000.00'
+- what_id: Req_CollateralDualControl
+  how_targets:
+  - Role_Maker
+  - How_ApiCollateralPropose
+  - How_ApiCollateralAuthorize
+  channel: api
+  policy: any_how
+  invariant:
+    expect_status: 200
+- what_id: Req_CollateralCancel
+  how_targets:
+  - Role_Maker
+  - How_ApiCollateralPropose
+  - How_ApiCollateralCancel
+  channel: api
+  policy: any_how
+  invariant:
+    expect_status: 200
+- what_id: Req_ReleaseDualControl
+  how_targets:
+  - Role_Maker
+  - How_ApiReleasePropose
+  - How_ApiReleaseAuthorize
+  channel: api
+  policy: any_how
+  invariant:
+    expect_status: 200
+- what_id: Rule_BlockedReleaseOnLtvBreach
+  how_targets:
+  - Role_Checker
+  - How_ApiDrawdown
+  - How_ApiReleasePropose
+  - How_ApiStateAfterCollateral
+  channel: api
+  policy: any_how
+  invariant:
+    expect_status: 200
+    assert_payload:
+      pending_releases: []
+      collateral.total_net_value: '2940000.00'
+- what_id: Req_ValuationRetryAndEscalateResolve
+  how_targets:
+  - How_ApiDrawdown
+  - How_ApiShock
+  - How_ApiValuationRetry
+  - How_ApiValuationRetrySecond
+  - How_ApiStateEscalated
+  channel: api
+  policy: any_how
+  invariant:
+    expect_status: 200
+    assert_payload:
+      margin_region_state: ESCALATED_RISK_REVIEW
+      valuation_retries: 2
+- what_id: Req_ValuationResolve
+  how_targets:
+  - How_ApiDrawdown
+  - How_ApiShock
+  - How_ApiValuationRetry
+  - How_ApiValuationRetrySecond
+  - How_ApiValuationResolve
+  channel: api
+  policy: any_how
+  inputs:
+    action: approve
+    resolution_note: Verified independent appraisal
+  invariant:
+    expect_status: 200
+- what_id: Rule_UiDrawdownAndCure
+  how_targets:
+  - How_ApiDrawdown
+  - How_ApiShock
+  - How_ApiRepay
+  - How_CockpitCured
+  channel: hybrid
+  policy: any_how
+  invariant:
+    expect_text: Covenant Restored
+- what_id: Rule_ReleasePendingBlocked
+  how_targets:
+  - Role_Checker
+  - How_ApiReleaseAuthorize_PENDING_APPROVAL_Blocked
+  channel: api
+  policy: any_how
+  invariant:
+    expect_status: 409
+- what_id: Req_BianCollateralLifecycle
+  how_targets:
+  - Role_Maker
+  - How_ApiBianCollateralCreate
+  - How_ApiBianCollateralPropose
+  - How_ApiBianCollateralAuthorize
+  channel: api
+  policy: any_how
+  invariant:
+    expect_status: 200
+- what_id: Req_BianDrawdownExecute
+  how_targets:
+  - How_ApiBianCollateralPropose
+  - How_ApiBianCollateralAuthorize
+  - How_ApiBianDrawdownExecute
+  channel: api
+  policy: any_how
+  invariant:
+    expect_status: 200
+- what_id: Req_BianFacilityOnboard
+  how_targets:
+  - Role_Maker
+  - How_ApiBianFacilityOnboard
+  channel: api
+  policy: any_how
+  invariant:
+    expect_status: 200
+    assert_payload:
+      status: onboarded
+      contract_id: APP-ONBOARD-01
+      notional: $exists
+      ltv_satisfied: true
+- what_id: Rule_BianFacilityOnboardIneligible
+  how_targets:
+  - Role_Maker
+  - How_ApiBianFacilityOnboardIneligible
+  channel: api
+  policy: any_how
+  invariant:
+    expect_status: 422
+- what_id: Rule_CdmRatingMin
+  how_targets:
+  - Role_Maker
+  - How_ApiBianFacilityOnboard
+  channel: api
+  policy: any_how
+  invariant:
+    expect_status: 200
+- what_id: Rule_CdmCurrencyMin
+  how_targets:
+  - Role_Maker
+  - How_ApiBianFacilityOnboard
+  channel: api
+  policy: any_how
+  invariant:
+    expect_status: 200
+- what_id: Rule_CdmAssetClassMin
+  how_targets:
+  - Role_Maker
+  - How_ApiBianFacilityOnboard
+  channel: api
+  policy: any_how
+  invariant:
+    expect_status: 200
+- what_id: Rule_CdmRatingMin
+  how_targets:
+  - Role_Maker
+  - How_ApiCollateralCreateJson
+  channel: api
+  policy: all_variants
+  invariant:
+    expect_status: 200
+- what_id: Rule_CdmCurrencyMin
+  how_targets:
+  - Role_Maker
+  - How_ApiCollateralCreateJson
+  channel: api
+  policy: all_variants
+  invariant:
+    expect_status: 200
+- what_id: Rule_CdmAssetClassMin
+  how_targets:
+  - Role_Maker
+  - How_ApiCollateralCreateJson
+  channel: api
+  policy: all_variants
+  invariant:
+    expect_status: 200
+- what_id: Rule_OnboardRequestedAmountMin
+  how_targets:
+  - Role_Maker
+  - How_ApiBianFacilityOnboard
+  channel: api
+  policy: any_how
+  invariant:
+    expect_status: 200
+- what_id: Rule_OnboardMarketValueMin
+  how_targets:
+  - Role_Maker
+  - How_ApiBianFacilityOnboard
+  channel: api
+  policy: any_how
+  invariant:
+    expect_status: 200
+- what_id: Rule_OnboardMaturityMin
+  how_targets:
+  - Role_Maker
+  - How_ApiBianFacilityOnboard
+  channel: api
+  policy: any_how
+  invariant:
+    expect_status: 200
+- what_id: Rule_OnboardMaxLtvRange
+  how_targets:
+  - Role_Maker
+  - How_ApiBianFacilityOnboard
+  channel: api
+  policy: any_how
+  invariant:
+    expect_status: 200
+- what_id: Rule_OnboardAppIdRequired
+  how_targets:
+  - Role_Maker
+  - How_ApiBianFacilityOnboard
+  channel: api
+  policy: any_how
+  invariant:
+    expect_status: 200
+- what_id: Rule_DrawdownAuthActionEnum
+  how_targets:
+  - Role_Maker
+  - How_ApiDrawdownPropose
+  - How_ApiDrawdownAuthorize
+  channel: api
+  policy: any_how
+  invariant:
+    expect_status: 200
+- what_id: Rule_CollateralAuthActionEnum
+  how_targets:
+  - Role_Maker
+  - How_ApiCollateralPropose
+  - How_ApiCollateralAuthorize
+  channel: api
+  policy: any_how
+  invariant:
+    expect_status: 200
+- what_id: Rule_CollateralProposeAssetClass
+  how_targets:
+  - Role_Maker
+  - How_ApiCollateralPropose
+  channel: api
+  policy: any_how
+  invariant:
+    expect_status: 200
+- what_id: Rule_CollateralProposeCurrency
+  how_targets:
+  - Role_Maker
+  - How_ApiCollateralPropose
+  channel: api
+  policy: any_how
+  invariant:
+    expect_status: 200
+- what_id: Rule_CollateralProposeMarketValueMin
+  how_targets:
+  - Role_Maker
+  - How_ApiCollateralPropose
+  channel: api
+  policy: any_how
+  invariant:
+    expect_status: 200
+- what_id: Rule_CollateralProposeRatingMin
+  how_targets:
+  - Role_Maker
+  - How_ApiCollateralPropose
+  channel: api
+  policy: any_how
+  invariant:
+    expect_status: 200
+- what_id: Rule_RepayAmountMin
+  how_targets:
+  - How_ApiDrawdown
+  - How_ApiShock
+  - How_ApiRepay
+  channel: api
+  policy: any_how
+  invariant:
+    expect_status: 200
+- what_id: Rule_ValuationCureAmountMin
+  how_targets:
+  - How_ApiShock
+  - How_ApiValuationRetry
+  channel: api
+  policy: any_how
+  invariant:
+    expect_status: 200
+- what_id: Rule_ReleaseAuthActionEnum
+  how_targets:
+  - Role_Maker
+  - How_ApiCollateralCreate
+  - How_ApiReleasePropose
+  - How_ApiReleaseAuthorize
+  channel: api
+  policy: any_how
+  invariant:
+    expect_status: 200
+- what_id: Rule_UiCollateralMaturityMin
+  how_targets:
+  - Role_Maker
+  - How_UiCollateralPropose
+  channel: ui
+  policy: any_how
+  invariant:
+    expect_text: Awaiting Checker Authorization
+- what_id: Rule_UiCollateralCurrency
+  how_targets:
+  - Role_Maker
+  - How_UiCollateralPropose
+  channel: ui
+  policy: any_how
+  invariant:
+    expect_text: Awaiting Checker Authorization
+- what_id: Rule_UiCollateralMarketValueMin
+  how_targets:
+  - Role_Maker
+  - How_UiCollateralPropose
+  channel: ui
+  policy: any_how
+  invariant:
+    expect_text: Awaiting Checker Authorization
+- what_id: Rule_UiCollateralRatingMin
+  how_targets:
+  - Role_Maker
+  - How_UiCollateralPropose
+  channel: ui
+  policy: any_how
+  invariant:
+    expect_text: Awaiting Checker Authorization
+- what_id: Rule_CollateralProposeAssetIdRequired
+  how_targets:
+  - Role_Maker
+  - How_ApiCollateralPropose
+  channel: api
+  policy: any_how
+  invariant:
+    expect_status: 200
+- what_id: Rule_ValuationOracleOkBool
+  how_targets:
+  - How_ApiShock
+  - How_ApiValuationRetry
+  channel: api
+  policy: any_how
+  invariant:
+    expect_status: 200
+- what_id: Rule_UiCollateralAssetIdRequired
+  how_targets:
+  - Role_Maker
+  - How_UiCollateralPropose
+  channel: ui
+  policy: any_how
+  invariant:
+    expect_text: Awaiting Checker Authorization
+- what_id: Rule_CollateralProposeMaturityMin
+  how_targets:
+  - Role_Maker
+  - How_ApiCollateralPropose
+  channel: api
+  policy: any_how
+  invariant:
+    expect_status: 200
+- what_id: Rule_ValuationResolveActionEnum
+  how_targets:
+  - How_ApiDrawdown
+  - How_ApiShock
+  - How_ApiValuationRetry
+  - How_ApiValuationRetrySecond
+  - How_ApiValuationResolve
+  channel: api
+  policy: any_how
+  inputs:
+    action: approve
+    resolution_note: Verified independent appraisal
+  invariant:
+    expect_status: 200
+- what_id: Rule_ValuationResolveNoteRequired
+  how_targets:
+  - How_ApiDrawdown
+  - How_ApiShock
+  - How_ApiValuationRetry
+  - How_ApiValuationRetrySecond
+  - How_ApiValuationResolve
+  channel: api
+  policy: any_how
+  inputs:
+    action: approve
+    resolution_note: Verified independent appraisal
+  invariant:
+    expect_status: 200
+- what_id: Req_ValuationResolvePremature409
+  how_targets:
+  - How_ApiValuationResolve_Premature_409
+  channel: api
+  policy: any_how
+  invariant:
+    expect_status: 409
+- what_id: Rule_DrawdownRejectReasonRequired
+  how_targets:
+  - Role_Maker
+  - How_ApiDrawdownPropose
+  - How_ApiDrawdownReject
+  channel: api
+  policy: any_how
+  invariant:
+    expect_status: 200
+- what_id: Rule_UiRepayAmountMin
+  how_targets:
+  - How_ApiDrawdown
+  - How_UiRepay
+  channel: ui
+  policy: any_how
+  invariant:
+    expect_text: Active Role
+- what_id: Req_ExternalSeededCollateral
+  how_targets:
+  - How_ApiExternalSeededCollateral
+  channel: api
+  policy: any_how
+  invariant:
+    expect_status: 200
+    assert_payload:
+      asset_id: EXT-SOV-01
+      status: VERIFIED
+- what_id: Req_AsyncBureauEnrichment
+  how_targets:
+  - How_ApiBureauCheck
+  - How_AsyncBureauStatus
+  - How_ApiBureauStatus
+  channel: api
+  policy: any_how
+  invariant:
+    expect_status: 200
+    assert_payload:
+      job_id: $string
+      status: completed
+      credit_score: $number
+- what_id: Rule_BureauRequestedAmountMin
+  how_targets:
+  - How_ApiBureauCheck
+  channel: api
+  policy: any_how
+  inputs:
+    application_id: APP-BUREAU-OK
+    requested_amount: 50000.0
+  invariant:
+    expect_status: 202
+- what_id: Rule_BureauAppIdRequired
+  how_targets:
+  - How_ApiBureauCheck
+  channel: api
+  policy: any_how
+  inputs:
+    application_id: APP-BUREAU-OK
+    requested_amount: 50000.0
+  invariant:
+    expect_status: 202
+- what_id: Rule_ExternalUnseededCollateral404
+  how_targets:
+  - How_ApiExternalUnseededCollateral404
+  channel: api
+  policy: any_how
+  invariant:
+    expect_status: 404
+- what_id: Rule_BureauStatusUnknown404
+  how_targets:
+  - How_ApiBureauStatusUnknown404
+  channel: api
+  policy: any_how
+  invariant:
+    expect_status: 404
+- what_id: Req_BureauJobFailed
+  how_targets:
+  - How_ApiState
+  - How_ApiBureauCheckFail
+  - How_ApiBureauStatusFailed
+  channel: api
+  policy: any_how
+  invariant:
+    expect_status: 200
+    assert_payload:
+      status: FAILED
+      credit_score: 0
+- what_id: Req_RcfDrawdownDualControl
+  how_targets:
+  - Role_Maker
+  - How_ApiRcfDrawdownPropose
+  - How_ApiRcfDrawdownAuthorize
+  channel: api
+  policy: any_how
+  invariant:
+    dual_control: true
+- what_id: Req_RcfDrawdownAndRepayRestoresHeadroom
+  how_targets:
+  - How_ApiRcfDrawdownPropose
+  - How_ApiRcfDrawdownAuthorize
+  - How_ApiRcfRepay
+  - How_ApiStateAfterRcfRepay
+  channel: api
+  policy: any_how
+  invariant:
+    expect_status: 200
+    assert_payload:
+      facilities.FAC-RCF-01.utilized: '250000.00'
+      facilities.FAC-RCF-01.available_headroom: '2750000.00'
+      facilities.FAC-RCF-01.revolving: true
+- what_id: Req_TermRepayDoesNotRestoreHeadroom
+  how_targets:
+  - How_ApiDrawdown
+  - How_ApiTermRepay
+  - How_ApiStateAfterTermRepay
+  channel: api
+  policy: any_how
+  invariant:
+    expect_status: 200
+    assert_payload:
+      facilities.FAC-TERM-01.utilized: '1750000.00'
+      facilities.FAC-TERM-01.available_headroom: '0.00'
+      facilities.FAC-TERM-01.revolving: false
+- what_id: Req_LimitAmendDualControl
+  how_targets:
+  - Role_Maker
+  - How_ApiLimitAmendPropose
+  - How_ApiLimitAmendAuthorize
+  channel: api
+  policy: any_how
+  invariant:
+    expect_status: 200
+- what_id: Rule_LimitAmendBelowUtilized409
+  how_targets:
+  - Role_Maker
+  - How_ApiRcfDrawdownPropose
+  - How_ApiRcfDrawdownAuthorize
+  - How_ApiLimitAmendBelowUtilized409
+  channel: api
+  policy: any_how
+  invariant:
+    expect_status: 409
+- what_id: Req_FacilityFreezeAndUnfreeze
+  how_targets:
+  - Role_Checker
+  - How_ApiFacilityFreeze
+  - How_ApiFacilityUnfreeze
+  channel: api
+  policy: any_how
+  invariant:
+    expect_status: 200
+- what_id: Rule_DrawdownBlockedWhenFrozen409
+  how_targets:
+  - How_ApiFacilityFreeze
+  - How_ApiDrawdownFrozenBlocked
+  channel: api
+  policy: any_how
+  invariant:
+    expect_status: 409
+- what_id: Req_CollateralRevalueAndMarginFreeze
+  how_targets:
+  - Role_Maker
+  - How_ApiCollateralRevalueBreach
+  channel: api
+  policy: any_how
+  invariant:
+    expect_status: 200
+    assert_payload:
+      margin_region_state: MARGIN_CALL_PENDING
+- what_id: Rule_UnfreezeBlockedDuringMarginCall409
+  how_targets:
+  - How_ApiCollateralRevalueBreach
+  - How_ApiFacilityUnfreezeMarginBlocked
+  channel: api
+  policy: any_how
+  invariant:
+    expect_status: 409
+- what_id: Req_CollateralSubstitutionDualControl
+  how_targets:
+  - Role_Maker
+  - How_ApiCollateralSubstitutePropose
+  - How_ApiCollateralSubstituteAuthorize
+  channel: api
+  policy: any_how
+  invariant:
+    expect_status: 200
+- what_id: Rule_CollateralSubstituteLtvBreach409
+  how_targets:
+  - Role_Maker
+  - How_ApiCollateralSubstituteLtvBreach409
+  channel: api
+  policy: any_how
+  invariant:
+    expect_status: 409
+- what_id: Req_UiPostApprovalCockpit
+  how_targets:
+  - Role_Maker
+  - How_UiLimitAmendPropose
+  - How_UiCollateralSubstitutePropose
+  channel: ui
+  policy: all_variants
+  invariant:
+    expect_text: Active Role
+- what_id: Rule_LimitAmendFacilityEnum
+  how_targets:
+  - Role_Maker
+  - How_ApiLimitAmendProposeOnly
+  channel: api
+  policy: any_how
+  invariant:
+    expect_status: 200
+- what_id: Rule_LimitAmendNewLimitMin
+  how_targets:
+  - Role_Maker
+  - How_ApiLimitAmendProposeOnly
+  channel: api
+  policy: any_how
+  invariant:
+    expect_status: 200
+- what_id: Rule_LimitAmendAuthActionEnum
+  how_targets:
+  - Role_Maker
+  - How_ApiLimitAmendPropose
+  - How_ApiLimitAmendAuthorize
+  channel: api
+  policy: any_how
+  invariant:
+    expect_status: 200
+- what_id: Rule_FreezeFacilityEnum
+  how_targets:
+  - Role_Checker
+  - How_ApiFacilityFreezeOnly
+  channel: api
+  policy: any_how
+  invariant:
+    expect_status: 200
+- what_id: Rule_UnfreezeFacilityEnum
+  how_targets:
+  - Role_Checker
+  - How_ApiFacilityUnfreezeOnly
+  channel: api
+  policy: any_how
+  invariant:
+    expect_status: 200
+- what_id: Rule_RevalueAssetIdRequired
+  how_targets:
+  - Role_Maker
+  - How_ApiCollateralRevalueBreach
+  channel: api
+  policy: any_how
+  invariant:
+    expect_status: 200
+- what_id: Rule_RevalueMarketValueMin
+  how_targets:
+  - Role_Maker
+  - How_ApiCollateralRevalueBreach
+  channel: api
+  policy: any_how
+  invariant:
+    expect_status: 200
+- what_id: Rule_SubstituteReleaseAssetRequired
+  how_targets:
+  - Role_Maker
+  - How_ApiCollateralSubstitutePropose
+  channel: api
+  policy: any_how
+  invariant:
+    expect_status: 200
+- what_id: Rule_SubstituteNewAssetRequired
+  how_targets:
+  - Role_Maker
+  - How_ApiCollateralSubstitutePropose
+  channel: api
+  policy: any_how
+  invariant:
+    expect_status: 200
+- what_id: Rule_SubstituteAssetClassEnum
+  how_targets:
+  - Role_Maker
+  - How_ApiCollateralSubstitutePropose
+  channel: api
+  policy: any_how
+  invariant:
+    expect_status: 200
+- what_id: Rule_SubstituteCurrencyEnum
+  how_targets:
+  - Role_Maker
+  - How_ApiCollateralSubstitutePropose
+  channel: api
+  policy: any_how
+  invariant:
+    expect_status: 200
+- what_id: Rule_SubstituteMarketValueMin
+  how_targets:
+  - Role_Maker
+  - How_ApiCollateralSubstitutePropose
+  channel: api
+  policy: any_how
+  invariant:
+    expect_status: 200
+- what_id: Rule_SubstituteRatingEnum
+  how_targets:
+  - Role_Maker
+  - How_ApiCollateralSubstitutePropose
+  channel: api
+  policy: any_how
+  invariant:
+    expect_status: 200
+- what_id: Rule_SubstituteMaturityMin
+  how_targets:
+  - Role_Maker
+  - How_ApiCollateralSubstitutePropose
+  channel: api
+  policy: any_how
+  invariant:
+    expect_status: 200
+- what_id: Rule_SubstituteAuthActionEnum
+  how_targets:
+  - Role_Maker
+  - How_ApiCollateralSubstitutePropose
+  - How_ApiCollateralSubstituteAuthorize
+  channel: api
+  policy: any_how
+  invariant:
+    expect_status: 200
+- what_id: Rule_LimitAmendAuthActionRequired
+  how_targets:
+  - Role_Maker
+  - How_ApiLimitAmendPropose
+  - How_ApiLimitAmendAuthorize
+  channel: api
+  policy: any_how
+  invariant:
+    expect_status: 200
+- what_id: Rule_FreezeFacilityRequired
+  how_targets:
+  - Role_Checker
+  - How_ApiFacilityFreezeOnly
+  channel: api
+  policy: any_how
+  invariant:
+    expect_status: 200
+- what_id: Rule_UnfreezeFacilityRequired
+  how_targets:
+  - Role_Checker
+  - How_ApiFacilityUnfreezeOnly
+  channel: api
+  policy: any_how
+  invariant:
+    expect_status: 200
+- what_id: Rule_SubstituteAuthActionRequired
+  how_targets:
+  - Role_Maker
+  - How_ApiCollateralSubstitutePropose
+  - How_ApiCollateralSubstituteAuthorize
+  channel: api
+  policy: any_how
+  invariant:
+    expect_status: 200
+- what_id: Rule_CollateralRevalue404
+  how_targets:
+  - Role_Maker
+  - How_ApiCollateralRevalue404
+  channel: api
+  policy: any_how
+  invariant:
+    expect_status: 404
+- what_id: Rule_LimitAmendAuthorize409
+  how_targets:
+  - Role_Checker
+  - How_ApiLimitAmendAuthorize409
+  channel: api
+  policy: any_how
+  invariant:
+    expect_status: 409
+- what_id: Rule_CollateralSubstituteAuthorize409
+  how_targets:
+  - Role_Checker
+  - How_ApiCollateralSubstituteAuthorize409
+  channel: api
+  policy: any_how
+  invariant:
+    expect_status: 409
+- what_id: Rule_LegacyMaxLtv
+  how_targets:
+  - How_ApiBianFacilityOnboard
+  channel: api
+  when_id: Epoch_Legacy2019
+  invariant:
+    expect_status: 200
+  inputs:
+    application_id: APP-LEGACY-19
+    requested_amount: 100000
+    max_ltv_covenant: 0.85
+- what_id: Rule_TargetMaxLtv
+  how_targets:
+  - How_ApiBianFacilityOnboard
+  channel: api
+  when_id: Cutover_2026
+  invariant:
+    expect_status: 200
+  inputs:
+    application_id: APP-TARGET-26
+    requested_amount: 100000
+    max_ltv_covenant: 0.75
+    esg_score: 75
+- what_id: Rule_BureauLegacyTaxOptional
+  how_targets:
+  - How_ApiBureauCheck
+  channel: api
+  when_id: Epoch_Legacy2019
+  invariant:
+    expect_status: 202
+  inputs:
+    application_id: APP-BUREAU-19
+    requested_amount: 5000.0
+- what_id: Rule_BureauTargetTaxRequired
+  how_targets:
+  - How_ApiBureauCheck
+  channel: api
+  when_id: Cutover_2026
+  invariant:
+    expect_status: 202
+  inputs:
+    application_id: APP-BUREAU-26
+    requested_amount: 50000.0
+    tax_id: 94-1234567
+    esg_score: 75
+- what_id: Rule_BureauAsyncLegacy2019
+  how_targets:
+  - How_ApiBureauCheck
+  - How_AsyncBureauStatus
+  - How_ApiBureauStatus
+  channel: api
+  when_id: Epoch_Legacy2019
+  invariant:
+    expect_status: 200
+  inputs:
+    application_id: APP-BUREAU-19
+    requested_amount: 5000.0
+- what_id: Rule_BureauAsyncTarget2026
+  how_targets:
+  - How_ApiBureauCheck
+  - How_AsyncBureauStatus
+  - How_ApiBureauStatus
+  channel: api
+  when_id: Cutover_2026
+  invariant:
+    expect_status: 200
+  inputs:
+    application_id: APP-BUREAU-26
+    requested_amount: 50000.0
+    tax_id: 94-1234567
+    esg_score: 75
+- what_id: Rule_UiCollateralLegacy2019
+  how_targets:
+  - How_UiCollateralPropose
+  channel: ui
+  when_id: Epoch_Legacy2019
+  invariant:
+    expect_text: Awaiting Checker Authorization
+  inputs:
+    asset_id: UST-10Y-19
+    asset_class: SOVEREIGN_BOND
+    market_value: 1000000
+- what_id: Rule_UiCollateralTarget2026
+  how_targets:
+  - How_UiCollateralPropose
+  channel: ui
+  when_id: Cutover_2026
+  invariant:
+    expect_text: Awaiting Checker Authorization
+  inputs:
+    asset_id: UST-10Y-26
+    asset_class: SOVEREIGN_BOND
+    market_value: 1000000
+    esg_score: '75'
+- what_id: Rule_EsgScoreCutover2026
+  how_targets:
+  - How_ApiBianFacilityOnboard
+  channel: api
+  when_id: Cutover_2026
+  invariant:
+    expect_status: 200
+  inputs:
+    application_id: APP-ESG-OK-26
+    requested_amount: 100000
+    max_ltv_covenant: 0.75
+    esg_score: 75
+- what_id: Rule_EsgScoreCutover2026
+  how_targets:
+  - How_ApiBureauCheck
+  channel: api
+  when_id: Cutover_2026
+  invariant:
+    expect_status: 202
+  inputs:
+    application_id: APP-BUREAU-ESG-OK-26
+    requested_amount: 50000.0
+    tax_id: 94-1234567
+    esg_score: 75
+- what_id: Req_BatchSweepLegacy2019
+  how_targets:
+  - How_ApiDrawdown
+  - How_ApiShock
+  - How_BatchCovenantSweep
+  - How_ApiStateAfterSweep
+  channel: api
+  when_id: Epoch_Legacy2019
+  invariant:
+    expect_status: 200
+    assert_payload:
+      batch_sweep.covenant_breaches: 0
+      batch_sweep.max_ltv_threshold: '0.90'
+- what_id: Req_BatchSweepCutover2026
+  how_targets:
+  - How_ApiDrawdown
+  - How_ApiShock
+  - How_BatchCovenantSweep
+  - How_ApiStateAfterSweep
+  channel: api
+  when_id: Cutover_2026
+  invariant:
+    expect_status: 200
+    assert_payload:
+      batch_sweep.covenant_breaches: 1
+      batch_sweep.max_ltv_threshold: '0.80'
+- what_id: Req_HeadroomLegacy2019Clean
+  how_targets:
+  - How_ApiProductFeedIngest
+  - How_BatchCollateralReval
+  - How_BatchHeadroomCalc
+  - How_ApiHeadroomFailures
+  channel: api
+  when_id: Epoch_Legacy2019
+  invariant:
+    expect_status: 200
+    assert_payload:
+      headroom_breaches: 0
+      quarantined_count: 0
+      core_data_clean: true
+- what_id: Req_HeadroomCutover2026Breach
+  how_targets:
+  - How_ApiProductFeedIngest
+  - How_BatchCollateralReval
+  - How_BatchHeadroomCalc
+  - How_ApiHeadroomFailures
+  channel: api
+  when_id: Cutover_2026
+  invariant:
+    expect_status: 200
+    assert_payload:
+      headroom_breaches: 1
+      quarantined_count: 0
+      core_data_clean: true
+- what_id: Req_HeadroomQuarantineAndUiAlert
+  how_targets:
+  - How_ApiProductFeedMixed
+  - How_BatchCollateralReval
+  - How_BatchHeadroomCalc
+  - How_CockpitHeadroomAlert
+  channel: hybrid
+  when_id: Cutover_2026
+  invariant:
+    expect_text: HEADROOM_BREACH
+- what_id: Req_BatchInfraFailDependencyGate
+  how_targets:
+  - How_ApiProductFeedInfraFail
+  - How_ApiBatchCollateralRevalFail
+  - How_ApiBatchHeadroomCalcBlocked
+  - How_ApiHeadroomFailures
+  channel: api
+  invariant:
+    expect_status: 200
+    assert_payload:
+      reval_status: FAILED
+      headroom_calc_status: BLOCKED_DEPENDENCY
+      core_data_clean: true
+      audit_log_count: $number

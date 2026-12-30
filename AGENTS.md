@@ -13,11 +13,18 @@
 ## Repository Map
 - `src/symphony_svts/` — Core engine (`graph.py`, `solver.py`, `dual_graph.py`, `schema.py`, `behavior.py`, `codegen.py`, `plugin.py`, `runtime.py`)
 - `src/symphony_svts/temporal/` — `G_when` temporal slicing & epoch diffing (`when_graph.py`, `diff.py`)
+- `src/symphony_svts/profiles/` — Default composable starter profiles (`how_profiles.py`, `when_profiles.py`, `code_how_profiles.py`, `init_app.py`)
+- `src/symphony_svts/advisors/` — Zero-runtime-coupling design-time advisors (`__init__.py`, `ux_ifml.py`, `finance.py`) via `symphony_svts.design`
+- `src/symphony_svts/fixtures/` — Opt-in runtime fixture manager (`FixtureManager` topo setup + LIFO teardown), context loader, and `LocalStubServer`
+- `src/symphony_svts/verify/` — Fail-closed executed-evidence verification (`__init__.py`), progressive SDLC depth (`depth.py`), and lazy CLI extensions (`cli_ext.py`)
 - `src/symphony_svts/tooling/` — CLI & developer tools (`cli.py`, `scaffold.py`, `lint.py`, `report.py`, `drift.py`)
 - `src/symphony_svts/reverse/` — AST reverse-engineering & `CodeHow` bridge (`indexer.py`, `extractors.py`, `emitter.py`, `bridge.py`, `unit_codegen.py`)
-- `src/symphony_svts/finance/` — Isolated domain extension subpackage (registered via `symphony_svts.domains` entry points / `TypeRegistry`; never imported by Core or Tooling)
-- `examples/property_search/` — Decoupled Tri-Graph sample (`how.yaml`, `what.yaml`, `when.yaml`) consuming the `karaka-kg` property domain
-- `examples/commercial_lending/` — Decoupled Commercial Lending Dual-Graph sample (`how.yaml` + `what.yaml`, `1.0` coverage & RBAC)
+- `src/symphony_svts/finance/` — Isolated opt-in domain extension subpackage (`symphony_svts.domains`, never auto-loaded or imported by Core/Tooling)
+- `standards/profiles/` — Built-in declarative starter profile catalogs (`how.yaml`, `when.yaml`, `code_how.yaml`)
+- `examples/lal_kitab_plugin/` & `examples/property_search_plugin/` — Decoupled app-specific design-time advisor plugins (moved out of core)
+- `examples/property_search/` — Decoupled Tri-Graph sample (`how.yaml`, `what.yaml`, `when.yaml`, `code_how.yaml`) consuming the `karaka-kg` property domain
+- `examples/lal_kitab/` — Live Tri-Graph + `CodeHow` sample targeting sibling `lal-kitab-v4` app
+- `examples/commercial_lending/` — Decoupled Commercial Lending Tri-Graph sample (`how.yaml` + `what.yaml` + `when.yaml` + `code_how.yaml`, `1.0` coverage & RBAC)
 - `examples/commercial_lending_fullstack_spec.yaml` — Legacy monolithic lending spec (referenced by `tests/test_architecture.py`)
 - `.github/workflows/ci.yml` — Automated CI enforcing `lint`, `1.0` coverage, `generate`, and architecture suites
 - `shopping_app/` & `lending_app/` — Zero-dependency Python HTTP sample apps
@@ -27,9 +34,13 @@
 ## Standard Agent Workflow
 1. **Scaffold initial graphs deterministically:**
    ```bash
+   .venv/bin/python -m symphony_svts.tooling.cli init-app <openapi.json> --repo-root <repo> --out <spec_dir> --domain <Name>
    .venv/bin/python -m symphony_svts.tooling.cli scaffold <openapi.json> --out how.yaml
    .venv/bin/python -m symphony_svts.tooling.cli scaffold-what how.yaml --out what.yaml
    ```
+   - Domain plugins are **strictly opt-in** per spec via `plugins:` (core `WHAT_TYPES` contains only `CORE_WHAT_TYPES`; finance types live in `symphony_svts.finance`).
+   - Design-time advisors (`design-guide`, `design-check`) use `symphony_svts.design` entry points and `params.design.<plugin>_bindings`.
+   - Additional CLI commands: `generate-arch-tests`, `verify --evidence <trace.jsonl> --fail-on-unverified`, `depth-check` / `--depth L1|L2|L3` on `lint` and `coverage`.
 2. **Keep `What` and `How` strictly separated:**
    - `how.yaml`: only `HOW_TYPES` (`Role`, `ScreenState`, `ViewState`, `ApiEndpointState`, `Endpoint`, `ExternalService`, etc.). Keep `How` purely structural—do **not** embed `assert_payload`, `expect_text`, or `expect_alert` on `how*.yaml` nodes (enforced by `lint`). Use `aria_snapshot` headings for UI observability and parameterize inputs via `What` `bindings[].inputs` rather than duplicating `How` nodes.
    - `what.yaml`: only `WHAT_TYPES` (`Requirement`, `Rule`, `ConvergenceGate`, etc.) + `bindings` (housing `inputs` and `invariant` business assertions).
@@ -51,7 +62,7 @@
    ```bash
    .venv/bin/pytest tests/test_architecture.py tests/test_finance_architecture.py tests/test_dual_graph_optimization.py tests/test_framework_refinements.py -q
    ```
-   Note: `test_lean_glue_code_budget` enforces strict LOC limits: `< 1380` on `src/symphony_svts/*.py`, `< 560` on `tooling/`, `< 680` on `reverse/`, `< 985` on `finance/`, and `< 220` on `temporal/`.
+   Note: `test_lean_glue_code_budget` enforces strict LOC limits: `< 1380` on `src/symphony_svts/*.py`, `< 560` on `tooling/`, `< 680` on `reverse/`, `< 985` on `finance/`, `< 220` on `temporal/`, `< 420` on `profiles/`, `< 320` on `advisors/`, `< 300` on `verify/`, and `< 220` on `fixtures/`.
 
 ## Architecture Terminology
 - **SVTS Tri-Graph (`What` ↔ `TestHow`/`CodeHow` ↔ `When`):** Deterministic test-synthesis graph (`G_what` requirements/rules, `G_how` UI/API/Code mechanics, `G_when` temporal epochs). Note: `docs/Evolve-on-Graph (EoG)...md` describes an upstream LLM-guided `G_macro ↔ G_micro` knowledge-graph research architecture, which is separate from the zero-LLM deterministic SVTS engine.

@@ -20,7 +20,7 @@ jobs:
       - name: Lint and enforce 100% dual-graph coverage
         run: |
           python -m symphony_svts.tooling.cli lint examples/commercial_lending --strict-completeness
-          python -m symphony_svts.tooling.cli lint examples/lal_kitab
+          python -m symphony_svts.tooling.cli lint examples/lal_kitab --strict-completeness
           python -m symphony_svts.tooling.cli coverage examples/commercial_lending --openapi examples/commercial_lending/openapi.json --fail-on-gap > /tmp/lending_cov.json
           python -c "
           import json
@@ -28,6 +28,13 @@ jobs:
           for k in ('binding_satisfaction', 'how_node_coverage', 'how_edge_coverage', 'rbac_matrix_coverage', 'auth_matrix_coverage', 'state_matrix_coverage', 'ui_depth_coverage', 'api_contract_depth_coverage'):
               assert cov[k] == 1.0, f'examples/commercial_lending: {k}={cov[k]}'
           "
+      - name: Verify core plugin purity
+        run: |
+          ! grep -rn "symphony_svts.lal_kitab" src/ pyproject.toml
+      - name: Advisory L2 progressive depth check
+        continue-on-error: true
+        run: |
+          python -m symphony_svts.tooling.cli depth-check examples/lal_kitab --depth L2
       - name: Generate spec-driven tests
         run: |
           python -m symphony_svts.tooling.cli generate examples/commercial_lending --out build/generated_lending
