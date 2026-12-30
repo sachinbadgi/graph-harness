@@ -1,0 +1,24 @@
+version: "1.0"
+profiles:
+  python_clean_domain_service:
+    forbid_imports:
+      - fastapi
+      - flask
+      - django
+      - sqlalchemy
+      - requests
+      - httpx
+      - playwright
+  python_transport_guard:
+    forbid_imports:
+      - sqlite3
+      - psycopg2
+      - sqlalchemy
+  spring_financial_service:
+    forbid_float_money: true
+  spring_immutable_audit_service:
+    forbid_calls:
+      - "delete("
+      - "deleteById("
+      - "deleteAll("
+      - "update("

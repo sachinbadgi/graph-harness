@@ -1,0 +1,17 @@
+domain: "PropertySearchCodeHow"
+layer: code_how
+nodes:
+  - id: Frontend_PropertySearch
+    type: FrontendLayerGraph
+    root: "property_search_app/frontend"
+    layers: ["api", "components", "pages"]
+    forbid_raw_fetch_in: ["pages", "components"]
+    isolate_features: true
+
+  - id: Backend_PropertySearchServices
+    type: ServiceModule
+    profile: python_clean_domain_service
+    root: "property_search_app/backend/services"
+    owns_schemas: ["parcels"]
+    published_contracts: ["property_search_api_v1"]
+edges: []

@@ -83,7 +83,7 @@ def expand_how_profiles(spec: DomainSpec, profiles: Optional[Dict[str, Dict[str,
     new_nodes = []
     for raw in spec.nodes:
         pname = raw.get("profile")
-        if not pname:
+        if not pname or raw.get("type") in ("ServiceModule", "FrontendLayerGraph", "ArchModule", "TechStackGuard", "DesignPatternCheck", "StructuralBudget"):
             new_nodes.append(raw)
             continue
         if pname not in catalog:
