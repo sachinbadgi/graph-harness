@@ -191,6 +191,39 @@ def test_temporal_subpackage_isolation():
     )
 
 
+def test_new_subpackages_layer_isolation():
+    """profiles/, advisors/, verify/, and fixtures/ stay isolated from sample apps, LLMs, and each other's forbidden layers."""
+    src_dir = Path(symphony_svts.__file__).parent
+    if (src_dir / "profiles").exists():
+        (
+            archrule("profiles_isolation")
+            .match("symphony_svts.profiles", "symphony_svts.profiles.*")
+            .should_not_import("symphony_svts.plugin", "symphony_svts.runtime", "symphony_svts.finance*", "playwright.*", "pytest.*", "lending_app.*", "shopping_app.*")
+            .check("symphony_svts")
+        )
+    if (src_dir / "advisors").exists():
+        (
+            archrule("advisors_zero_runtime_coupling")
+            .match("symphony_svts.advisors", "symphony_svts.advisors.*")
+            .should_not_import("symphony_svts.behavior", "symphony_svts.codegen", "symphony_svts.plugin", "symphony_svts.runtime", "playwright.*", "pytest.*")
+            .check("symphony_svts")
+        )
+    if (src_dir / "verify").exists():
+        (
+            archrule("verify_isolation")
+            .match("symphony_svts.verify", "symphony_svts.verify.*")
+            .should_not_import("symphony_svts.plugin", "symphony_svts.finance*", "playwright.*", "lending_app.*", "shopping_app.*")
+            .check("symphony_svts")
+        )
+    if (src_dir / "fixtures").exists():
+        (
+            archrule("fixtures_isolation")
+            .match("symphony_svts.fixtures", "symphony_svts.fixtures.*")
+            .should_not_import("symphony_svts.finance*", "symphony_svts.tooling.*", "lending_app.*", "shopping_app.*")
+            .check("symphony_svts")
+        )
+
+
 # ─────────────────────────────────────────────────────────────────────────────
 # 2. PURITY & NON-LLM INVARIANTS (Strict Zero-LLM Policy)
 # ─────────────────────────────────────────────────────────────────────────────
@@ -385,7 +418,7 @@ def test_lean_glue_code_budget():
         )
         assert tooling_lines < 560, f"Tooling budget exceeded! Expected < 560 LOC, found {tooling_lines}."
 
-    for sub, cap in (("ayurveda", 2100), ("reverse", 680), ("temporal", 220)):
+    for sub, cap in (("ayurveda", 2100), ("reverse", 680), ("temporal", 220), ("profiles", 420), ("advisors", 320), ("verify", 300), ("fixtures", 220)):
         if (src_dir / sub).exists():
             loc = sum(1 for p in (src_dir / sub).rglob("*.py") for l in p.read_text(encoding="utf-8").splitlines() if l.strip() and not l.strip().startswith("#"))
             assert loc < cap, f"{sub} budget exceeded! Expected < {cap} LOC, found {loc}."
