@@ -12,7 +12,7 @@ from symphony_svts.schema import BindingModel, DomainSpec, merge_specs
 from symphony_svts.solver import TopologyPattern, TopologySkeleton
 
 CORE_WHAT_TYPES: Set[str] = {"Requirement", "Rule", "BusinessEntity", "ConvergenceGate", "AlertBarrier"}
-WHAT_TYPES: Set[str] = CORE_WHAT_TYPES | {"ServiceDomain", "ContractState", "ControlRecord", "ContractEvent", "ReferenceData", "EligibilityRule"}
+WHAT_TYPES: Set[str] = set(CORE_WHAT_TYPES)
 API_TYPES: Set[str] = {"Endpoint", "ApiEndpointState"}
 UI_TYPES: Set[str] = {"ViewState", "ScreenState", "ModalState"}
 HOW_TYPES: Set[str] = {"AuthSessionState", "ExternalService", "Role", "BatchJobState", "AsyncQueueState"} | API_TYPES | UI_TYPES
@@ -37,18 +37,19 @@ class TypeRegistry:
 
 
 def load_plugins(refs: Iterable[str] = (), behavior_reg: Any = None, type_reg: Optional[TypeRegistry] = None, trusted_prefixes: Optional[Tuple[str, ...]] = None) -> Tuple[Any, TypeRegistry]:
-    """Loads domain/app plugins from entry_points('symphony_svts.domains') and 'mod:fn' refs."""
-    treg = type_reg or TypeRegistry()
-    for ep in entry_points(group="symphony_svts.domains"):
-        ep_mod = ep.value.split(":", 1)[0]
-        if trusted_prefixes is not None and not ep_mod.startswith(trusted_prefixes):
-            raise ValueError(f"Untrusted plugin entry point {ep_mod!r}; allowed prefixes: {trusted_prefixes}")
-        ep.load()(behavior_reg, treg)
-    for ref in refs:
-        mod, fn = ref.split(":", 1)
-        if trusted_prefixes is not None and not mod.startswith(trusted_prefixes):
-            raise ValueError(f"Untrusted plugin module {mod!r}; allowed prefixes: {trusted_prefixes}")
-        getattr(import_module(mod), fn)(behavior_reg, treg)
+    """Loads opted-in plugins from entry_points('symphony_svts.domains') or 'mod:fn' refs."""
+    treg, req = type_reg or TypeRegistry(), list(refs)
+    if not req: return behavior_reg, treg
+    eps = {ep.name: ep for ep in entry_points(group="symphony_svts.domains")}
+    for ref in req:
+        if ":" in ref:
+            mod, fn = ref.split(":", 1)
+            if trusted_prefixes is not None and not mod.startswith(trusted_prefixes): raise ValueError(f"Untrusted plugin module {mod!r}; allowed prefixes: {trusted_prefixes}")
+            getattr(import_module(mod), fn)(behavior_reg, treg)
+        elif (ep := eps.get(ref)) is not None:
+            ep_mod = ep.value.split(":", 1)[0]
+            if trusted_prefixes is not None and not ep_mod.startswith(trusted_prefixes): raise ValueError(f"Untrusted plugin entry point {ep_mod!r}; allowed prefixes: {trusted_prefixes}")
+            ep.load()(behavior_reg, treg)
     return behavior_reg, treg
 
 

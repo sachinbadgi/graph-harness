@@ -83,9 +83,10 @@ def test_standards_boundary_matrix_invariants():
 
 def test_build_dual_kg_preserves_financial_what_node_types():
     """build_dual_kg must preserve ControlRecord, ContractEvent, ReferenceData, and EligibilityRule in G_what."""
-    from symphony_svts.dual_graph import build_dual_kg
+    from symphony_svts.dual_graph import build_dual_kg, load_plugins
     from symphony_svts.schema import DomainSpec
 
+    _, treg = load_plugins(("finance",))
     spec = DomainSpec(
         domain="finance_what_types",
         nodes=[
@@ -96,7 +97,7 @@ def test_build_dual_kg_preserves_financial_what_node_types():
         ],
         edges=[],
     )
-    g_what, g_how = build_dual_kg(spec)
+    g_what, g_how = build_dual_kg(spec, types=treg)
     assert set(g_what.nodes) == {"CR1", "CE1", "RD1", "ER1"}
     assert set(g_how.nodes) == set()
 

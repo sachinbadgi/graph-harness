@@ -60,7 +60,10 @@ def test_unbound_what_detection_and_contract_state(tmp_path):
         edges=[],
         bindings=[BindingModel(what_id="Contract_A", how_targets=["How_Api"], channel="api")],
     )
-    g_what, _ = build_dual_kg(spec)
+    from symphony_svts.dual_graph import load_plugins
+
+    _, treg = load_plugins(("finance",))
+    g_what, _ = build_dual_kg(spec, types=treg)
     assert "Contract_A" in g_what
     assert find_unbound_whats(g_what, spec.bindings) == ["Req_Unbound"]
 
@@ -480,10 +483,11 @@ def test_batch_openapi_drift_non_mutating_minimizer_and_template_parametrize(mon
     ast.parse(code)
     assert "@pytest.mark.parametrize(\"case_meta\"" in code and "case_meta['as_of']" in code and "case_meta)" in code
 
-    # 4. entry_points gating rejects untrusted domain plugins
-    monkeypatch.setattr(dual_graph, "entry_points", lambda group: [SimpleNamespace(value="evil_pkg:reg")])
+    # 4. entry_points gating rejects untrusted opted-in domain plugins (and skips unselected ones)
+    monkeypatch.setattr(dual_graph, "entry_points", lambda group: [SimpleNamespace(name="evil", value="evil_pkg:reg")])
+    assert dual_graph.load_plugins((), trusted_prefixes=("symphony_svts.",))[1].spec_hooks == []
     with pytest.raises(ValueError, match="Untrusted plugin entry point"):
-        dual_graph.load_plugins((), trusted_prefixes=("symphony_svts.",))
+        dual_graph.load_plugins(("evil",), trusted_prefixes=("symphony_svts.",))
 
 
 

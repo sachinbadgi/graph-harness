@@ -184,9 +184,9 @@ def build_step_ir(skeleton: TopologySkeleton, ctx: Optional[RenderContext] = Non
 
 
 def render_skeleton_test(skeleton: TopologySkeleton, reset_endpoint: Optional[str] = None, count: int = 1, expect_ok: bool = True, roles: Optional[Dict[str, Any]] = None, base_url: Optional[str] = None, case_vars: Optional[Dict[str, Any]] = None, registry: Optional[BehaviorRegistry] = None, parametrize_cases: Optional[List[Dict[str, Any]]] = None) -> str:
-    local_stub = any(n.get("type") == "ExternalService" and n.get("local_stub") for n in skeleton.step_nodes)
+    local_stub = any(n.get("type") in ("ExternalService", "BatchJobState") and n.get("local_stub") for n in skeleton.step_nodes)
     needs_browser = any(n.get("type") in (UI_TYPES | {"AuthSessionState", "Role", "Endpoint"}) or (n.get("type") == "ExternalService" and not n.get("local_stub")) or (n.get("actor") and not (roles or {}).get(n["actor"], {}).get("storage_state")) for n in skeleton.step_nodes) or any(e.get("actor") and not (roles or {}).get(e["actor"], {}).get("storage_state") for e in skeleton.step_edges)
-    api_only = not needs_browser and any(n.get("type") in ("ApiEndpointState", "AsyncQueueState") or (n.get("type") == "ExternalService" and n.get("local_stub")) for n in skeleton.step_nodes)
+    api_only = not needs_browser and any(n.get("type") in ("ApiEndpointState", "AsyncQueueState") or (n.get("type") == "BatchJobState" and (n.get("endpoint") or n.get("execution"))) or (n.get("type") == "ExternalService" and n.get("local_stub")) for n in skeleton.step_nodes)
     has_capture = any("capture" in n or "capture_text" in n or re.search(r"\{[a-zA-Z_]\w*\}", " ".join(str(n.get(k, "")) for k in ("endpoint", "data", "fill", "within", "poll_endpoint"))) for n in skeleton.step_nodes)
     multi_role = len({n.get("actor") or n.get("role") or n["id"] for n in skeleton.step_nodes + skeleton.step_edges if n.get("type") == "Role" or n.get("actor")}) > 1 or any(r.get("storage_state") for r in (roles or {}).values())
     ctx = RenderContext(skeleton=skeleton, multi_role=multi_role, roles=roles or {}, request_client="api" if api_only else None, case_vars=case_vars or {}, parametrize=bool(parametrize_cases))

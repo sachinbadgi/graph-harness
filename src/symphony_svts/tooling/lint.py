@@ -46,7 +46,6 @@ def lint_spec_directory(directory: str, pattern: str = "**/*.yaml", strict_compl
     """Detects conflicting node definitions and matrix completeness gaps across modular story YAML files."""
     seen, sources, edges, bindings, lifecycles, errors, when_ids, has_what_file = {}, {}, [], [], [], [], set(), False
     treg, loaded_plugins = TypeRegistry(), set()
-    load_plugins((), type_reg=treg, trusted_prefixes=("symphony_svts.",))
     for path in sorted(Path(directory).glob(pattern)):
         raw = read_yaml(path)
         has_what_file = has_what_file or str(raw.get("layer") or "").lower() == "what" or path.stem.startswith("what")

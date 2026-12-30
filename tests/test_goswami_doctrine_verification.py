@@ -1,6 +1,13 @@
 """Deterministic unit tests for Goswami 1952 passage SHA-256 and scope-parity verification."""
 
-from symphony_svts.lal_kitab.goswami_corpus import (
+from pathlib import Path
+import sys
+
+_PLUGIN_SRC = str(Path(__file__).resolve().parents[1] / "examples" / "lal_kitab_plugin" / "src")
+if _PLUGIN_SRC not in sys.path:
+    sys.path.insert(0, _PLUGIN_SRC)
+
+from lal_kitab_plugin.goswami_corpus import (
     GoswamiCorpusIndex,
     GoswamiRuleCitation,
     compute_passage_sha256,
@@ -41,7 +48,7 @@ def test_verify_corpus_citations_catches_hash_missing_scope_and_tolerance() -> N
 
 
 def test_verify_corpus_citations_supports_span_and_ocr_aliases() -> None:
-    from symphony_svts.lal_kitab.goswami_corpus import OCR_PLANET_ALIASES, resolve_corpus_span
+    from lal_kitab_plugin.goswami_corpus import OCR_PLANET_ALIASES, resolve_corpus_span
 
     assert OCR_PLANET_ALIASES["saturn"] == ("satum",)
     assert OCR_PLANET_ALIASES["sun"] == ("snn",)

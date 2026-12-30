@@ -239,9 +239,21 @@ NODE_HANDLERS["ApiEndpointState"] = default_endpoint_handler
 
 @register_node_handler("BatchJobState")
 def default_batch_handler(node: Dict[str, Any], context: Dict[str, Any]) -> str:
-    cmd = node.get("command") or ["true"]
-    assert isinstance(cmd, list) and all(isinstance(x, str) for x in cmd), "BatchJobState command must be list[str]"
-    cv = context.get("case_vars") or {}
+    ex, cv = node.get("execution") or {}, context.get("case_vars") or {}
+    if node.get("endpoint") or ex:
+        p = context.get("actor", "page")
+        req = f"{p}.request" if p != "page" else (context.get("request_client") or "page.request")
+        method, ep, as_of = node.get("method", "post").lower(), node.get("endpoint", ""), cv.get("as_of")
+        hdr_kw = ", headers={'X-As-Of-Date': case_meta['as_of']}" if (as_of and context.get("parametrize")) else (f", headers={repr({'X-As-Of-Date': str(as_of)})}" if as_of else "")
+        lines = [f"_svts_batch_before = {req}.get({ex['before_snapshot']!r}).json()"] if ex.get("before_snapshot") else []
+        lines += [f"response = {req}.{method}({ep!r}{hdr_kw})", f"assert response.status == {node['expect_status']}" if node.get("expect_status") else "expect(response).to_be_ok()"]
+        if isinstance(ex.get("poll"), dict):
+            lines.append(default_async_queue_handler({"poll_endpoint": ex["poll"].get("endpoint", node.get("endpoint", "")), "expect_status_text": ex["poll"].get("expect_text", "completed"), "timeout_ms": ex["poll"].get("timeout_ms", 5000)}, context))
+        if ex.get("after_snapshot"): lines.append(f"_svts_batch_after = {req}.get({ex['after_snapshot']!r}).json()")
+        if node.get("local_stub"): lines += [f"svts_local_stub.assert_outbound({o.get('method', 'post')!r}, {o['path']!r}, min_calls={int(o.get('min_calls', 1))})" for o in ex.get("assert_outbound") or []]
+        return "\n".join(lines)
+    cmd = node.get("command")
+    assert isinstance(cmd, list) and cmd and all(isinstance(x, str) for x in cmd), "BatchJobState command must be non-empty list[str]"
     if cv.get("as_of") or cv.get("inputs"):
         extra = {**({"SVTS_AS_OF": str(cv["as_of"])} if cv.get("as_of") else {}), **({"SVTS_INPUTS": json.dumps(cv["inputs"])} if cv.get("inputs") else {})}
         return f"import os, subprocess\nsubprocess.run({repr(cmd)}, check=True, env={{**os.environ, **{repr(extra)}}})"

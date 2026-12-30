@@ -1,6 +1,5 @@
 domain: lal_kitab_v4
-plugins:
-- symphony_svts.lal_kitab:register_lal_kitab_plugin
+plugins: []
 params:
   lat_min: -90.0
   lat_max: 90.0

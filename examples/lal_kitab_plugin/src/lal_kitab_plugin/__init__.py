@@ -7,14 +7,14 @@ entry_points('symphony_svts.domains') with strictly scoped TypeRegistry hooks.
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
-from symphony_svts.lal_kitab.canonical_3tier_gate import (
+from lal_kitab_plugin.canonical_3tier_gate import (
     STANDARD_REGISTRY,
     Convergence3TierResult,
     LalKitabStandardDispatcher,
     evaluate_3tier_convergence,
     register_standard,
 )
-from symphony_svts.lal_kitab.goswami_corpus import (
+from lal_kitab_plugin.goswami_corpus import (
     GoswamiCorpusIndex,
     GoswamiRuleCitation,
     build_scaffold_nodes,
@@ -23,16 +23,16 @@ from symphony_svts.lal_kitab.goswami_corpus import (
     resolve_rules_db_path,
     validate_rule_ref,
 )
-from symphony_svts.lal_kitab.lalkitab_domains import (
+from lal_kitab_plugin.lalkitab_domains import (
     LalKitabServiceDomain,
     build_lalkitab_scenario_graph,
     load_lalkitab_service_domains,
 )
-from symphony_svts.lal_kitab.remedy_guardrails import (
+from lal_kitab_plugin.remedy_guardrails import (
     RemedyGuardrailResult,
     evaluate_remedy_proposal,
 )
-from symphony_svts.lal_kitab.varshphal_clock import (
+from lal_kitab_plugin.varshphal_clock import (
     CYCLE_35YR_SEQUENCE,
     LAMP_HOUSES,
     PAKKA_AAYU_AGES,
@@ -93,12 +93,50 @@ def register_lal_kitab_plugin(behavior_reg: Any, type_reg: Any) -> None:
     type_reg.scaffold_hooks.append(_scaffold)
 
 
+class LalKitabAdvisor:
+    """Authoring/PR-lint-time advisor with graceful offline fallback when corpus DB is absent."""
+
+    def guide(self, spec: Any) -> List[str]:
+        if not _is_lal_kitab_spec(spec):
+            return []
+        tips = ["lal_kitab: annotate DOCTRINE rules with verified 'rule_id' / 'source_ref' citations"]
+        if resolve_rules_db_path() is None:
+            tips.append("lal_kitab: enriched_rules.db unavailable offline; set LAL_KITAB_RULES_DB_PATH to verify citations")
+        return tips
+
+    def check(self, spec: Any, root: Optional[Path] = None) -> List[str]:
+        if not _is_lal_kitab_spec(spec):
+            return []
+        explicit = Path(root) / "enriched_rules.db" if root is not None and (Path(root) / "enriched_rules.db").is_file() else None
+        db_path = resolve_rules_db_path(explicit)
+        if db_path is None:
+            return []
+        corpus = load_goswami_corpus(db_path)
+        findings: List[str] = []
+        for node in getattr(spec, "nodes", ()):
+            if str(node.get("standard", "")).upper() != "LAL_KITAB":
+                continue
+            ref = node.get("rule_id") or node.get("source_rule_id")
+            if not ref:
+                continue
+            ok, reason = validate_rule_ref(str(ref), corpus)
+            if not ok:
+                findings.append(f"Node '{node.get('id')}' has invalid Lal Kitab rule_id '{ref}' ({reason})")
+        return findings
+
+
+def register_lal_kitab_advisor() -> LalKitabAdvisor:
+    """Entry-point factory for ``symphony_svts.design``."""
+    return LalKitabAdvisor()
+
+
 __all__ = [
     "CYCLE_35YR_SEQUENCE",
     "Convergence3TierResult",
     "GoswamiCorpusIndex",
     "GoswamiRuleCitation",
     "LAMP_HOUSES",
+    "LalKitabAdvisor",
     "LalKitabServiceDomain",
     "LalKitabStandardDispatcher",
     "PAKKA_AAYU_AGES",
@@ -115,6 +153,7 @@ __all__ = [
     "load_goswami_corpus",
     "load_lalkitab_service_domains",
     "maheena_sun_house",
+    "register_lal_kitab_advisor",
     "register_lal_kitab_plugin",
     "register_standard",
     "resolve_rules_db_path",

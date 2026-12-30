@@ -122,6 +122,7 @@ def register_finance_plugin(behavior_reg: Any, type_reg: Any) -> None:
             if n.get("type") == "Rule" and n.get("field") in defaults and not n.get("allowed"):
                 alw, inv = defaults[n["field"]]; n.setdefault("op", "in"); n["allowed"] = alw; n.setdefault("invalid", inv)
                 if n["field"] == "credit_rating" and "credit_rating" in cons: n.setdefault("min_rating", cons["credit_rating"].get("min_rating"))
+    type_reg.what_types.update({"ServiceDomain", "ContractState", "ControlRecord", "ContractEvent", "ReferenceData", "EligibilityRule"})
     type_reg.spec_hooks.append(_enrich)
     fibo_dir = Path(__file__).resolve().parents[3] / "standards" / "fibo"
     fibo_cache: Dict[str, Any] = {}

@@ -9,8 +9,13 @@ Mirrors tests/test_finance_architecture.py to enforce strict isolation for symph
 """
 
 import sqlite3
+import sys
 from pathlib import Path
 from pytest_archon import archrule
+
+_PLUGIN_SRC = str(Path(__file__).resolve().parents[1] / "examples" / "lal_kitab_plugin" / "src")
+if _PLUGIN_SRC not in sys.path:
+    sys.path.insert(0, _PLUGIN_SRC)
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -20,15 +25,15 @@ from pytest_archon import archrule
 def test_lal_kitab_adapters_layer_isolation():
     """Each Lal Kitab adapter module must stay strictly decoupled from the others."""
     modules = {
-        "goswami_corpus": "symphony_svts.lal_kitab.goswami_corpus",
-        "lalkitab_domains": "symphony_svts.lal_kitab.lalkitab_domains",
-        "varshphal_clock": "symphony_svts.lal_kitab.varshphal_clock",
-        "remedy_guardrails": "symphony_svts.lal_kitab.remedy_guardrails",
-        "canonical_3tier_gate": "symphony_svts.lal_kitab.canonical_3tier_gate",
+        "goswami_corpus": "lal_kitab_plugin.goswami_corpus",
+        "lalkitab_domains": "lal_kitab_plugin.lalkitab_domains",
+        "varshphal_clock": "lal_kitab_plugin.varshphal_clock",
+        "remedy_guardrails": "lal_kitab_plugin.remedy_guardrails",
+        "canonical_3tier_gate": "lal_kitab_plugin.canonical_3tier_gate",
     }
     for name, target in modules.items():
         others = [f"{mod}*" for other_name, mod in modules.items() if other_name != name]
-        archrule(f"lk_{name}_isolation").match(target).should_not_import(*others).check("symphony_svts")
+        archrule(f"lk_{name}_isolation").match(target).should_not_import(*others).check("lal_kitab_plugin")
 
 
 def test_core_does_not_import_lal_kitab_and_corpus_isolated_from_core_layers():
@@ -49,12 +54,12 @@ def test_core_does_not_import_lal_kitab_and_corpus_isolated_from_core_layers():
             "symphony_svts.temporal.*",
             "symphony_svts.finance.*",
         )
-        .should_not_import("symphony_svts.lal_kitab*")
+        .should_not_import("symphony_svts.lal_kitab*", "lal_kitab_plugin*")
         .check("symphony_svts")
     )
     (
         archrule("goswami_corpus_no_core_layer2_or_3")
-        .match("symphony_svts.lal_kitab.goswami_corpus")
+        .match("lal_kitab_plugin.goswami_corpus")
         .should_not_import(
             "symphony_svts.schema",
             "symphony_svts.dual_graph",
@@ -64,7 +69,7 @@ def test_core_does_not_import_lal_kitab_and_corpus_isolated_from_core_layers():
             "symphony_svts.tooling.*",
             "symphony_svts.finance.*",
         )
-        .check("symphony_svts")
+        .check("lal_kitab_plugin")
     )
 
 
@@ -140,7 +145,7 @@ def _make_sample_enriched_db(db_path: Path) -> Path:
 
 def test_goswami_corpus_enforces_approved_non_duplicate_and_citation_page(tmp_path: Path):
     """Only APPROVED, non-duplicate rules with valid source_page pass validate_rule_ref."""
-    from symphony_svts.lal_kitab.goswami_corpus import load_goswami_corpus, validate_rule_ref
+    from lal_kitab_plugin.goswami_corpus import load_goswami_corpus, validate_rule_ref
 
     idx = load_goswami_corpus(_make_sample_enriched_db(tmp_path / "enriched_rules.db"))
     assert "R_OK" in idx.approved_rules
@@ -161,7 +166,7 @@ def test_goswami_corpus_enforces_approved_non_duplicate_and_citation_page(tmp_pa
 
 def test_varshphal_clock_cycle_and_epoch_slicing():
     """Varshphal clock resolves Pakka Aayu, 35-year cycle ruler, Maheena/Din rotations, and G_when epochs."""
-    from symphony_svts.lal_kitab.varshphal_clock import (
+    from lal_kitab_plugin.varshphal_clock import (
         PAKKA_AAYU_AGES,
         build_g_when_epochs,
         cycle_35yr_ruler,
@@ -181,7 +186,7 @@ def test_varshphal_clock_cycle_and_epoch_slicing():
 
 def test_remedy_guardrails_badha_vetoes():
     """Remedy guardrail evaluator enforces Rashi Phal, 43-day daylight window, Dharmi Teva, and non-overlap."""
-    from symphony_svts.lal_kitab.remedy_guardrails import evaluate_remedy_proposal
+    from lal_kitab_plugin.remedy_guardrails import evaluate_remedy_proposal
 
     ok = evaluate_remedy_proposal(fate_type="RASHI_PHAL", duration_days=43, start_hour=9, end_hour=15, dharmi_teva=False, is_graha_shifting=False, is_gemstone_for_malefic=False, overlaps_active_remedy=False)
     assert ok.allowed is True and ok.vetoes == ()
@@ -193,13 +198,13 @@ def test_remedy_guardrails_badha_vetoes():
 
 def test_lalkitab_domains_and_canonical_3tier_gate():
     """Service domain catalog builds scenario graphs; 3-tier gate enforces natal promise + awakening/lamp."""
-    from symphony_svts.lal_kitab.canonical_3tier_gate import (
+    from lal_kitab_plugin.canonical_3tier_gate import (
         STANDARD_REGISTRY,
         evaluate_3tier_convergence,
         LalKitabStandardDispatcher,
         register_standard,
     )
-    from symphony_svts.lal_kitab.lalkitab_domains import build_lalkitab_scenario_graph, LalKitabServiceDomain
+    from lal_kitab_plugin.lalkitab_domains import build_lalkitab_scenario_graph, LalKitabServiceDomain
 
     graph = build_lalkitab_scenario_graph([LalKitabServiceDomain(domain_id="LK-SD-007", name="Aspect & Geometry")])
     assert "LK-SD-007" in graph["nodes"]
@@ -219,7 +224,7 @@ def test_lalkitab_domains_and_canonical_3tier_gate():
 def test_register_lal_kitab_plugin_is_strictly_scoped(tmp_path: Path, monkeypatch):
     """Plugin hooks must be strict no-ops for non-Lal-Kitab specs and validate LAL_KITAB nodes."""
     from symphony_svts.dual_graph import TypeRegistry
-    from symphony_svts.lal_kitab import register_lal_kitab_plugin
+    from lal_kitab_plugin import register_lal_kitab_advisor, register_lal_kitab_plugin
     from symphony_svts.schema import DomainSpec
 
     db = _make_sample_enriched_db(tmp_path / "enriched_rules.db")
@@ -242,6 +247,15 @@ def test_register_lal_kitab_plugin_is_strictly_scoped(tmp_path: Path, monkeypatc
     assert "epoch_cycle_1" in (lk_spec.temporal_baselines or {})
     assert treg.lint_hooks[0]({"id": "N_OK", "standard": "LAL_KITAB", "rule_id": "R_OK"}, Path("what.yaml")) is None
     assert treg.lint_hooks[0]({"id": "N_FLAG", "standard": "LAL_KITAB", "rule_id": "R_FLAG"}, Path("what.yaml")) is not None
+
+    advisor = register_lal_kitab_advisor()
+    assert advisor.check(other_spec) == []
+    assert advisor.check(lk_spec) == []
+    bad_lk = DomainSpec(domain="lal_kitab_v4", nodes=[{"id": "N_FLAG", "type": "Rule", "standard": "LAL_KITAB", "rule_id": "R_FLAG"}], edges=[])
+    assert any("R_FLAG" in msg for msg in advisor.check(bad_lk))
+    monkeypatch.delenv("LAL_KITAB_RULES_DB_PATH", raising=False)
+    assert advisor.check(bad_lk) == []
+    assert advisor.guide(lk_spec)
 
 
 def test_non_vacuous_oracle_depth_and_reference_dataset_metrics():

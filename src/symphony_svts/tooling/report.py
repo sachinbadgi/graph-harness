@@ -57,13 +57,13 @@ def detect_pattern_signals(spec: DomainSpec) -> Dict[str, List[str]]:
     return {k: sorted(set(v)) for k, v in sigs.items()}
 
 
-def collect_po_todos(spec: DomainSpec, spec_dir: Optional[str] = None) -> List[str]:
+def collect_po_todos(spec: DomainSpec, spec_dir: Optional[str] = None, type_reg: Optional[TypeRegistry] = None) -> List[str]:
     """Collects non-blocking Product Owner review TODOs from silent transitions, ARIA controls, and co-located standards."""
     todos: List[str] = []
     for u, v in verify_state_observability(spec.nodes, spec.edges)["silent_transitions"]:
         todos.append(f"[Observability] Silent transition {u} -> {v} has no observable_delta or invariant")
     todos.extend(_ui_depth_stats(spec)[2])
-    g_what, _ = build_dual_kg(spec)
+    g_what, _ = build_dual_kg(spec, types=type_reg)
     todos.extend(_completeness_todos(g_what, "What", spec.edges, spec.bindings, default_roles=("actor", "invariant")))
     g_code = build_code_how_kg(spec)
     todos.extend(_completeness_todos(g_code, "CodeHow", spec.edges, spec.bindings))
@@ -144,7 +144,7 @@ def compute_dual_coverage(spec: DomainSpec, skeletons: List[TopologySkeleton], o
         "state_matrix_coverage": len(lc_cov) / len(lc_pairs) if lc_pairs else 1.0, "state_gaps": sorted(lc_pairs - lc_cov), "sod_matrix_coverage": sod_ok / len(ap_skels) if (spec.sod_config and ap_skels) else 1.0,
         "boundary_coverage": b_cov / len(con_whats) if con_whats else 1.0, "resilience_coverage": ext_cov / len(ext_nodes) if ext_nodes else 1.0,
         "oracle_depth_coverage": len(od_ok) / len(api_200) if api_200 else 0.0, "oracle_depth_gaps": sorted({b.what_id for b in api_200 if b not in od_ok}), "reference_dataset_coverage": (len(ref_ids) - len(rd_gaps)) / len(ref_ids) if ref_ids else 1.0, "reference_dataset_gaps": rd_gaps,
-        "temporal_matrix_coverage": (len(tb) - len(t_gaps)) / len(tb) if tb else 1.0, "temporal_gaps": t_gaps, "todo_items": collect_po_todos(spec, spec_dir=spec_dir),
+        "temporal_matrix_coverage": (len(tb) - len(t_gaps)) / len(tb) if tb else 1.0, "temporal_gaps": t_gaps, "todo_items": collect_po_todos(spec, spec_dir=spec_dir, type_reg=treg),
     }
     if openapi is not None:
         sg = detect_schema_boundary_gaps(spec, openapi); tot = sg["total_contract_checks"]
