@@ -721,6 +721,14 @@ bindings:
       planets_in_houses.Sun: $number
       survival_hazard_curve.trajectory_points: 75
       id: $number
+      planets_in_houses.Moon: $exists
+      planets_in_houses.Mars: $exists
+      planets_in_houses.Mercury: $exists
+      planets_in_houses.Jupiter: $exists
+      planets_in_houses.Venus: $exists
+      planets_in_houses.Saturn: $exists
+      planets_in_houses.Rahu: $exists
+      planets_in_houses.Ketu: $exists
 - what_id: Req_GenerateBirthChart
   origin: ARCHITECTURE
   how_targets:
@@ -737,6 +745,14 @@ bindings:
       dob: '1985-05-15'
       planets_in_houses.Sun: $number
       survival_hazard_curve.trajectory_points: 75
+      planets_in_houses.Moon: $exists
+      planets_in_houses.Mars: $exists
+      planets_in_houses.Mercury: $exists
+      planets_in_houses.Jupiter: $exists
+      planets_in_houses.Venus: $exists
+      planets_in_houses.Saturn: $exists
+      planets_in_houses.Rahu: $exists
+      planets_in_houses.Ketu: $exists
 - what_id: Req_DomainTrajectories
   origin: ARCHITECTURE
   how_targets:
@@ -1446,13 +1462,20 @@ bindings:
   policy: all_variants
   invariant:
     expect_status: 200
-    expect_keys:
-    - summary
-    - previous_summary
-    - delta
-    - stats
-    - epochal
-    - sources
+    assert_payload:
+      summary.confusion_matrix.true_positives: $number
+      summary.confusion_matrix.false_positives: $number
+      summary.confusion_matrix.false_negatives: $number
+      summary.confusion_matrix.true_negatives: $number
+      summary.confusion_matrix.precision_pct: $number
+      summary.confusion_matrix.recall_pct: $number
+      summary.confusion_matrix.f1_score: $number
+      summary.domain_breakdown: $exists
+      sources: $exists
+      stats.overall_precision_ci_95: $exists
+      stats.aligned_precision_ci_95: $exists
+      stats.domains.career.naive_random_base_rate_pct: $number
+      delta.overall.delta_precision_pct: $number
 - what_id: Req_CodeSsotArchitecture
   origin: ARCHITECTURE
   how_targets:
@@ -2032,3 +2055,15 @@ bindings:
   inputs:
     seed: 7
     round_hr_only: true
+- what_id: Req_LocationLookupPost
+  how_targets:
+  - How_ApiSearchLocationPost
+  channel: api
+  policy: any_how
+  inputs:
+    place_name: XyZ_Unknown_City_999
+  invariant:
+    expect_status: 200
+    assert_payload:
+      locations.0.latitude: $number
+      locations.0.longitude: $number
