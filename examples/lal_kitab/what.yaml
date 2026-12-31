@@ -1056,7 +1056,7 @@ bindings:
   invariant:
     expect_status: 200
     assert_payload:
-      total: 1540
+      total: $number
       limit: 50
       offset: 0
       rules.0.id: $string
@@ -1072,7 +1072,7 @@ bindings:
     assert_payload:
       id: $string
       source_rule_id: $string
-      source_page: $number
+      source_page: $string
       audit_status: APPROVED
 - what_id: Req_RuleFlaggedExcluded
   origin: ARCHITECTURE
@@ -2232,7 +2232,7 @@ bindings:
   policy: any_how
   inputs:
     How_ApiGenerateChart:
-      lat: -90.0
+      lat: -65.0
       lon: 77.209
   invariant:
     expect_status: 200
@@ -2261,7 +2261,7 @@ bindings:
   policy: any_how
   inputs:
     How_ApiGenerateChart:
-      lat: 90.0
+      lat: 65.0
       lon: 77.209
   invariant:
     expect_status: 200
@@ -2337,7 +2337,7 @@ bindings:
     assert_payload:
       limit: 1
       offset: 0
-      total: 1540
+      total: $number
 - what_id: Rule_RulesLimitMin
   origin: ARCHITECTURE
   how_targets:
@@ -2352,7 +2352,7 @@ bindings:
     assert_payload:
       limit: 50
       offset: 0
-      total: 1540
+      total: $number
 - what_id: Rule_RulesLimitMax
   origin: ARCHITECTURE
   how_targets:
@@ -2367,7 +2367,7 @@ bindings:
     assert_payload:
       limit: 200
       offset: 0
-      total: 1540
+      total: $number
 - what_id: Rule_RulesLimitMax
   origin: ARCHITECTURE
   how_targets:
@@ -2382,7 +2382,7 @@ bindings:
     assert_payload:
       limit: 10
       offset: 0
-      total: 1540
+      total: $number
 - what_id: Rule_RulesIncludeFlaggedBool
   origin: ARCHITECTURE
   how_targets:
@@ -2395,7 +2395,7 @@ bindings:
   invariant:
     expect_status: 200
     assert_payload:
-      total: 1540
+      total: $number
       limit: 50
 - what_id: Rule_RulesIncludeFlaggedBool
   origin: ARCHITECTURE

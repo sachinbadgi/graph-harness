@@ -207,6 +207,19 @@ def test_readback_supports_post_delete_expect_status_and_assert_unchanged():
     assert "_svts_before" in pure_code and "assert _svts_after == _svts_before" in pure_code
     ast.parse(pure_code)
 
+    rb_4xx_templated = {
+        "id": "Api_Create",
+        "type": "ApiEndpointState",
+        "endpoint": "/items",
+        "method": "post",
+        "expect_status": 422,
+        "readback": {"endpoint": "/items/{item_id}", "rollback_on_4xx": True},
+    }
+    err_code = get_node_behavior(rb_4xx_templated)
+    assert "captured[" not in err_code
+    assert "page.request.get('/items').json()" in err_code
+    ast.parse(err_code)
+
 
 def test_default_endpoint_handler_expands_parameterized_inputs():
     node = {

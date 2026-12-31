@@ -106,9 +106,11 @@ def render_readback_lines(node: Dict[str, Any], req: str, data_val: Any, exp_sta
     ep_expr = _fmt_endpoint(ep)
     is_4xx = exp_status is not None and int(exp_status) >= 400
     if (is_4xx and rb.get("rollback_on_4xx")) or rb.get("assert_unchanged"):
+        rb_ep = re.sub(r"/\{[a-zA-Z_]\w*\}/?$", "", ep) if (is_4xx and re.search(r"\{[a-zA-Z_]\w*\}", ep)) else ep
+        rb_expr = _fmt_endpoint(rb_ep or ep)
         msg = "State mutated on 4xx response" if is_4xx else "State mutated unexpectedly"
-        return [f"_svts_before = {req}.get({ep_expr}).json()"], [
-            f"_svts_after = {req}.get({ep_expr}).json()",
+        return [f"_svts_before = {req}.get({rb_expr}).json()"], [
+            f"_svts_after = {req}.get({rb_expr}).json()",
             f"assert _svts_after == _svts_before, {msg!r}",
         ]
     post: list[str] = []
