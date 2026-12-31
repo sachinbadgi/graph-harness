@@ -1,5 +1,6 @@
 """Progressive SDLC depth audits (L1 onboarding, L2 data/readback, L3 rule vectors)."""
 
+from collections import Counter
 import json
 from typing import Dict, List, Set
 
@@ -8,6 +9,8 @@ from symphony_svts.schema import DomainSpec
 _VALID_DEPTHS = ("L1", "L2", "L3")
 _MUTATING_METHODS = frozenset({"post", "put", "patch", "delete"})
 _CONTENT_ORACLES = ("assert_payload", "expect_keys", "expect_text", "expect_alert")
+_UI_TYPES = frozenset({"ScreenState", "ViewState", "ModalState"})
+_UI_INTERACTIONS = ("form", "click", "click_link", "click_tab")
 
 
 def audit_depth(spec: DomainSpec, depth: str = "L1") -> List[str]:
@@ -44,6 +47,34 @@ def audit_depth(spec: DomainSpec, depth: str = "L1") -> List[str]:
                     f"L2: structural-only GET binding {binding.what_id!r} -> {get_targets} "
                     f"missing content oracle ({', '.join(_CONTENT_ORACLES)})"
                 )
+
+    ui_nodes = [
+        n for n in spec.nodes
+        if n.get("type") in _UI_TYPES and not n.get("deferred")
+    ]
+    snap_counts = Counter(
+        s for n in ui_nodes if (s := str(n.get("aria_snapshot") or "").strip())
+    )
+    route_counts = Counter(
+        r for n in ui_nodes if (r := str(n.get("route") or "").strip())
+    )
+    for node in ui_nodes:
+        nid = node["id"]
+        snap = str(node.get("aria_snapshot") or "").strip()
+        route = str(node.get("route") or "").strip()
+        if not snap or snap_counts[snap] >= 3:
+            findings.append(
+                f"L2: UI screen {nid!r} lacks unique aria_snapshot or interaction"
+            )
+        if (
+            route
+            and route_counts[route] >= 2
+            and not any(node.get(k) for k in _UI_INTERACTIONS)
+        ):
+            findings.append(
+                f"L2: UI screen {nid!r} is a generic duplicate screen on route {route!r} "
+                f"(no {'/'.join(_UI_INTERACTIONS)})"
+            )
 
     if depth == "L3":
         for node in spec.nodes:

@@ -21,7 +21,7 @@ nodes:
   type: ScreenState
   actor: NATIVE
   route: /app/
-  aria_snapshot: "- banner:\n  - text: /Lal Kitab v4 Engine/\n"
+  aria_snapshot: "- complementary:\n  - text: /Birth Details & Settings/\n"
   form:
     fields:
     - name: subject_name
@@ -39,23 +39,28 @@ nodes:
     - name: lon
       label: Longitude
       value: '77.2090'
+    submit_button: Calculate Lal Kitab Charts
   profile: ifml_worklist_screen
 - id: How_EnrichedChart
   type: ScreenState
   actor: NATIVE
   route: /app/
-  aria_snapshot: "- banner:\n  - text: /Lal Kitab v4 Engine/\n"
+  aria_snapshot: "- main:\n  - text: /Birth Chart \\(Janam Kundli\\)/\n"
+  click_tab:
+  - Chart Explorer
   profile: ifml_detail_tabs_screen
 - id: How_AspectNetwork
   type: ScreenState
   actor: ASTROLOGER
   route: /app/
-  aria_snapshot: "- banner:\n  - text: /Lal Kitab v4 Engine/\n"
+  aria_snapshot: "- main:\n  - text: /Life Areas & Future Trends Over Time/\n"
+  click:
+  - Career & Work
 - id: How_VarshphalView
   type: ScreenState
   actor: ASTROLOGER
   route: /app/
-  aria_snapshot: "- banner:\n  - text: /Lal Kitab v4 Engine/\n"
+  aria_snapshot: "- main:\n  - text: /Annual Varshphal Predictions/\n"
   profile: ifml_detail_tabs_screen
 - id: How_StateLedger
   type: ScreenState
@@ -66,23 +71,31 @@ nodes:
   type: ScreenState
   actor: NATIVE
   route: /app/
-  aria_snapshot: "- banner:\n  - text: /Lal Kitab v4 Engine/\n"
+  aria_snapshot: "- main:\n  - text: /Authentic Lal Kitab Remedies & Cautionary Rules/\n"
+  click:
+  - Active Upay (Actions)
 - id: How_ForensicReport
   type: ScreenState
   actor: NATIVE
   route: /app/
-  aria_snapshot: "- banner:\n  - text: /Lal Kitab v4 Engine/\n"
+  aria_snapshot: "- tabpanel \"Public Figures Benchmark\":\n  - heading \"Public Figures Benchmark — Confusion Matrix\"\n"
+  click_tab:
+  - Public Figures Benchmark
   profile: ifml_detail_tabs_screen
 - id: How_MonthlyDailyView
   type: ScreenState
   actor: ASTROLOGER
   route: /app/
-  aria_snapshot: "- banner:\n  - text: /Lal Kitab v4 Engine/\n"
+  aria_snapshot: "- main:\n  - text: /Monthly & Daily Precision Forecast/\n"
+  click:
+  - Month View (Sun)
 - id: How_MarriageTimingPanel
   type: ScreenState
   actor: NATIVE
   route: /app/
-  aria_snapshot: "- banner:\n  - text: /Lal Kitab v4 Engine/\n"
+  aria_snapshot: "- main:\n  - text: /Precision Marriage Timing Predictor/\n"
+  click:
+  - Re-calculate
 - id: How_RulesInspector
   type: ScreenState
   actor: ASTROLOGER

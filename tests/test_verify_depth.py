@@ -79,3 +79,53 @@ def test_audit_depth_on_lal_kitab_example():
     assert l1 == []
     assert len(l2) > 0
     assert len(l3) >= len(l2)
+    assert any("How_StateLedger" in g for g in l2)
+    assert any("How_RulesInspector" in g for g in l2)
+    assert any("How_LoginScreen" in g for g in l2)
+    for deep_id in (
+        "How_KundaliInput",
+        "How_EnrichedChart",
+        "How_AspectNetwork",
+        "How_RemedyPanel",
+        "How_ForensicReport",
+        "How_MonthlyDailyView",
+        "How_MarriageTimingPanel",
+    ):
+        assert not any(deep_id in g for g in l2), f"Unexpected L2 finding for {deep_id}: {l2}"
+
+
+def test_l2_flags_missing_and_duplicate_ui_screens():
+    spec = DomainSpec(
+        domain="UiDepthGaps",
+        nodes=[
+            {"id": "S_Missing", "type": "ScreenState", "route": "/solo"},
+            {"id": "S_Dup1", "type": "ScreenState", "route": "/app/", "aria_snapshot": "- banner: App", "click": ["A"]},
+            {"id": "S_Dup2", "type": "ViewState", "route": "/app/", "aria_snapshot": "- banner: App", "click_tab": ["B"]},
+            {"id": "S_Dup3", "type": "ModalState", "route": "/app/", "aria_snapshot": "- banner: App"},
+            {"id": "S_Deferred", "type": "ScreenState", "route": "/app/"},
+        ],
+        edges=[],
+    )
+    spec.nodes[-1]["deferred"] = True
+
+    l2 = audit_depth(spec, "L2")
+    assert any("L2: UI screen 'S_Missing' lacks unique aria_snapshot or interaction" == g for g in l2)
+    for dup_id in ("S_Dup1", "S_Dup2", "S_Dup3"):
+        assert any(f"L2: UI screen '{dup_id}' lacks unique aria_snapshot or interaction" == g for g in l2)
+    assert any("S_Dup3" in g and "generic duplicate screen" in g for g in l2)
+    assert not any("S_Dup1" in g and "generic duplicate screen" in g for g in l2)
+    assert not any("S_Dup2" in g and "generic duplicate screen" in g for g in l2)
+    assert not any("S_Deferred" in g for g in l2)
+
+
+def test_l2_passes_unique_interactive_ui_screens():
+    spec = DomainSpec(
+        domain="UiDepthClean",
+        nodes=[
+            {"id": "S_Form", "type": "ScreenState", "route": "/app/", "aria_snapshot": "- main: Form", "form": {"fields": []}},
+            {"id": "S_Tab", "type": "ViewState", "route": "/app/", "aria_snapshot": "- tabpanel: Tab", "click_tab": ["Tab"]},
+            {"id": "S_Solo", "type": "ModalState", "route": "/help", "aria_snapshot": "- dialog: Help"},
+        ],
+        edges=[],
+    )
+    assert audit_depth(spec, "L2") == []
