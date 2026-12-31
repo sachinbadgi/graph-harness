@@ -189,8 +189,42 @@ nodes:
   - id: Pat_BenchmarkExactVarshphalAge
     type: DesignPatternCheck
     file: lalkitab/rules/empirical_benchmark_engine.py
+    verification_kind: benchmark
+    evidence_schema: ["true_positives", "false_positives", "false_negatives", "true_negatives", "mean_timing_error_years"]
     expected_roles: ["required_refs"]
     required_refs: ["def compute_exact_varshphal_age", "def is_placeholder_event_date", "def is_junk_biographical_event"]
+
+  - id: Pat_BenchmarkCohortRunner
+    type: DesignPatternCheck
+    file: scripts/run_full_public_figures_confusion_benchmark.py
+    verification_kind: benchmark
+    evidence_schema: ["total_figures_evaluated", "total_historical_events", "confusion_matrix", "domain_aligned_scorecard"]
+    expected_roles: ["required_refs"]
+    required_refs: ["def select_benchmark_cohort", "def run_full_benchmark", "def _rotate_summary_snapshot"]
+
+  - id: Pat_AblationFuzzer
+    type: DesignPatternCheck
+    file: scripts/run_ablation_fuzzer.py
+    verification_kind: fuzzer
+    evidence_schema: ["seed", "p_values", "benjamini_hochberg", "stage1_results"]
+    expected_roles: ["required_refs"]
+    required_refs: ["def run_fuzzer", "def benjamini_hochberg", "def build_stage1_configs", "def build_stage2_combos"]
+
+  - id: Pat_Staged3DomainFuzzer
+    type: DesignPatternCheck
+    file: scripts/run_staged_3domain_fuzzer.py
+    verification_kind: fuzzer
+    evidence_schema: ["seed", "perms", "frozen_rule_mask"]
+    expected_roles: ["required_refs"]
+    required_refs: ["def run_cohort", "def _eval_bool_matrix", "def _train_frozen_rule_mask"]
+
+  - id: Pat_VarshphalDomainFuzzer
+    type: DesignPatternCheck
+    file: scripts/run_varshphal_domain_fuzzer.py
+    verification_kind: fuzzer
+    evidence_schema: ["seed", "perms", "signals"]
+    expected_roles: ["required_refs"]
+    required_refs: ["def build_or_load_vp_cache", "def _evaluate_binary_signal", "def _evaluate_score_quantile"]
 
   - id: Pat_LifelineMilestonesEngine
     type: DesignPatternCheck
@@ -214,3 +248,7 @@ edges:
   - {source: Arch_Api_Server, target: Arch_Core_PredictionRunner, relation: IMPORTS}
   - {source: Arch_Api_Server, target: Arch_Api_CatalogStore, relation: IMPORTS}
   - {source: Arch_Api_Server, target: Arch_Api_RequestModels, relation: IMPORTS}
+  - {source: Pat_BenchmarkCohortRunner, target: Pat_BenchmarkExactVarshphalAge, relation: VERIFIES}
+  - {source: Pat_AblationFuzzer, target: Arch_Rules_RulesEngine, relation: VERIFIES}
+  - {source: Pat_Staged3DomainFuzzer, target: Arch_Rules_RulesEngine, relation: VERIFIES}
+  - {source: Pat_VarshphalDomainFuzzer, target: Arch_Rules_RulesEngine, relation: VERIFIES}

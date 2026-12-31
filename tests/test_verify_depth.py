@@ -119,6 +119,37 @@ def test_l2_flags_missing_and_duplicate_ui_screens():
     assert not any("S_Deferred" in g for g in l2)
 
 
+def test_l3_flags_benchmark_and_fuzzer_nodes_without_multi_vector_contracts():
+    from symphony_svts.schema import BindingModel
+    bad = DomainSpec(
+        domain="BenchFuzz",
+        nodes=[
+            {"id": "Req_Bench", "type": "Requirement"},
+            {"id": "Bench_Cohort", "type": "DesignPatternCheck", "verification_kind": "benchmark"},
+            {"id": "Fuzz_Engine", "type": "DesignPatternCheck", "verification_kind": "fuzzer", "evidence_schema": ["seed", "p_value"]},
+        ],
+        edges=[],
+        bindings=[
+            BindingModel(what_id="Req_Bench", how_targets=["Fuzz_Engine"], channel="code", inputs={"seed": 42}),
+        ],
+    )
+    errs = audit_depth(bad, "L3")
+    assert any("benchmark node 'Bench_Cohort' missing structured" in e for e in errs)
+    assert any("fuzzer node 'Fuzz_Engine' has 1 distinct verification vector" in e for e in errs)
+
+    good = bad.model_copy(update={
+        "nodes": [
+            {"id": "Req_Bench", "type": "Requirement"},
+            {"id": "Bench_Cohort", "type": "DesignPatternCheck", "verification_kind": "benchmark", "evidence_schema": ["tp", "fp", "fn", "tn"]},
+        ],
+        "bindings": [
+            BindingModel(what_id="Req_Bench", how_targets=["Bench_Cohort"], channel="code", inputs={"rodden": "AA"}),
+            BindingModel(what_id="Req_Bench", how_targets=["Bench_Cohort"], channel="code", inputs={"rodden": "A"}),
+        ],
+    })
+    assert audit_depth(good, "L3") == []
+
+
 def test_l2_passes_unique_interactive_ui_screens():
     spec = DomainSpec(
         domain="UiDepthClean",

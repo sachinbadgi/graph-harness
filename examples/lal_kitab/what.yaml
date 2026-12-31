@@ -604,7 +604,7 @@ nodes:
   story_id: LK-CAP-001
   title: Birth chart latitude must be >= -90.0 degrees
   field: lat
-  op: ">="
+  op: '>='
   param: lat_min
   on_fail:
     expect_status: 422
@@ -617,7 +617,7 @@ nodes:
   story_id: LK-CAP-001
   title: Birth chart latitude must be <= 90.0 degrees
   field: lat
-  op: "<="
+  op: <=
   param: lat_max
   on_fail:
     expect_status: 422
@@ -630,7 +630,7 @@ nodes:
   story_id: LK-CAP-001
   title: Birth chart longitude must be >= -180.0 degrees
   field: lon
-  op: ">="
+  op: '>='
   param: lon_min
   on_fail:
     expect_status: 422
@@ -643,7 +643,7 @@ nodes:
   story_id: LK-CAP-001
   title: Birth chart longitude must be <= 180.0 degrees
   field: lon
-  op: "<="
+  op: <=
   param: lon_max
   on_fail:
     expect_status: 422
@@ -655,39 +655,39 @@ nodes:
   standard: LAL_KITAB
   story_id: LK-CAP-003
   title: Rules catalog pagination limit must be >= 1
-  field: "?limit"
-  op: ">="
+  field: ?limit
+  op: '>='
   param: rules_limit_min
   on_fail:
     expect_status: 422
   derived_from:
     How_ApiRulesCatalog:
-      "?limit": 0
+      ?limit: 0
 - id: Rule_RulesLimitMax
   type: Rule
   standard: LAL_KITAB
   story_id: LK-CAP-003
   title: Rules catalog pagination limit must be <= 200
-  field: "?limit"
-  op: "<="
+  field: ?limit
+  op: <=
   param: rules_limit_max
   on_fail:
     expect_status: 422
   derived_from:
     How_ApiRulesCatalog:
-      "?limit": 201
+      ?limit: 201
 - id: Rule_RulesIncludeFlaggedBool
   type: Rule
   standard: LAL_KITAB
   story_id: INV-TRUTH-003
   title: Rules catalog include_flagged query parameter must be boolean
-  field: "?include_flagged"
+  field: ?include_flagged
   op: bool
   on_fail:
     expect_status: 422
   derived_from:
     How_ApiRulesCatalog:
-      "?include_flagged": invalid_bool
+      ?include_flagged: invalid_bool
 - id: Rule_AnnualAgeMin
   type: Rule
   standard: LAL_KITAB
@@ -695,7 +695,7 @@ nodes:
   story_id: LK-CAP-026
   title: Annual Varshphal predictions age must be >= 1
   field: age
-  op: ">="
+  op: '>='
   param: annual_age_min
   on_fail:
     expect_status: 400
@@ -709,7 +709,7 @@ nodes:
   story_id: LK-CAP-026
   title: Annual Varshphal predictions age must be <= 120
   field: age
-  op: "<="
+  op: <=
   param: annual_age_max
   on_fail:
     expect_status: 400
@@ -771,6 +771,27 @@ nodes:
   derived_from:
     How_ApiAuthenticRemedies:
       use_authentic_remedy_v2: invalid_bool
+- id: Req_PublicFiguresBenchmarkRun
+  type: Requirement
+  standard: LAL_KITAB
+  story_id: REQ-RL-BT-001
+  title: Prospective Rodden AA/A public figures confusion benchmark with exact Varshphal
+    age
+- id: Req_AblationFuzzer
+  type: Requirement
+  standard: LAL_KITAB
+  story_id: LK-FUZZ-001
+  title: Scriptural ablation fuzzer with BH-FDR control and deterministic seed
+- id: Req_Staged3DomainFuzzer
+  type: Requirement
+  standard: LAL_KITAB
+  story_id: LK-FUZZ-002
+  title: Staged 3-domain (Varshphal/Ch.17/Ch.19) cohort fuzzer with frozen rule mask
+- id: Req_VarshphalDomainFuzzer
+  type: Requirement
+  standard: LAL_KITAB
+  story_id: LK-FUZZ-003
+  title: Varshphal domain fuzzer evaluating binary signals and score quantiles
 edges:
 - source: LalKitabPrognostics
   target: Canonical3TierGate
@@ -842,7 +863,7 @@ bindings:
       locations.0.display_name: $string
       locations.0.latitude: $number
       locations.0.longitude: $number
-      locations.0.utc_offset: '+05:30'
+      locations.0.utc_offset: +05:30
       locations.0.timezone: Asia/Kolkata
 - what_id: Req_LocationLookupPost
   origin: ARCHITECTURE
@@ -2310,7 +2331,7 @@ bindings:
   policy: any_how
   inputs:
     How_ApiRulesCatalog:
-      '?limit': 1
+      ?limit: 1
   invariant:
     expect_status: 200
     assert_payload:
@@ -2325,7 +2346,7 @@ bindings:
   policy: any_how
   inputs:
     How_ApiRulesCatalog:
-      '?limit': 50
+      ?limit: 50
   invariant:
     expect_status: 200
     assert_payload:
@@ -2340,7 +2361,7 @@ bindings:
   policy: any_how
   inputs:
     How_ApiRulesCatalog:
-      '?limit': 200
+      ?limit: 200
   invariant:
     expect_status: 200
     assert_payload:
@@ -2355,7 +2376,7 @@ bindings:
   policy: any_how
   inputs:
     How_ApiRulesCatalog:
-      '?limit': 10
+      ?limit: 10
   invariant:
     expect_status: 200
     assert_payload:
@@ -2370,7 +2391,7 @@ bindings:
   policy: any_how
   inputs:
     How_ApiRulesCatalog:
-      '?include_flagged': false
+      ?include_flagged: false
   invariant:
     expect_status: 200
     assert_payload:
@@ -2384,7 +2405,7 @@ bindings:
   policy: any_how
   inputs:
     How_ApiRulesCatalog:
-      '?include_flagged': true
+      ?include_flagged: true
   invariant:
     expect_status: 200
     assert_payload:
@@ -2609,3 +2630,64 @@ bindings:
       is_active: false
       use_authentic_remedy_v2: false
       toggle_state.is_active: false
+- what_id: Req_PublicFiguresBenchmarkRun
+  how_targets:
+  - Pat_BenchmarkExactVarshphalAge
+  - Pat_BenchmarkCohortRunner
+  channel: code
+  inputs:
+    rodden_ratings:
+    - AA
+    temporal_tolerance_years: 0
+- what_id: Req_PublicFiguresBenchmarkRun
+  how_targets:
+  - Pat_BenchmarkExactVarshphalAge
+  - Pat_BenchmarkCohortRunner
+  channel: code
+  inputs:
+    rodden_ratings:
+    - AA
+    - A
+    dedupe_by_name: true
+- what_id: Req_AblationFuzzer
+  how_targets:
+  - Pat_AblationFuzzer
+  channel: code
+  inputs:
+    seed: 42
+    stage1_perms: 1000
+- what_id: Req_AblationFuzzer
+  how_targets:
+  - Pat_AblationFuzzer
+  channel: code
+  inputs:
+    seed: 99
+    round_hr_only: true
+- what_id: Req_Staged3DomainFuzzer
+  how_targets:
+  - Pat_Staged3DomainFuzzer
+  channel: code
+  inputs:
+    seed: 42
+    perms: 2000
+- what_id: Req_Staged3DomainFuzzer
+  how_targets:
+  - Pat_Staged3DomainFuzzer
+  channel: code
+  inputs:
+    seed: 7
+    perms: 500
+- what_id: Req_VarshphalDomainFuzzer
+  how_targets:
+  - Pat_VarshphalDomainFuzzer
+  channel: code
+  inputs:
+    seed: 42
+    min_age: 18
+- what_id: Req_VarshphalDomainFuzzer
+  how_targets:
+  - Pat_VarshphalDomainFuzzer
+  channel: code
+  inputs:
+    seed: 7
+    round_hr_only: true

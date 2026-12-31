@@ -91,5 +91,23 @@ def audit_depth(spec: DomainSpec, depth: str = "L1") -> List[str]:
                     f"L3: single-vector Rule {rule_id!r} has {len(vectors)} distinct input vector(s); "
                     "expected >= 2"
                 )
+        for node in spec.nodes:
+            kind = str(node.get("verification_kind") or "").lower()
+            if kind not in ("benchmark", "fuzzer"):
+                continue
+            nid = node["id"]
+            if not (node.get("evidence_schema") or node.get("required_calls") or node.get("execution")):
+                findings.append(
+                    f"L3: {kind} node {nid!r} missing structured execution/evidence_schema contract"
+                )
+            vectors = {
+                json.dumps(b.inputs, sort_keys=True, default=str)
+                for b in spec.bindings
+                if nid in b.how_targets and b.inputs
+            }
+            if len(vectors) < 2:
+                findings.append(
+                    f"L3: {kind} node {nid!r} has {len(vectors)} distinct verification vector(s); expected >= 2"
+                )
 
     return findings
