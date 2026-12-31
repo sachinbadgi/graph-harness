@@ -46,7 +46,7 @@ nodes:
   actor: NATIVE
   route: /app/
   aria_snapshot: "- tabpanel \"Chart Explorer\":\n  - text: /Birth Chart \\(Janam\
-    \ Kundli\\)/\n"
+    \ Kundli\\)/\n  - text: /Lamp Houses \\(1, 7, 9\\)/\n"
   click_tab:
   - Chart Explorer
   profile: ifml_detail_tabs_screen
@@ -762,21 +762,21 @@ edges:
   relation: TRANSITIONS_TO
   observable_delta:
     role: text
-    contains: Lal Kitab v4 Engine
+    contains: Birth Chart (Janam Kundli)
 - source: Role_Astrologer
   target: How_AspectNetwork
   edge_type: UiActionEdge
   relation: TRANSITIONS_TO
   observable_delta:
     role: text
-    contains: Lal Kitab v4 Engine
+    contains: Life Areas & Future Trends Over Time
 - source: Role_Astrologer
   target: How_VarshphalView
   edge_type: UiActionEdge
   relation: TRANSITIONS_TO
   observable_delta:
     role: text
-    contains: Life Timeline Navigator
+    contains: Annual Varshphal Predictions
 - source: Role_Astrologer
   target: How_StateLedger
   edge_type: UiActionEdge
@@ -797,21 +797,21 @@ edges:
   relation: TRANSITIONS_TO
   observable_delta:
     role: text
-    contains: Planetary Energy Model
+    contains: Public Figures Benchmark — Confusion Matrix
 - source: Role_Astrologer
   target: How_MonthlyDailyView
   edge_type: UiActionEdge
   relation: TRANSITIONS_TO
   observable_delta:
     role: text
-    contains: Lal Kitab v4 Engine
+    contains: Monthly & Daily Precision Forecast
 - source: Role_Native
   target: How_MarriageTimingPanel
   edge_type: UiActionEdge
   relation: TRANSITIONS_TO
   observable_delta:
     role: text
-    contains: Lal Kitab v4 Engine
+    contains: Precision Marriage Timing Predictor
 - source: Role_Astrologer
   target: How_RulesInspector
   edge_type: UiActionEdge
