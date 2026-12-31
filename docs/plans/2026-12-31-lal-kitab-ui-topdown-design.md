@@ -128,7 +128,21 @@ lalkitab/ui/
 
 ---
 
-## 6. `karaka-kg` & `graph-harness` Governance Gates
+## 6. UI Data Truthfulness & Zero-Stale-Defaults Contract
+
+Added after live audit comparing displayed values against backend APIs and `lk_constants.py`:
+
+- **Real Backend Seed (`data/default_seed.json`):** Regenerated directly from `POST /lal-kitab/generate-birth-chart` for default `Subject A` (`1985-05-15 14:30 New Delhi, India`, `vedic`), including real `ebm_scores`, `fired_rules`, `dharmi_kundli_status`, `soya_ghar_houses`, `pakka_aayu`, `reactive_kundli_overview`, and `lifespan_timeline` — **zero fake placeholder rules or mock EBM scores**.
+- **Dharmi Status Normalization:** UI checks `dStat === "Dharmi" || dStat.includes("Active") || dStat.includes("Protected")` so backend `"Active (Protected)"` displays accurately as **`Protected (Dharmi)`**.
+- **Live Dynamic Counts Only:**
+  - Navbar & Tab 4 rule counts come from `GET /api/rules?limit=100` (`payload.total`, currently `1,536`) — never hardcoded `1,067 Rules`.
+  - Famous Profiles badge comes from `GET /public-figures` (`figures.length`, currently `344`) — never hardcoded `490+ Examples`.
+  - Marriage Timing badge removes unlinked static recall claims (`60.6% Window Recall (3.6x Lift)` / `60.59% Historical Cohort Recall`) and labels model methodology cleanly.
+- **Completed Age vs Running Year Clarity:** Initial HTML defaults avoid contradictory `Year 2026` / `Life Ruler: Jupiter` placeholders; runtime displays exact `timeline[age - 1].year` and `ruler_35yr` unambiguously.
+
+---
+
+## 7. `karaka-kg` & `graph-harness` Governance Gates
 
 - **`karaka_ledger_status`:** Verified valid at session start (`12,007` blocks, `chain_valid: true`).
 - **`karaka_check_dharma_gate`:** Checked (`SADHARANA` → `SVADHARMA` specialization: `ALLOWED`, `mahavrata_violated: false`). Re-check before removing any legacy DOM/endpoint contract or keeping `/login` deferred.
