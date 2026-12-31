@@ -681,6 +681,246 @@ nodes:
   type: ArchModule
   module: lalkitab.rules.timing_engine_protocol
   should_not_import: *id001
+- id: Arch_Api_ChartStore
+  type: ArchModule
+  module: lalkitab.api.chart_store
+  should_not_import:
+  - lalkitab.ui*
+  - lalkitab.api.server*
+  - lalkitab.rules*
+  - lalkitab.core*
+- id: Arch_Schemas_Config
+  type: ArchModule
+  module: lalkitab.schemas.config
+  should_not_import: &schema_leaf_guard
+  - lalkitab.rules*
+  - lalkitab.core*
+  - lalkitab.api*
+  - lalkitab.ui*
+- id: Arch_Schemas_Constants
+  type: ArchModule
+  module: lalkitab.schemas.constants
+  should_not_import: *schema_leaf_guard
+- id: Arch_Schemas_LkPatternConstants
+  type: ArchModule
+  module: lalkitab.schemas.lk_pattern_constants
+  should_not_import: *schema_leaf_guard
+- id: Arch_Core_AspectFidelityEvaluator
+  type: ArchModule
+  module: lalkitab.core.aspect_fidelity_evaluator
+  should_not_import: &core_leaf_guard
+  - lalkitab.ui*
+  - lalkitab.api*
+  - lalkitab.rules*
+- id: Arch_Core_AstroChart
+  type: ArchModule
+  module: lalkitab.core.astro_chart
+  should_not_import: &core_no_adapters
+  - lalkitab.ui*
+  - lalkitab.api*
+- id: Arch_Core_AstrologicalContext
+  type: ArchModule
+  module: lalkitab.core.astrological_context
+  should_not_import: *core_no_adapters
+- id: Arch_Core_ChartGenerator
+  type: ArchModule
+  module: lalkitab.core.chart_generator
+  should_not_import: *core_no_adapters
+- id: Arch_Core_CompilerGate
+  type: ArchModule
+  module: lalkitab.core.compiler_gate
+  should_not_import: *core_leaf_guard
+- id: Arch_Core_IncidentResolver
+  type: ArchModule
+  module: lalkitab.core.incident_resolver
+  should_not_import: *core_leaf_guard
+- id: Arch_Core_LocationProvider
+  type: ArchModule
+  module: lalkitab.core.location_provider
+  should_not_import: *core_leaf_guard
+- id: Arch_Core_ScapegoatRouter
+  type: ArchModule
+  module: lalkitab.core.scapegoat_router
+  should_not_import: *core_leaf_guard
+- id: Arch_Core_Tracer
+  type: ArchModule
+  module: lalkitab.core.tracer
+  should_not_import: *core_leaf_guard
+- id: Arch_Rules_CalibrationModule
+  type: ArchModule
+  module: lalkitab.rules.calibration_module
+  should_not_import: *core_no_adapters
+- id: Arch_Rules_CombinatorialRarity
+  type: ArchModule
+  module: lalkitab.rules.combinatorial_rarity
+  should_not_import: *core_no_adapters
+- id: Arch_Rules_DomainEventSynthesizer
+  type: ArchModule
+  module: lalkitab.rules.domain_event_synthesizer
+  should_not_import: *core_no_adapters
+- id: Arch_Rules_EnergyBasedModel
+  type: ArchModule
+  module: lalkitab.rules.energy_based_model
+  should_not_import: *core_no_adapters
+- id: Arch_Rules_Batch1ExegesisCatalog
+  type: ArchModule
+  module: lalkitab.rules.batch1_exegesis_catalog
+  should_not_import: &exegesis_leaf_guard
+  - lalkitab.api*
+  - lalkitab.ui*
+  - lalkitab.core*
+  - lalkitab.rules*
+- id: Arch_Rules_Batch2ExegesisCatalog
+  type: ArchModule
+  module: lalkitab.rules.batch2_exegesis_catalog
+  should_not_import: *exegesis_leaf_guard
+- id: Arch_Rules_Batch3ExegesisCatalog
+  type: ArchModule
+  module: lalkitab.rules.batch3_exegesis_catalog
+  should_not_import: *exegesis_leaf_guard
+- id: Arch_Rules_Batch4ExegesisCatalog
+  type: ArchModule
+  module: lalkitab.rules.batch4_exegesis_catalog
+  should_not_import: *exegesis_leaf_guard
+- id: Arch_Rules_Batch5ExegesisCatalog
+  type: ArchModule
+  module: lalkitab.rules.batch5_exegesis_catalog
+  should_not_import: *exegesis_leaf_guard
+- id: Arch_Rules_Batch6ExegesisCatalog
+  type: ArchModule
+  module: lalkitab.rules.batch6_exegesis_catalog
+  should_not_import: *exegesis_leaf_guard
+- id: Arch_Rules_Batch7ExegesisCatalog
+  type: ArchModule
+  module: lalkitab.rules.batch7_exegesis_catalog
+  should_not_import: *exegesis_leaf_guard
+- id: Arch_Rules_Batch8ExegesisCatalog
+  type: ArchModule
+  module: lalkitab.rules.batch8_exegesis_catalog
+  should_not_import: *exegesis_leaf_guard
+- id: Arch_Rules_Batch9ExegesisCatalog
+  type: ArchModule
+  module: lalkitab.rules.batch9_exegesis_catalog
+  should_not_import: *exegesis_leaf_guard
+- id: Arch_Rules_Batch10ExegesisCatalog
+  type: ArchModule
+  module: lalkitab.rules.batch10_exegesis_catalog
+  should_not_import: *exegesis_leaf_guard
+- id: Arch_Rules_Batch11ExegesisCatalog
+  type: ArchModule
+  module: lalkitab.rules.batch11_exegesis_catalog
+  should_not_import: *exegesis_leaf_guard
+- id: Arch_Rules_Batch12ExegesisCatalog
+  type: ArchModule
+  module: lalkitab.rules.batch12_exegesis_catalog
+  should_not_import: *exegesis_leaf_guard
+- id: Arch_Rules_Batch13ExegesisCatalog
+  type: ArchModule
+  module: lalkitab.rules.batch13_exegesis_catalog
+  should_not_import: *exegesis_leaf_guard
+- id: Arch_Rules_Batch14ExegesisCatalog
+  type: ArchModule
+  module: lalkitab.rules.batch14_exegesis_catalog
+  should_not_import: *exegesis_leaf_guard
+- id: Arch_Rules_Batch15ExegesisCatalog
+  type: ArchModule
+  module: lalkitab.rules.batch15_exegesis_catalog
+  should_not_import: *exegesis_leaf_guard
+- id: Arch_Rules_Batch16ExegesisCatalog
+  type: ArchModule
+  module: lalkitab.rules.batch16_exegesis_catalog
+  should_not_import: *exegesis_leaf_guard
+- id: Arch_Rules_Batch17ExegesisCatalog
+  type: ArchModule
+  module: lalkitab.rules.batch17_exegesis_catalog
+  should_not_import: *exegesis_leaf_guard
+- id: Arch_Trigraph_GoswamiProcedure
+  type: ArchModule
+  module: lalkitab.trigraph.goswami_procedure
+  should_not_import: *core_no_adapters
+- id: Arch_Trigraph_HealthHazards
+  type: ArchModule
+  module: lalkitab.trigraph.health_hazards
+  should_not_import: *core_no_adapters
+- id: Arch_Trigraph_Inquiry
+  type: ArchModule
+  module: lalkitab.trigraph.inquiry
+  should_not_import: *core_no_adapters
+- id: Arch_Trigraph_KarakaPlugins
+  type: ArchModule
+  module: lalkitab.trigraph.karaka_plugins
+  should_not_import: *core_no_adapters
+- id: Arch_Trigraph_LampFlow
+  type: ArchModule
+  module: lalkitab.trigraph.lamp_flow
+  should_not_import: *core_no_adapters
+- id: Arch_Trigraph_MetaRuleCompiler
+  type: ArchModule
+  module: lalkitab.trigraph.meta_rule_compiler
+  should_not_import: *core_no_adapters
+- id: Arch_Trigraph_Observables
+  type: ArchModule
+  module: lalkitab.trigraph.observables
+  should_not_import: *core_no_adapters
+- id: Arch_Trigraph_Schema
+  type: ArchModule
+  module: lalkitab.trigraph.schema
+  should_not_import: *core_no_adapters
+- id: Arch_Trigraph_SvtsPlugin
+  type: ArchModule
+  module: lalkitab.trigraph.svts_plugin
+  should_not_import: *core_no_adapters
+- id: Pat_CalibrationModule
+  type: DesignPatternCheck
+  file: lalkitab/rules/calibration_module.py
+  required_classes:
+  - CalibrationModule
+  - DomainMetrics
+  - AxisMetrics
+  - CalibrationResult
+  required_refs:
+  - def calibrate
+  - def wilson_ci_95
+  - def run_calibration
+- id: Pat_DomainEventSynthesizer
+  type: DesignPatternCheck
+  file: lalkitab/rules/domain_event_synthesizer.py
+  required_classes:
+  - DomainEventSynthesizer
+  required_refs:
+  - def should_activate_prediction
+  - def synthesize_domain_event
+  - def compute_natal_domain_strength
+  - def get_dynamic_domain_threshold
+  - def resolve_annual_salient_domains
+- id: Pat_HealthHazards
+  type: DesignPatternCheck
+  file: lalkitab/trigraph/health_hazards.py
+  required_refs:
+  - def classify_health_hazards
+  - def build_rule_hazard_index
+  - def score_health_hazards
+  - def rank_annual_health_hazards
+  - def evaluate_ch19_health_death_protocol
+- id: Pat_LampFlow
+  type: DesignPatternCheck
+  file: lalkitab/trigraph/lamp_flow.py
+  required_classes:
+  - LampFlowState
+  required_refs:
+  - def build_one_way_lamp_matrix
+  - def compute_lamp_flow_state
+  - def apply_asymmetric_grace_40
+  - def apply_cycle35_malefic_decay
+- id: Pat_Observables
+  type: DesignPatternCheck
+  file: lalkitab/trigraph/observables.py
+  required_refs:
+  - def load_planetary_articles
+  - def load_rule_observables_index
+  - def build_observable_correspondence_graph
+  - def extract_observable_clues
+  - def export_karaka_observable_payload
 edges:
 - source: Arch_Core_PredictionRunner
   target: Arch_Core_SynthesisReporter
