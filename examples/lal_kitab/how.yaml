@@ -102,6 +102,9 @@ nodes:
     username: invalid_user
     password: invalid_password
   expect_status: 401
+  readback:
+    endpoint: /lal-kitab/birth-charts
+    rollback_on_4xx: true
 - id: How_ApiEphemerisHealth
   type: ApiEndpointState
   endpoint: /ephemeris-health
@@ -120,6 +123,9 @@ nodes:
   data:
     place_name: Sangli
   expect_status: 200
+  readback:
+    endpoint: /lal-kitab/birth-charts
+    assert_unchanged: true
 - id: How_ApiGenerateChart
   type: ApiEndpointState
   actor: NATIVE
@@ -158,6 +164,9 @@ nodes:
     lon: 77.209
     max_age: 75
   expect_status: 200
+  readback:
+    endpoint: /lal-kitab/birth-charts
+    assert_unchanged: true
 - id: How_ApiBirthChartsList
   type: ApiEndpointState
   actor: ASTROLOGER
@@ -210,6 +219,9 @@ nodes:
     birth_year: 1985
     max_predictions: 5
   expect_status: 200
+  readback:
+    endpoint: /lal-kitab/birth-charts
+    assert_unchanged: true
 - id: How_ApiMonthlyDaily
   type: ApiEndpointState
   actor: ASTROLOGER
@@ -241,6 +253,9 @@ nodes:
     resolution: month
     max_predictions: 5
   expect_status: 200
+  readback:
+    endpoint: /lal-kitab/birth-charts
+    assert_unchanged: true
 - id: How_ApiMarriageTiming
   type: ApiEndpointState
   actor: NATIVE
@@ -271,6 +286,9 @@ nodes:
           house: 12
     target_age: 28
   expect_status: 200
+  readback:
+    endpoint: /lal-kitab/birth-charts
+    assert_unchanged: true
 - id: How_ApiAuthenticRemedies
   type: ApiEndpointState
   actor: NATIVE
@@ -299,6 +317,9 @@ nodes:
           house: 12
     age: 40
   expect_status: 200
+  readback:
+    endpoint: /lal-kitab/birth-charts
+    assert_unchanged: true
 - id: How_ApiSimulateRemedies
   type: ApiEndpointState
   actor: NATIVE
@@ -314,6 +335,9 @@ nodes:
     proposed_shifts: {}
     current_age: 40
   expect_status: 200
+  readback:
+    endpoint: /lal-kitab/birth-charts
+    assert_unchanged: true
 - id: How_ApiRulesCatalog
   type: ApiEndpointState
   actor: ASTROLOGER
@@ -354,6 +378,9 @@ nodes:
           house: 10
     current_age: 40
   expect_status: 200
+  readback:
+    endpoint: /lal-kitab/birth-charts
+    assert_unchanged: true
 - id: How_ApiAskChartStream
   type: ApiEndpointState
   actor: NATIVE
@@ -369,6 +396,9 @@ nodes:
           house: 10
     current_age: 40
   expect_status: 200
+  readback:
+    endpoint: /lal-kitab/birth-charts
+    assert_unchanged: true
 - id: How_ApiPublicFigures
   type: ApiEndpointState
   endpoint: /public-figures
@@ -400,6 +430,9 @@ nodes:
   method: POST
   data: {}
   expect_status: 422
+  readback:
+    endpoint: /lal-kitab/birth-charts
+    rollback_on_4xx: true
 - id: How_ApiSearchLocationGet422
   type: ApiEndpointState
   endpoint: /search-location
@@ -416,6 +449,9 @@ nodes:
     Content-Type: application/json
   data: bad
   expect_status: 422
+  readback:
+    endpoint: /lal-kitab/birth-charts
+    rollback_on_4xx: true
 - id: How_ApiGenerateChart422
   type: ApiEndpointState
   actor: NATIVE
@@ -434,6 +470,9 @@ nodes:
   data:
     birth_year: abc
   expect_status: 422
+  readback:
+    endpoint: /lal-kitab/birth-charts
+    rollback_on_4xx: true
 - id: How_ApiBirthChartDelete422
   type: ApiEndpointState
   actor: ASTROLOGER
@@ -456,6 +495,9 @@ nodes:
   method: POST
   data: {}
   expect_status: 422
+  readback:
+    endpoint: /lal-kitab/birth-charts
+    rollback_on_4xx: true
 - id: How_ApiAskChartStream422
   type: ApiEndpointState
   actor: NATIVE
@@ -463,6 +505,9 @@ nodes:
   method: POST
   data: {}
   expect_status: 422
+  readback:
+    endpoint: /lal-kitab/birth-charts
+    rollback_on_4xx: true
 - id: How_ApiSimulateRemedies422
   type: ApiEndpointState
   actor: NATIVE
@@ -472,6 +517,9 @@ nodes:
     Content-Type: application/json
   data: bad
   expect_status: 422
+  readback:
+    endpoint: /lal-kitab/birth-charts
+    rollback_on_4xx: true
 - id: How_ApiAuthenticRemedies422
   type: ApiEndpointState
   actor: NATIVE
@@ -481,6 +529,9 @@ nodes:
     Content-Type: application/json
   data: bad
   expect_status: 422
+  readback:
+    endpoint: /lal-kitab/birth-charts
+    rollback_on_4xx: true
 - id: How_ApiAnnualPredictions422
   type: ApiEndpointState
   actor: ASTROLOGER
@@ -490,6 +541,9 @@ nodes:
     Content-Type: application/json
   data: bad
   expect_status: 422
+  readback:
+    endpoint: /lal-kitab/birth-charts
+    rollback_on_4xx: true
 - id: How_ApiMonthlyDaily422
   type: ApiEndpointState
   actor: ASTROLOGER
@@ -499,6 +553,9 @@ nodes:
     Content-Type: application/json
   data: bad
   expect_status: 422
+  readback:
+    endpoint: /lal-kitab/birth-charts
+    rollback_on_4xx: true
 - id: How_ApiMarriageTiming422
   type: ApiEndpointState
   actor: NATIVE
@@ -506,6 +563,9 @@ nodes:
   method: POST
   data: {}
   expect_status: 422
+  readback:
+    endpoint: /lal-kitab/birth-charts
+    rollback_on_4xx: true
 - id: How_ApiRuleDetail422
   type: ApiEndpointState
   actor: ASTROLOGER
@@ -524,6 +584,9 @@ nodes:
   endpoint: /lal-kitab/birth-charts/{chart_id}
   method: DELETE
   expect_status: 200
+  readback:
+    endpoint: /lal-kitab/birth-charts/{chart_id}
+    expect_status: 404
 - id: How_ApiDomainTrajectoriesBadMissing
   type: ApiEndpointState
   actor: NATIVE
@@ -532,6 +595,9 @@ nodes:
   data:
     name: Missing Both
   expect_status: 400
+  readback:
+    endpoint: /lal-kitab/birth-charts
+    rollback_on_4xx: true
 - id: How_ApiDomainTrajectoriesBadDomain
   type: ApiEndpointState
   actor: NATIVE
@@ -542,6 +608,9 @@ nodes:
     dob: '1985-05-15'
     domain: nonexistent_domain
   expect_status: 400
+  readback:
+    endpoint: /lal-kitab/birth-charts
+    rollback_on_4xx: true
 - id: How_ApiDomainTrajectoriesSingle
   type: ApiEndpointState
   actor: NATIVE
@@ -553,6 +622,9 @@ nodes:
     max_age: 45
     domain: career
   expect_status: 200
+  readback:
+    endpoint: /lal-kitab/birth-charts
+    assert_unchanged: true
 - id: How_ApiRuleFlaggedAllowed
   type: ApiEndpointState
   actor: ASTROLOGER
@@ -567,6 +639,9 @@ nodes:
   data:
     use_authentic_remedy_v2: false
   expect_status: 200
+  readback:
+    endpoint: /lal-kitab/birth-charts
+    assert_unchanged: true
 - id: How_ApiAuthenticRemediesFallback
   type: ApiEndpointState
   actor: NATIVE
@@ -578,6 +653,9 @@ nodes:
     birth_chart:
       planets_in_houses: {}
   expect_status: 200
+  readback:
+    endpoint: /lal-kitab/birth-charts
+    assert_unchanged: true
 - id: How_ApiAnnualPredictions400
   type: ApiEndpointState
   actor: ASTROLOGER
@@ -586,6 +664,9 @@ nodes:
   data:
     age: not_a_number
   expect_status: 400
+  readback:
+    endpoint: /lal-kitab/birth-charts
+    rollback_on_4xx: true
 - id: How_ApiMonthlyDaily400
   type: ApiEndpointState
   actor: ASTROLOGER
@@ -596,6 +677,9 @@ nodes:
     target_date: invalid-date
     resolution: month
   expect_status: 400
+  readback:
+    endpoint: /lal-kitab/birth-charts
+    rollback_on_4xx: true
 - id: How_ApiMarriageTiming400
   type: ApiEndpointState
   actor: NATIVE
@@ -609,6 +693,9 @@ nodes:
           house: 1
     target_age: 28
   expect_status: 400
+  readback:
+    endpoint: /lal-kitab/birth-charts
+    rollback_on_4xx: true
 - id: How_ApiGenerateChartBadLat422
   type: ApiEndpointState
   actor: NATIVE

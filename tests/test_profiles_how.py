@@ -181,6 +181,33 @@ def test_readback_emits_2xx_roundtrip_and_4xx_rollback_assertions():
     ast.parse(code_err)
 
 
+def test_readback_supports_post_delete_expect_status_and_assert_unchanged():
+    from symphony_svts.behavior import get_node_behavior
+    del_node = {
+        "id": "Api_Del",
+        "type": "ApiEndpointState",
+        "endpoint": "/items/{item_id}",
+        "method": "delete",
+        "expect_status": 200,
+        "readback": {"endpoint": "/items/{item_id}", "expect_status": 404},
+    }
+    del_code = get_node_behavior(del_node)
+    assert "page.request.get(f\"/items/{captured['item_id']}\").status == 404" in del_code
+    ast.parse(del_code)
+
+    pure_node = {
+        "id": "Api_Calc",
+        "type": "ApiEndpointState",
+        "endpoint": "/calc",
+        "method": "post",
+        "expect_status": 200,
+        "readback": {"endpoint": "/items", "assert_unchanged": True},
+    }
+    pure_code = get_node_behavior(pure_node)
+    assert "_svts_before" in pure_code and "assert _svts_after == _svts_before" in pure_code
+    ast.parse(pure_code)
+
+
 def test_default_endpoint_handler_expands_parameterized_inputs():
     node = {
         "id": "Api_Item",

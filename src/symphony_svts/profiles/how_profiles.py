@@ -105,12 +105,15 @@ def render_readback_lines(node: Dict[str, Any], req: str, data_val: Any, exp_sta
         return [], []
     ep_expr = _fmt_endpoint(ep)
     is_4xx = exp_status is not None and int(exp_status) >= 400
-    if is_4xx and rb.get("rollback_on_4xx"):
+    if (is_4xx and rb.get("rollback_on_4xx")) or rb.get("assert_unchanged"):
+        msg = "State mutated on 4xx response" if is_4xx else "State mutated unexpectedly"
         return [f"_svts_before = {req}.get({ep_expr}).json()"], [
             f"_svts_after = {req}.get({ep_expr}).json()",
-            "assert _svts_after == _svts_before, 'State mutated on 4xx response'",
+            f"assert _svts_after == _svts_before, {msg!r}",
         ]
     post: list[str] = []
+    if not is_4xx and rb.get("expect_status") is not None:
+        post.append(f"assert {req}.get({ep_expr}).status == {int(rb['expect_status'])}")
     if not is_4xx and isinstance(rb.get("assert"), dict):
         post.append(f"_svts_rb = {req}.get({ep_expr}).json()")
         for field, expr in rb["assert"].items():
