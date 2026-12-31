@@ -138,6 +138,12 @@ nodes:
   capture:
     chart_id: id
   profile: mutating_ledger_api
+  readback:
+    endpoint: /lal-kitab/birth-charts/{chart_id}
+    assert:
+      name: ${sent.name}
+      dob: ${sent.dob}
+    rollback_on_4xx: true
 - id: How_ApiDomainTrajectories
   type: ApiEndpointState
   actor: NATIVE
@@ -171,6 +177,9 @@ nodes:
   endpoint: /lal-kitab/birth-charts/999999
   method: DELETE
   expect_status: 404
+  readback:
+    endpoint: /lal-kitab/birth-charts
+    rollback_on_4xx: true
 - id: How_ApiAnnualPredictions
   type: ApiEndpointState
   actor: ASTROLOGER
@@ -414,6 +423,9 @@ nodes:
   method: POST
   data: {}
   expect_status: 422
+  readback:
+    endpoint: /lal-kitab/birth-charts
+    rollback_on_4xx: true
 - id: How_ApiDomainTrajectories422
   type: ApiEndpointState
   actor: NATIVE
@@ -428,6 +440,9 @@ nodes:
   endpoint: /lal-kitab/birth-charts/not-an-int
   method: DELETE
   expect_status: 422
+  readback:
+    endpoint: /lal-kitab/birth-charts
+    rollback_on_4xx: true
 - id: How_ApiBirthChartGet422
   type: ApiEndpointState
   actor: ASTROLOGER
@@ -607,6 +622,9 @@ nodes:
     lat: 999.0
     lon: 77.209
   expect_status: 422
+  readback:
+    endpoint: /lal-kitab/birth-charts
+    rollback_on_4xx: true
 edges:
 - source: Role_Anonymous
   target: How_LoginScreen

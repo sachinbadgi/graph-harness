@@ -86,7 +86,8 @@ nodes:
   type: Requirement
   standard: LAL_KITAB
   story_id: LK-CAP-020
-  title: Authentic remedies endpoint supports toggle-off and empty-chart fallback modes
+  title: Authentic remedies endpoint supports toggle-off and empty-chart fallback
+    modes
 - id: Req_DomainTrajectoriesSingle
   type: Requirement
   standard: LAL_KITAB
@@ -97,102 +98,107 @@ nodes:
   standard: LAL_KITAB
   when_id: epoch_cycle_1
   origin: DOCTRINE
-  source_ref: "Goswami1952:book_p227:pdf_p246"
-  source_passage_sha256: "bf0e0cee0d034efb25faa83dcbeba4bd61fcd0dae042bea6a4569aaf9393bcaa"
-  title: "Jupiter Pakka Aayu awakening at age 16"
+  source_ref: Goswami1952:book_p227:pdf_p246
+  source_passage_sha256: bf0e0cee0d034efb25faa83dcbeba4bd61fcd0dae042bea6a4569aaf9393bcaa
+  title: Jupiter Pakka Aayu awakening at age 16
 - id: Req_DomainAgnosticCoreEvaluation
   type: Requirement
   standard: LAL_KITAB
   when_id: epoch_cycle_1
   origin: DOCTRINE
-  source_ref: "Goswami1952:book_p212:pdf_p231"
-  source_passage_sha256: "6c12f6c53a390b1214d88ff3f0100f3d3dc5e4679dc71ff5701840f773729cf2"
-  title: "Core Varshphal evaluation filters natal rule hits universally using rotation, fixed-house/H1 arrival, cycle ruler, and timing gates; domain is strictly a reporting projection"
+  source_ref: Goswami1952:book_p212:pdf_p231
+  source_passage_sha256: 6c12f6c53a390b1214d88ff3f0100f3d3dc5e4679dc71ff5701840f773729cf2
+  title: Core Varshphal evaluation filters natal rule hits universally using rotation,
+    fixed-house/H1 arrival, cycle ruler, and timing gates; domain is strictly a reporting
+    projection
 - id: Req_CoreJsonStructuralIntegrity
   type: Requirement
   standard: LAL_KITAB
   origin: ARCHITECTURE
-  title: "Prediction JSON derives polarity from rule effect polarity, labels annual activation_status (EXACT_REMATCH/ANNUAL_ONLY/NATAL_STATIC), populates Masnui and Teva statuses in ChartEnricher, and scores timing_confidence universally"
+  title: Prediction JSON derives polarity from rule effect polarity, labels annual
+    activation_status (EXACT_REMATCH/ANNUAL_ONLY/NATAL_STATIC), populates Masnui and
+    Teva statuses in ChartEnricher, and scores timing_confidence universally
 - id: Rule_SunMaturity22
   type: Requirement
   standard: LAL_KITAB
   when_id: epoch_cycle_1
   origin: DOCTRINE
-  source_ref: "Goswami1952:book_p227:pdf_p246"
-  source_passage_sha256: "bf0e0cee0d034efb25faa83dcbeba4bd61fcd0dae042bea6a4569aaf9393bcaa"
-  title: "Sun Pakka Aayu awakening at age 22"
+  source_ref: Goswami1952:book_p227:pdf_p246
+  source_passage_sha256: bf0e0cee0d034efb25faa83dcbeba4bd61fcd0dae042bea6a4569aaf9393bcaa
+  title: Sun Pakka Aayu awakening at age 22
 - id: Rule_MoonMaturity24
   type: Requirement
   standard: LAL_KITAB
   when_id: epoch_cycle_1
   origin: DOCTRINE
-  source_ref: "Goswami1952:book_p227:pdf_p246"
-  source_passage_sha256: "bf0e0cee0d034efb25faa83dcbeba4bd61fcd0dae042bea6a4569aaf9393bcaa"
-  title: "Moon Pakka Aayu awakening at age 24"
+  source_ref: Goswami1952:book_p227:pdf_p246
+  source_passage_sha256: bf0e0cee0d034efb25faa83dcbeba4bd61fcd0dae042bea6a4569aaf9393bcaa
+  title: Moon Pakka Aayu awakening at age 24
 - id: Rule_VenusMaturity25
   type: Requirement
   standard: LAL_KITAB
   when_id: epoch_cycle_1
   origin: DOCTRINE
-  source_ref: "Goswami1952:book_p227:pdf_p246"
-  source_passage_sha256: "bf0e0cee0d034efb25faa83dcbeba4bd61fcd0dae042bea6a4569aaf9393bcaa"
-  title: "Venus Pakka Aayu awakening at age 25"
+  source_ref: Goswami1952:book_p227:pdf_p246
+  source_passage_sha256: bf0e0cee0d034efb25faa83dcbeba4bd61fcd0dae042bea6a4569aaf9393bcaa
+  title: Venus Pakka Aayu awakening at age 25
 - id: Rule_MarsMaturity28
   type: Requirement
   standard: LAL_KITAB
   when_id: epoch_cycle_1
   origin: DOCTRINE
-  source_ref: "Goswami1952:book_p227:pdf_p246"
-  source_passage_sha256: "bf0e0cee0d034efb25faa83dcbeba4bd61fcd0dae042bea6a4569aaf9393bcaa"
-  title: "Mars Pakka Aayu awakening at age 28"
+  source_ref: Goswami1952:book_p227:pdf_p246
+  source_passage_sha256: bf0e0cee0d034efb25faa83dcbeba4bd61fcd0dae042bea6a4569aaf9393bcaa
+  title: Mars Pakka Aayu awakening at age 28
 - id: Rule_MercuryMaturity34
   type: Requirement
   standard: LAL_KITAB
   when_id: epoch_cycle_1
   origin: DOCTRINE
-  source_ref: "Goswami1952:book_p227:pdf_p246"
-  source_passage_sha256: "bf0e0cee0d034efb25faa83dcbeba4bd61fcd0dae042bea6a4569aaf9393bcaa"
-  title: "Mercury Pakka Aayu awakening at age 34"
+  source_ref: Goswami1952:book_p227:pdf_p246
+  source_passage_sha256: bf0e0cee0d034efb25faa83dcbeba4bd61fcd0dae042bea6a4569aaf9393bcaa
+  title: Mercury Pakka Aayu awakening at age 34
 - id: Rule_SaturnMaturity36
   type: Requirement
   standard: LAL_KITAB
   when_id: epoch_cycle_2
   origin: DOCTRINE
-  source_ref: "Goswami1952:book_p227:pdf_p246"
-  source_passage_sha256: "bf0e0cee0d034efb25faa83dcbeba4bd61fcd0dae042bea6a4569aaf9393bcaa"
-  title: "Saturn Pakka Aayu awakening at age 36"
+  source_ref: Goswami1952:book_p227:pdf_p246
+  source_passage_sha256: bf0e0cee0d034efb25faa83dcbeba4bd61fcd0dae042bea6a4569aaf9393bcaa
+  title: Saturn Pakka Aayu awakening at age 36
 - id: Rule_RahuMaturity42
   type: Requirement
   standard: LAL_KITAB
   when_id: epoch_cycle_2
   origin: DOCTRINE
-  source_ref: "Goswami1952:book_p227:pdf_p246"
-  source_passage_sha256: "bf0e0cee0d034efb25faa83dcbeba4bd61fcd0dae042bea6a4569aaf9393bcaa"
-  title: "Rahu Pakka Aayu awakening at age 42"
+  source_ref: Goswami1952:book_p227:pdf_p246
+  source_passage_sha256: bf0e0cee0d034efb25faa83dcbeba4bd61fcd0dae042bea6a4569aaf9393bcaa
+  title: Rahu Pakka Aayu awakening at age 42
 - id: Rule_KetuMaturity48
   type: Requirement
   standard: LAL_KITAB
   when_id: epoch_cycle_2
   origin: DOCTRINE
-  source_ref: "Goswami1952:book_p227:pdf_p246"
-  source_passage_sha256: "bf0e0cee0d034efb25faa83dcbeba4bd61fcd0dae042bea6a4569aaf9393bcaa"
-  title: "Ketu Pakka Aayu awakening at age 48"
+  source_ref: Goswami1952:book_p227:pdf_p246
+  source_passage_sha256: bf0e0cee0d034efb25faa83dcbeba4bd61fcd0dae042bea6a4569aaf9393bcaa
+  title: Ketu Pakka Aayu awakening at age 48
 - id: Rule_Cycle3Maturity71
   type: Requirement
   standard: LAL_KITAB
   when_id: epoch_cycle_3
   origin: DOCTRINE
-  source_ref: "Goswami1952:book_p212:pdf_p231"
-  source_passage_sha256: "6c12f6c53a390b1214d88ff3f0100f3d3dc5e4679dc71ff5701840f773729cf2"
-  title: "Cycle 3 maturity epoch ages 71-75 (Dharmi Reset above 75; p. 212 runs to 120)"
+  source_ref: Goswami1952:book_p212:pdf_p231
+  source_passage_sha256: 6c12f6c53a390b1214d88ff3f0100f3d3dc5e4679dc71ff5701840f773729cf2
+  title: Cycle 3 maturity epoch ages 71-75 (Dharmi Reset above 75; p. 212 runs to
+    120)
 - id: Rule_DharmiReset76
   type: Requirement
   standard: LAL_KITAB
   when_id: cutover_dharmi_reset_75
   origin: DOCTRINE
-  source_ref: "Goswami1952:book_p212:pdf_p231"
-  source_passage_sha256: "6c12f6c53a390b1214d88ff3f0100f3d3dc5e4679dc71ff5701840f773729cf2"
-  title: "Dharmi Reset cutover above age 75 returns Jupiter-Saturn (Dharmi Reset)"
+  source_ref: Goswami1952:book_p212:pdf_p231
+  source_passage_sha256: 6c12f6c53a390b1214d88ff3f0100f3d3dc5e4679dc71ff5701840f773729cf2
+  title: Dharmi Reset cutover above age 75 returns Jupiter-Saturn (Dharmi Reset)
 - id: Req_AnnualPredictions
   type: Requirement
   standard: LAL_KITAB
@@ -348,7 +354,9 @@ nodes:
   type: Requirement
   standard: LAL_KITAB
   story_id: INV-TRUTH-003
-  title: Authentic 1952 Lal Kitab matrix, grammar, and anti-gemstone remedy invariants (deep checks live in code_how & generated tests; unaligned logic becomes tracked TODO)
+  title: Authentic 1952 Lal Kitab matrix, grammar, and anti-gemstone remedy invariants
+    (deep checks live in code_how & generated tests; unaligned logic becomes tracked
+    TODO)
 - id: Ref_enriched_rules_db
   type: ReferenceData
   standard: LAL_KITAB
@@ -512,7 +520,8 @@ nodes:
   standard: LAL_KITAB
   origin: EMPIRICAL_OVERLAY
   when_id: epoch_cycle_1
-  title: "Trial-and-error 35-year cycle modifiers (1.0/1.2/0.4/1.3x) in VarshphalTimingEngine are empirical overlays, not Goswami 1952 doctrine"
+  title: Trial-and-error 35-year cycle modifiers (1.0/1.2/0.4/1.3x) in VarshphalTimingEngine
+    are empirical overlays, not Goswami 1952 doctrine
 - id: Ref_lalkitab_ephemeris_benchmark_invariants
   type: ReferenceData
   standard: LAL_KITAB
@@ -568,7 +577,8 @@ nodes:
   type: Requirement
   standard: LAL_KITAB
   story_id: LK-REQ-RULE-SCOPE-PARITY-001
-  title: Align rule timing scope with evaluated chart type and exact annual Varshphal matching
+  title: Align rule timing scope with evaluated chart type and exact annual Varshphal
+    matching
 - id: Req_DoctrineGrounding
   type: Requirement
   standard: LAL_KITAB
@@ -578,12 +588,14 @@ nodes:
   type: Requirement
   standard: LAL_KITAB
   story_id: LK-CAP-016
-  title: Public figures confusion matrix benchmark API returns summary, delta, and stats
+  title: Public figures confusion matrix benchmark API returns summary, delta, and
+    stats
 - id: Req_CodeSsotArchitecture
   type: Requirement
   standard: LAL_KITAB
   story_id: LK-REF-DATASET-MASTER
-  title: Core engines and reference schemas enforce single-source-of-truth Goswami projections
+  title: Core engines and reference schemas enforce single-source-of-truth Goswami
+    projections
 edges:
 - source: LalKitabPrognostics
   target: Canonical3TierGate
@@ -707,6 +719,7 @@ bindings:
   policy: any_how
   invariant:
     expect_status: 404
+    expect_text: Chart not found
 - what_id: Req_BirthChartDelete404
   origin: ARCHITECTURE
   how_targets:
@@ -804,6 +817,7 @@ bindings:
   policy: any_how
   invariant:
     expect_status: 404
+    expect_text: not found in enriched rules database
 - what_id: Req_AskChart
   origin: ARCHITECTURE
   how_targets:
@@ -855,6 +869,7 @@ bindings:
   policy: any_how
   invariant:
     expect_status: 404
+    expect_text: not found
 - what_id: Req_UiLoginScreen
   origin: ARCHITECTURE
   how_targets:
@@ -929,6 +944,7 @@ bindings:
   policy: any_how
   invariant:
     expect_status: 200
+    expect_text: '['
 - what_id: Req_UiRemedyPanel
   origin: ARCHITECTURE
   how_targets:
@@ -1207,7 +1223,7 @@ bindings:
     assert_payload:
       age: 76
       year: 2060
-      ruler_35yr: "Jupiter-Saturn (Dharmi Reset)"
+      ruler_35yr: Jupiter-Saturn (Dharmi Reset)
 - what_id: Req_CodeSchemasPure
   origin: ARCHITECTURE
   how_targets:
@@ -1735,11 +1751,6 @@ bindings:
   invariant:
     expect_status: 200
     expect_keys:
-    - age
-    - ruler_35yr
-  invariant:
-    expect_status: 200
-    expect_keys:
     - domains
 - what_id: Ref_lalkitab_varshphal_matrices
   origin: ARCHITECTURE
@@ -1759,6 +1770,7 @@ bindings:
   policy: any_how
   invariant:
     expect_status: 422
+    expect_text: detail
 - what_id: Req_ApiValidation422
   origin: ARCHITECTURE
   how_targets:
@@ -1782,6 +1794,7 @@ bindings:
   policy: all_variants
   invariant:
     expect_status: 422
+    expect_text: detail
 - what_id: Req_DoctrineIsolation
   origin: ARCHITECTURE
   how_targets:
@@ -1846,8 +1859,8 @@ bindings:
     expect_status: 200
 - what_id: Req_DomainAgnosticCoreEvaluation
   origin: DOCTRINE
-  source_ref: "Goswami1952:book_p212:pdf_p231"
-  source_passage_sha256: "6c12f6c53a390b1214d88ff3f0100f3d3dc5e4679dc71ff5701840f773729cf2"
+  source_ref: Goswami1952:book_p212:pdf_p231
+  source_passage_sha256: 6c12f6c53a390b1214d88ff3f0100f3d3dc5e4679dc71ff5701840f773729cf2
   how_targets:
   - Pat_VarshphalUniversalEval
   channel: code
