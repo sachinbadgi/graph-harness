@@ -7,6 +7,8 @@ params:
   lon_max: 180.0
   rules_limit_min: 1
   rules_limit_max: 200
+  annual_age_min: 1
+  annual_age_max: 120
   remedy_duration_days: 43
   rarity_threshold: 3.5
 nodes:
@@ -596,6 +598,179 @@ nodes:
   story_id: LK-REF-DATASET-MASTER
   title: Core engines and reference schemas enforce single-source-of-truth Goswami
     projections
+- id: Rule_LatitudeMin
+  type: Rule
+  standard: LAL_KITAB
+  story_id: LK-CAP-001
+  title: Birth chart latitude must be >= -90.0 degrees
+  field: lat
+  op: ">="
+  param: lat_min
+  on_fail:
+    expect_status: 422
+  derived_from:
+    How_ApiGenerateChart:
+      lat: -90.01
+- id: Rule_LatitudeMax
+  type: Rule
+  standard: LAL_KITAB
+  story_id: LK-CAP-001
+  title: Birth chart latitude must be <= 90.0 degrees
+  field: lat
+  op: "<="
+  param: lat_max
+  on_fail:
+    expect_status: 422
+  derived_from:
+    How_ApiGenerateChart:
+      lat: 90.01
+- id: Rule_LongitudeMin
+  type: Rule
+  standard: LAL_KITAB
+  story_id: LK-CAP-001
+  title: Birth chart longitude must be >= -180.0 degrees
+  field: lon
+  op: ">="
+  param: lon_min
+  on_fail:
+    expect_status: 422
+  derived_from:
+    How_ApiGenerateChart:
+      lon: -180.01
+- id: Rule_LongitudeMax
+  type: Rule
+  standard: LAL_KITAB
+  story_id: LK-CAP-001
+  title: Birth chart longitude must be <= 180.0 degrees
+  field: lon
+  op: "<="
+  param: lon_max
+  on_fail:
+    expect_status: 422
+  derived_from:
+    How_ApiGenerateChart:
+      lon: 180.01
+- id: Rule_RulesLimitMin
+  type: Rule
+  standard: LAL_KITAB
+  story_id: LK-CAP-003
+  title: Rules catalog pagination limit must be >= 1
+  field: "?limit"
+  op: ">="
+  param: rules_limit_min
+  on_fail:
+    expect_status: 422
+  derived_from:
+    How_ApiRulesCatalog:
+      "?limit": 0
+- id: Rule_RulesLimitMax
+  type: Rule
+  standard: LAL_KITAB
+  story_id: LK-CAP-003
+  title: Rules catalog pagination limit must be <= 200
+  field: "?limit"
+  op: "<="
+  param: rules_limit_max
+  on_fail:
+    expect_status: 422
+  derived_from:
+    How_ApiRulesCatalog:
+      "?limit": 201
+- id: Rule_RulesIncludeFlaggedBool
+  type: Rule
+  standard: LAL_KITAB
+  story_id: INV-TRUTH-003
+  title: Rules catalog include_flagged query parameter must be boolean
+  field: "?include_flagged"
+  op: bool
+  on_fail:
+    expect_status: 422
+  derived_from:
+    How_ApiRulesCatalog:
+      "?include_flagged": invalid_bool
+- id: Rule_AnnualAgeMin
+  type: Rule
+  standard: LAL_KITAB
+  when_id: epoch_cycle_1
+  story_id: LK-CAP-026
+  title: Annual Varshphal predictions age must be >= 1
+  field: age
+  op: ">="
+  param: annual_age_min
+  on_fail:
+    expect_status: 400
+  derived_from:
+    How_ApiAnnualPredictions:
+      age: 0
+- id: Rule_AnnualAgeMax
+  type: Rule
+  standard: LAL_KITAB
+  when_id: cutover_dharmi_reset_75
+  story_id: LK-CAP-026
+  title: Annual Varshphal predictions age must be <= 120
+  field: age
+  op: "<="
+  param: annual_age_max
+  on_fail:
+    expect_status: 400
+  derived_from:
+    How_ApiAnnualPredictions:
+      age: 121
+- id: Rule_DomainShortlistEnum
+  type: Rule
+  standard: LAL_KITAB
+  story_id: LK-WF-012
+  title: Domain trajectory filter must be one of the 5 shortlisted domains
+  field: domain
+  op: in
+  allowed:
+  - career
+  - wealth
+  - health
+  - marriage
+  - property
+  on_fail:
+    expect_status: 400
+  derived_from:
+    How_ApiDomainTrajectories:
+      domain: __INVALID__
+- id: Rule_MonthlyDailyBirthDateIso
+  type: Rule
+  standard: LAL_KITAB
+  story_id: LK-CAP-027
+  title: Monthly/daily prediction birth_date must be a valid ISO date
+  field: birth_date
+  op: iso_date
+  on_fail:
+    expect_status: 400
+  derived_from:
+    How_ApiMonthlyDaily:
+      birth_date: not-a-date
+- id: Rule_MarriageTimingBirthDateIso
+  type: Rule
+  standard: LAL_KITAB
+  when_id: epoch_cycle_1
+  story_id: LK-CAP-028
+  title: Marriage timing prediction birth_date must be a valid ISO date
+  field: birth_date
+  op: iso_date
+  on_fail:
+    expect_status: 400
+  derived_from:
+    How_ApiMarriageTiming:
+      birth_date: not-a-date
+- id: Rule_RemedyToggleBool
+  type: Rule
+  standard: LAL_KITAB
+  story_id: LK-CAP-020
+  title: Authentic remedies use_authentic_remedy_v2 flag must be boolean
+  field: use_authentic_remedy_v2
+  op: bool
+  on_fail:
+    expect_status: 422
+  derived_from:
+    How_ApiAuthenticRemedies:
+      use_authentic_remedy_v2: invalid_bool
 edges:
 - source: LalKitabPrognostics
   target: Canonical3TierGate
@@ -664,6 +839,10 @@ bindings:
   invariant:
     expect_status: 200
     assert_payload:
+      locations.0.display_name: $string
+      locations.0.latitude: $number
+      locations.0.longitude: $number
+      locations.0.utc_offset: '+05:30'
       locations.0.timezone: Asia/Kolkata
 - what_id: Req_LocationLookupPost
   origin: ARCHITECTURE
@@ -674,6 +853,25 @@ bindings:
   invariant:
     expect_status: 200
     assert_payload:
+      locations.0.display_name: $string
+      locations.0.latitude: 16.853
+      locations.0.longitude: 74.583
+      locations.0.timezone: Asia/Kolkata
+- what_id: Req_LocationLookupPost
+  origin: ARCHITECTURE
+  how_targets:
+  - How_ApiSearchLocationPost
+  channel: api
+  policy: any_how
+  inputs:
+    How_ApiSearchLocationPost:
+      place_name: Pune
+  invariant:
+    expect_status: 200
+    assert_payload:
+      locations.0.display_name: $string
+      locations.0.latitude: 18.5204
+      locations.0.longitude: 73.8567
       locations.0.timezone: Asia/Kolkata
 - what_id: Req_GenerateBirthChart
   origin: ARCHITECTURE
@@ -687,6 +885,26 @@ bindings:
       name: Audit Native
       dob: '1985-05-15'
       tob: '12:00'
+      pob: New Delhi, India
+      planets_in_houses.Sun: $number
+      survival_hazard_curve.trajectory_points: 75
+      id: $number
+- what_id: Req_GenerateBirthChart
+  origin: ARCHITECTURE
+  how_targets:
+  - How_ApiGenerateChart
+  channel: api
+  policy: any_how
+  inputs:
+    How_ApiGenerateChart:
+      source_method: kp
+  invariant:
+    expect_status: 200
+    assert_payload:
+      name: Audit Native
+      dob: '1985-05-15'
+      planets_in_houses.Sun: $number
+      survival_hazard_curve.trajectory_points: 75
 - what_id: Req_DomainTrajectories
   origin: ARCHITECTURE
   how_targets:
@@ -699,6 +917,10 @@ bindings:
       native_name: Audit Native
       birth_year: 1985
       max_age: 75
+      domains.career.domain_key: career
+      domains.career.maturity_age: 22
+      domains.marriage.maturity_age: 25
+      domains.property.maturity_age: 28
 - what_id: Req_BirthChartsList
   origin: ARCHITECTURE
   how_targets:
@@ -740,6 +962,8 @@ bindings:
       age: 40
       year: 2024
       ruler_35yr: Saturn
+      total_predictions: $number
+      predictions: $exists
 - what_id: Req_MonthlyDailyPredictions
   origin: ARCHITECTURE
   how_targets:
@@ -752,7 +976,11 @@ bindings:
       resolution: month
       age: 41
       month_index: 1
+      day_index: 6
       month_name: Month 1 (Vaisakh)
+      monthly_ruler: Sun
+      daily_ruler: Mars
+      total_predictions: $number
 - what_id: Req_MarriageTiming
   origin: ARCHITECTURE
   when_id: epoch_cycle_1
@@ -764,7 +992,11 @@ bindings:
     expect_status: 200
     assert_payload:
       running_age: 28
+      running_year: 2012
+      annual_receptive: true
       period_ruler_35yr: Mars
+      receptive_month_index: $number
+      receptive_month_name: $string
 - what_id: Req_AuthenticRemedies
   origin: ARCHITECTURE
   how_targets:
@@ -774,8 +1006,12 @@ bindings:
   invariant:
     expect_status: 200
     assert_payload:
+      native_name: Native
       age: 40
       is_remediable: true
+      status_reason: $string
+      execution_protocol.duration_days: 43
+      toggle_state.is_active: true
 - what_id: Req_SimulateRemedies
   origin: ARCHITECTURE
   how_targets:
@@ -787,6 +1023,9 @@ bindings:
     expect_keys:
     - simulation_matrix
     - lifetime_timeline
+    assert_payload:
+      simulation_matrix: $exists
+      lifetime_timeline: $exists
 - what_id: Req_RulesCatalog
   origin: ARCHITECTURE
   how_targets:
@@ -799,6 +1038,8 @@ bindings:
       total: 1540
       limit: 50
       offset: 0
+      rules.0.id: $string
+      rules.0.audit_status: APPROVED
 - what_id: Req_RuleDetail
   origin: ARCHITECTURE
   how_targets:
@@ -808,6 +1049,9 @@ bindings:
   invariant:
     expect_status: 200
     assert_payload:
+      id: $string
+      source_rule_id: $string
+      source_page: $number
       audit_status: APPROVED
 - what_id: Req_RuleFlaggedExcluded
   origin: ARCHITECTURE
@@ -1741,6 +1985,11 @@ bindings:
   - How_ApiDomainTrajectories
   channel: api
   policy: all_variants
+  invariant:
+    expect_status: 200
+    assert_payload:
+      max_age: 75
+      domains.health.domain_key: health
 - what_id: Overlay_VarshphalCycleMultipliers
   origin: EMPIRICAL_OVERLAY
   when_id: epoch_cycle_1
@@ -1935,3 +2184,428 @@ bindings:
     expect_status: 200
     expect_keys:
     - domains
+    assert_payload:
+      max_age: 45
+      domains.career.domain_key: career
+      domains.career.maturity_age: 22
+- what_id: Rule_LatitudeMin
+  origin: ARCHITECTURE
+  how_targets:
+  - How_ApiGenerateChart
+  channel: api
+  policy: any_how
+  inputs:
+    How_ApiGenerateChart:
+      lat: 28.6139
+      lon: 77.209
+  invariant:
+    expect_status: 200
+    assert_payload:
+      dob: '1985-05-15'
+      name: Audit Native
+- what_id: Rule_LatitudeMin
+  origin: ARCHITECTURE
+  how_targets:
+  - How_ApiGenerateChart
+  channel: api
+  policy: any_how
+  inputs:
+    How_ApiGenerateChart:
+      lat: -90.0
+      lon: 77.209
+  invariant:
+    expect_status: 200
+    assert_payload:
+      dob: '1985-05-15'
+      tob: '12:00'
+- what_id: Rule_LatitudeMax
+  origin: ARCHITECTURE
+  how_targets:
+  - How_ApiGenerateChart
+  channel: api
+  policy: any_how
+  inputs:
+    How_ApiGenerateChart:
+      lat: 28.6139
+      lon: 77.209
+  invariant:
+    expect_status: 200
+    assert_payload:
+      dob: '1985-05-15'
+- what_id: Rule_LatitudeMax
+  origin: ARCHITECTURE
+  how_targets:
+  - How_ApiGenerateChart
+  channel: api
+  policy: any_how
+  inputs:
+    How_ApiGenerateChart:
+      lat: 90.0
+      lon: 77.209
+  invariant:
+    expect_status: 200
+    assert_payload:
+      dob: '1985-05-15'
+- what_id: Rule_LongitudeMin
+  origin: ARCHITECTURE
+  how_targets:
+  - How_ApiGenerateChart
+  channel: api
+  policy: any_how
+  inputs:
+    How_ApiGenerateChart:
+      lat: 28.6139
+      lon: 77.209
+  invariant:
+    expect_status: 200
+    assert_payload:
+      dob: '1985-05-15'
+- what_id: Rule_LongitudeMin
+  origin: ARCHITECTURE
+  how_targets:
+  - How_ApiGenerateChart
+  channel: api
+  policy: any_how
+  inputs:
+    How_ApiGenerateChart:
+      lat: 28.6139
+      lon: -180.0
+  invariant:
+    expect_status: 200
+    assert_payload:
+      dob: '1985-05-15'
+- what_id: Rule_LongitudeMax
+  origin: ARCHITECTURE
+  how_targets:
+  - How_ApiGenerateChart
+  channel: api
+  policy: any_how
+  inputs:
+    How_ApiGenerateChart:
+      lat: 28.6139
+      lon: 77.209
+  invariant:
+    expect_status: 200
+    assert_payload:
+      dob: '1985-05-15'
+- what_id: Rule_LongitudeMax
+  origin: ARCHITECTURE
+  how_targets:
+  - How_ApiGenerateChart
+  channel: api
+  policy: any_how
+  inputs:
+    How_ApiGenerateChart:
+      lat: 28.6139
+      lon: 180.0
+  invariant:
+    expect_status: 200
+    assert_payload:
+      dob: '1985-05-15'
+- what_id: Rule_RulesLimitMin
+  origin: ARCHITECTURE
+  how_targets:
+  - How_ApiRulesCatalog
+  channel: api
+  policy: any_how
+  inputs:
+    How_ApiRulesCatalog:
+      '?limit': 1
+  invariant:
+    expect_status: 200
+    assert_payload:
+      limit: 1
+      offset: 0
+      total: 1540
+- what_id: Rule_RulesLimitMin
+  origin: ARCHITECTURE
+  how_targets:
+  - How_ApiRulesCatalog
+  channel: api
+  policy: any_how
+  inputs:
+    How_ApiRulesCatalog:
+      '?limit': 50
+  invariant:
+    expect_status: 200
+    assert_payload:
+      limit: 50
+      offset: 0
+      total: 1540
+- what_id: Rule_RulesLimitMax
+  origin: ARCHITECTURE
+  how_targets:
+  - How_ApiRulesCatalog
+  channel: api
+  policy: any_how
+  inputs:
+    How_ApiRulesCatalog:
+      '?limit': 200
+  invariant:
+    expect_status: 200
+    assert_payload:
+      limit: 200
+      offset: 0
+      total: 1540
+- what_id: Rule_RulesLimitMax
+  origin: ARCHITECTURE
+  how_targets:
+  - How_ApiRulesCatalog
+  channel: api
+  policy: any_how
+  inputs:
+    How_ApiRulesCatalog:
+      '?limit': 10
+  invariant:
+    expect_status: 200
+    assert_payload:
+      limit: 10
+      offset: 0
+      total: 1540
+- what_id: Rule_RulesIncludeFlaggedBool
+  origin: ARCHITECTURE
+  how_targets:
+  - How_ApiRulesCatalog
+  channel: api
+  policy: any_how
+  inputs:
+    How_ApiRulesCatalog:
+      '?include_flagged': false
+  invariant:
+    expect_status: 200
+    assert_payload:
+      total: 1540
+      limit: 50
+- what_id: Rule_RulesIncludeFlaggedBool
+  origin: ARCHITECTURE
+  how_targets:
+  - How_ApiRulesCatalog
+  channel: api
+  policy: any_how
+  inputs:
+    How_ApiRulesCatalog:
+      '?include_flagged': true
+  invariant:
+    expect_status: 200
+    assert_payload:
+      limit: 50
+      offset: 0
+      total: $number
+- what_id: Rule_AnnualAgeMin
+  origin: ARCHITECTURE
+  when_id: epoch_cycle_1
+  how_targets:
+  - How_ApiAnnualPredictions
+  channel: api
+  policy: any_how
+  inputs:
+    How_ApiAnnualPredictions:
+      age: 1
+      birth_year: 1985
+  invariant:
+    expect_status: 200
+    assert_payload:
+      age: 1
+      year: 1985
+      ruler_35yr: Saturn
+- what_id: Rule_AnnualAgeMin
+  origin: ARCHITECTURE
+  when_id: epoch_cycle_1
+  how_targets:
+  - How_ApiAnnualPredictions
+  channel: api
+  policy: any_how
+  inputs:
+    How_ApiAnnualPredictions:
+      age: 16
+      birth_year: 1985
+  invariant:
+    expect_status: 200
+    assert_payload:
+      age: 16
+      year: 2000
+      ruler_35yr: Jupiter
+- what_id: Rule_AnnualAgeMax
+  origin: ARCHITECTURE
+  when_id: cutover_dharmi_reset_75
+  how_targets:
+  - How_ApiAnnualPredictions
+  channel: api
+  policy: any_how
+  inputs:
+    How_ApiAnnualPredictions:
+      age: 76
+      birth_year: 1985
+  invariant:
+    expect_status: 200
+    assert_payload:
+      age: 76
+      year: 2060
+      ruler_35yr: Jupiter-Saturn (Dharmi Reset)
+- what_id: Rule_AnnualAgeMax
+  origin: ARCHITECTURE
+  when_id: cutover_dharmi_reset_75
+  how_targets:
+  - How_ApiAnnualPredictions
+  channel: api
+  policy: any_how
+  inputs:
+    How_ApiAnnualPredictions:
+      age: 120
+      birth_year: 1985
+  invariant:
+    expect_status: 200
+    assert_payload:
+      age: 120
+      year: 2104
+      ruler_35yr: Jupiter-Saturn (Dharmi Reset)
+- what_id: Rule_DomainShortlistEnum
+  origin: ARCHITECTURE
+  how_targets:
+  - How_ApiDomainTrajectories
+  channel: api
+  policy: any_how
+  inputs:
+    How_ApiDomainTrajectories:
+      domain: career
+  invariant:
+    expect_status: 200
+    assert_payload:
+      max_age: 75
+      domains.career.domain_key: career
+      domains.career.maturity_age: 22
+- what_id: Rule_DomainShortlistEnum
+  origin: ARCHITECTURE
+  how_targets:
+  - How_ApiDomainTrajectories
+  channel: api
+  policy: any_how
+  inputs:
+    How_ApiDomainTrajectories:
+      domain: marriage
+  invariant:
+    expect_status: 200
+    assert_payload:
+      max_age: 75
+      domains.marriage.domain_key: marriage
+      domains.marriage.maturity_age: 25
+- what_id: Rule_DomainShortlistEnum
+  origin: ARCHITECTURE
+  how_targets:
+  - How_ApiDomainTrajectories
+  channel: api
+  policy: any_how
+  inputs:
+    How_ApiDomainTrajectories:
+      domain: property
+  invariant:
+    expect_status: 200
+    assert_payload:
+      max_age: 75
+      domains.property.domain_key: property
+      domains.property.maturity_age: 28
+- what_id: Rule_MonthlyDailyBirthDateIso
+  origin: ARCHITECTURE
+  how_targets:
+  - How_ApiMonthlyDaily
+  channel: api
+  policy: any_how
+  inputs:
+    How_ApiMonthlyDaily:
+      birth_date: '1985-05-15'
+      target_date: '2025-05-20'
+      resolution: month
+  invariant:
+    expect_status: 200
+    assert_payload:
+      resolution: month
+      age: 41
+      month_index: 1
+      monthly_ruler: Sun
+      daily_ruler: Mars
+- what_id: Rule_MonthlyDailyBirthDateIso
+  origin: ARCHITECTURE
+  how_targets:
+  - How_ApiMonthlyDaily
+  channel: api
+  policy: any_how
+  inputs:
+    How_ApiMonthlyDaily:
+      birth_date: '1985-05-15'
+      target_date: '2025-06-25'
+      resolution: day
+  invariant:
+    expect_status: 200
+    assert_payload:
+      resolution: day
+      age: 41
+      month_index: 2
+      day_index: 11
+      monthly_ruler: Sun
+      daily_ruler: Mars
+- what_id: Rule_MarriageTimingBirthDateIso
+  origin: ARCHITECTURE
+  when_id: epoch_cycle_1
+  how_targets:
+  - How_ApiMarriageTiming
+  channel: api
+  policy: any_how
+  inputs:
+    How_ApiMarriageTiming:
+      birth_date: '1985-05-15'
+      target_age: 28
+  invariant:
+    expect_status: 200
+    assert_payload:
+      running_age: 28
+      running_year: 2012
+      period_ruler_35yr: Mars
+- what_id: Rule_MarriageTimingBirthDateIso
+  origin: ARCHITECTURE
+  when_id: epoch_cycle_1
+  how_targets:
+  - How_ApiMarriageTiming
+  channel: api
+  policy: any_how
+  inputs:
+    How_ApiMarriageTiming:
+      birth_date: '1990-01-10'
+      target_age: 25
+  invariant:
+    expect_status: 200
+    assert_payload:
+      running_age: 25
+      running_year: 2014
+      period_ruler_35yr: Venus
+- what_id: Rule_RemedyToggleBool
+  origin: ARCHITECTURE
+  how_targets:
+  - How_ApiAuthenticRemedies
+  channel: api
+  policy: any_how
+  inputs:
+    How_ApiAuthenticRemedies:
+      use_authentic_remedy_v2: true
+      age: 40
+  invariant:
+    expect_status: 200
+    assert_payload:
+      is_remediable: true
+      toggle_state.is_active: true
+      execution_protocol.duration_days: 43
+- what_id: Rule_RemedyToggleBool
+  origin: ARCHITECTURE
+  how_targets:
+  - How_ApiAuthenticRemedies
+  channel: api
+  policy: any_how
+  inputs:
+    How_ApiAuthenticRemedies:
+      use_authentic_remedy_v2: false
+      age: 40
+  invariant:
+    expect_status: 200
+    assert_payload:
+      is_active: false
+      use_authentic_remedy_v2: false
+      toggle_state.is_active: false

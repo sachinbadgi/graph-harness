@@ -59,6 +59,10 @@ nodes:
   click:
   - Career & Work
 - id: How_VarshphalView
+  # NOTE: #annual-predictions-panel (index.html:208, generator.py:5883) has no unique visible
+  # interactive element: all 13 #annual-domain-filters buttons duplicate #domain-filters labels,
+  # #toggle-varshphal-mode is display:none, and #age-slider lives in #app-sidebar (no range handler
+  # in default_viewstate_handler). Left active (not deferred) so L2/L3 reports this honest UI gap.
   type: ScreenState
   actor: ASTROLOGER
   route: /app/
@@ -68,6 +72,8 @@ nodes:
   type: ScreenState
   actor: ASTROLOGER
   route: /app/
+  deferred: true
+  deferred_reason: "Panel #reactive-kundli-panel is inside #secondary-gadgets-container (style='display: none !important;') in /app/ — unrendered in UI; API endpoints remain actively tested."
   aria_snapshot: "- banner:\n  - text: /Lal Kitab v4 Engine/\n"
 - id: How_RemedyPanel
   type: ScreenState
@@ -106,12 +112,16 @@ nodes:
   type: ScreenState
   actor: ASTROLOGER
   route: /app/
+  deferred: true
+  deferred_reason: "Rules Engine Inspector table (#rules-tbody) is inside #secondary-gadgets-container (style='display: none !important;') in /app/ — unrendered in UI; /api/rules endpoints remain actively tested."
   aria_snapshot: "- banner:\n  - text: /Lal Kitab v4 Engine/\n"
   profile: ifml_worklist_screen
 - id: How_LoginScreen
   type: ScreenState
   actor: ANONYMOUS
   route: /app/
+  deferred: true
+  deferred_reason: "No login form or auth screen exists in lalkitab/ui/web/index.html; /login is API-only and remains actively tested."
   aria_snapshot: "- banner:\n  - text: /Lal Kitab v4 Engine/\n"
 - id: How_ApiLoginBad
   type: ApiEndpointState

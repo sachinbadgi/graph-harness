@@ -77,11 +77,12 @@ def test_audit_depth_on_lal_kitab_example():
     l2 = audit_depth(spec, "L2")
     l3 = audit_depth(spec, "L3")
     assert l1 == []
-    assert len(l2) > 0
-    assert len(l3) >= len(l2)
-    assert any("How_StateLedger" in g for g in l2)
-    assert any("How_RulesInspector" in g for g in l2)
-    assert any("How_LoginScreen" in g for g in l2)
+    # Only How_VarshphalView remains an active honest UI gap (#annual-domain-filters duplicates #domain-filters).
+    assert len(l2) == 1
+    assert "How_VarshphalView" in l2[0]
+    assert l3 == l2
+    for deferred_id in ("How_StateLedger", "How_RulesInspector", "How_LoginScreen"):
+        assert not any(deferred_id in g for g in l2), f"Deferred UI screen {deferred_id} should not be flagged: {l2}"
     for deep_id in (
         "How_KundaliInput",
         "How_EnrichedChart",

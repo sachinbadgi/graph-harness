@@ -38,9 +38,12 @@ from lal_kitab_plugin.reference_data import (
     CANONICAL_LAMP_HOUSES,
     CANONICAL_PAKKA_AAYU,
     CANONICAL_PAKKA_GHAR,
+    DEFAULT_REF_XLSX_PATH,
     load_reference_tables,
     validate_reference_data_alignment,
+    validate_reference_xlsx_alignment,
 )
+from lal_kitab_plugin.xlsx_io import read_xlsx, write_xlsx
 from lal_kitab_plugin.remedy_guardrails import (
     RemedyGuardrailResult,
     evaluate_remedy_proposal,
@@ -159,7 +162,10 @@ class LalKitabAdvisor:
     def guide(self, spec: Any) -> List[str]:
         if not _is_lal_kitab_spec(spec):
             return []
-        tips = ["lal_kitab: annotate DOCTRINE rules with verified 'rule_id' / 'source_ref' citations"]
+        tips = [
+            "lal_kitab: annotate DOCTRINE rules with verified 'rule_id' / 'source_ref' citations",
+            f"lal_kitab: design-time reference workbook available at {DEFAULT_REF_XLSX_PATH.name} (rebuild via build_reference_xlsx.py)",
+        ]
         if resolve_rules_db_path() is None:
             tips.append("lal_kitab: enriched_rules.db unavailable offline; set LAL_KITAB_RULES_DB_PATH to verify citations")
         return tips
@@ -168,6 +174,7 @@ class LalKitabAdvisor:
         if not _is_lal_kitab_spec(spec):
             return []
         root_p = Path(root) if root is not None else None
+        findings: List[str] = list(validate_reference_xlsx_alignment(repo_root=root_p))
         explicit = None
         if root_p is not None:
             for cand in (root_p / "enriched_rules.db", root_p / "data" / "enriched_rules.db"):
@@ -176,9 +183,8 @@ class LalKitabAdvisor:
                     break
         db_path = resolve_rules_db_path(explicit)
         if db_path is None:
-            return []
+            return findings
         corpus = load_goswami_corpus(db_path)
-        findings: List[str] = []
         for node in getattr(spec, "nodes", ()):
             if str(node.get("standard", "")).upper() != "LAL_KITAB":
                 continue
@@ -219,6 +225,7 @@ __all__ = [
     "CANONICAL_LAMP_HOUSES",
     "CANONICAL_PAKKA_AAYU",
     "CANONICAL_PAKKA_GHAR",
+    "DEFAULT_REF_XLSX_PATH",
     "audit_ast_node_coverage",
     "build_g_when_epochs",
     "build_lalkitab_scenario_graph",
@@ -232,10 +239,13 @@ __all__ = [
     "load_lalkitab_service_domains",
     "load_reference_tables",
     "maheena_sun_house",
+    "read_xlsx",
     "register_lal_kitab_advisor",
     "register_lal_kitab_plugin",
     "register_standard",
     "resolve_rules_db_path",
     "validate_reference_data_alignment",
+    "validate_reference_xlsx_alignment",
     "validate_rule_ref",
+    "write_xlsx",
 ]
