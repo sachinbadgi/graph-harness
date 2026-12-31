@@ -1,5 +1,108 @@
 domain: LalKitabV4
 layer: code_how
+params:
+  design:
+    lal_kitab_reference_xlsx: examples/lal_kitab_plugin/data/lal_kitab_reference_tables.xlsx
+    lal_kitab_reference_catalogs:
+    - source_ref: enriched_rules.db
+      how_target: How_ApiRulesCatalog
+    - source_ref: batch10_5planes_augmentations.json
+      how_target: How_ApiRulesCatalog
+    - source_ref: batch10_wealth_exegesis_catalog.json
+      how_target: How_ApiRulesCatalog
+    - source_ref: batch11_5planes_augmentations.json
+      how_target: How_ApiRulesCatalog
+    - source_ref: batch11_wealth_exegesis_catalog.json
+      how_target: How_ApiRulesCatalog
+    - source_ref: batch12_5planes_augmentations.json
+      how_target: How_ApiRulesCatalog
+    - source_ref: batch12_wealth_exegesis_catalog.json
+      how_target: How_ApiRulesCatalog
+    - source_ref: batch13_5planes_augmentations.json
+      how_target: How_ApiRulesCatalog
+    - source_ref: batch13_progeny_exegesis_catalog.json
+      how_target: How_ApiRulesCatalog
+    - source_ref: batch14_5planes_augmentations.json
+      how_target: How_ApiRulesCatalog
+    - source_ref: batch14_progeny_exegesis_catalog.json
+      how_target: How_ApiRulesCatalog
+    - source_ref: batch15_5planes_augmentations.json
+      how_target: How_ApiRulesCatalog
+    - source_ref: batch15_longevity_property_exegesis_catalog.json
+      how_target: How_ApiRulesCatalog
+    - source_ref: batch16_5planes_augmentations.json
+      how_target: How_ApiRulesCatalog
+    - source_ref: batch16_property_enemies_gains_exegesis_catalog.json
+      how_target: How_ApiRulesCatalog
+    - source_ref: batch17_5planes_augmentations.json
+      how_target: How_ApiRulesCatalog
+    - source_ref: batch17_final_exegesis_catalog.json
+      how_target: How_ApiRulesCatalog
+    - source_ref: batch1_5planes_augmentations.json
+      how_target: How_ApiRulesCatalog
+    - source_ref: batch1_marriage_exegesis_catalog.json
+      how_target: How_ApiMarriageTiming
+    - source_ref: batch2_5planes_augmentations.json
+      how_target: How_ApiRulesCatalog
+    - source_ref: batch2_marriage_exegesis_catalog.json
+      how_target: How_ApiMarriageTiming
+    - source_ref: batch3_5planes_augmentations.json
+      how_target: How_ApiRulesCatalog
+    - source_ref: batch3_marriage_exegesis_catalog.json
+      how_target: How_ApiMarriageTiming
+    - source_ref: batch4_5planes_augmentations.json
+      how_target: How_ApiRulesCatalog
+    - source_ref: batch4_health_exegesis_catalog.json
+      how_target: How_ApiRulesCatalog
+    - source_ref: batch5_5planes_augmentations.json
+      how_target: How_ApiRulesCatalog
+    - source_ref: batch5_health_exegesis_catalog.json
+      how_target: How_ApiRulesCatalog
+    - source_ref: batch6_5planes_augmentations.json
+      how_target: How_ApiRulesCatalog
+    - source_ref: batch6_health_exegesis_catalog.json
+      how_target: How_ApiRulesCatalog
+    - source_ref: batch7_5planes_augmentations.json
+      how_target: How_ApiRulesCatalog
+    - source_ref: batch7_career_exegesis_catalog.json
+      how_target: How_ApiRulesCatalog
+    - source_ref: batch8_5planes_augmentations.json
+      how_target: How_ApiRulesCatalog
+    - source_ref: batch8_career_exegesis_catalog.json
+      how_target: How_ApiRulesCatalog
+    - source_ref: batch9_5planes_augmentations.json
+      how_target: How_ApiRulesCatalog
+    - source_ref: batch9_wealth_exegesis_catalog.json
+      how_target: How_ApiRulesCatalog
+    - source_ref: lalkitab_astrological_grammar.yaml
+      how_target: How_ApiRulesCatalog
+    - source_ref: lalkitab_chart_systems_reference.yaml
+      how_target: How_ApiRulesCatalog
+    - source_ref: lalkitab_domain_forecasting_matrix.yaml
+      how_target: How_ApiDomainTrajectories
+      origin: EMPIRICAL_OVERLAY
+    - source_ref: lalkitab_domain_hazard_acceleration_matrix.yaml
+      how_target: How_ApiDomainTrajectories
+      origin: EMPIRICAL_OVERLAY
+    - source_ref: lalkitab_ephemeris_benchmark_invariants.yaml
+      how_target: How_ApiEphemerisHealth
+    - source_ref: lalkitab_event_rule_mapping_catalogue.yaml
+      how_target: How_ApiRulesCatalog
+    - source_ref: lalkitab_geographic_locations.yaml
+      how_target: How_ApiSearchLocationGet
+    - source_ref: lalkitab_planetary_articles.yaml
+      how_target: How_ApiRulesCatalog
+    - source_ref: lalkitab_rarity_quantile_matrix.yaml
+      how_target: How_ApiRulesCatalog
+    - source_ref: lalkitab_reference_tables.yaml
+      how_target: How_ApiRulesCatalog
+    - source_ref: lalkitab_remedies_and_prohibitions_catalog.yaml
+      how_target: How_ApiAuthenticRemedies
+    - source_ref: lalkitab_survival_hazard_matrix.yaml
+      how_target: How_ApiDomainTrajectories
+      origin: EMPIRICAL_OVERLAY
+    - source_ref: lalkitab_varshphal_matrices.yaml
+      how_target: How_ApiAnnualPredictions
 nodes:
   - id: Arch_Schemas_DataContracts
     type: ArchModule
