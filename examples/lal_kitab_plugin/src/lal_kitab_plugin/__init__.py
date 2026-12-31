@@ -5,7 +5,10 @@ entry_points('symphony_svts.domains') with strictly scoped TypeRegistry hooks.
 """
 
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+import json
+import re
+import sqlite3
+from typing import Any, Dict, List, Optional, Set
 
 from lal_kitab_plugin.canonical_3tier_gate import (
     STANDARD_REGISTRY,
@@ -93,6 +96,53 @@ def register_lal_kitab_plugin(behavior_reg: Any, type_reg: Any) -> None:
     type_reg.scaffold_hooks.append(_scaffold)
 
 
+def audit_ast_node_coverage(db_path: Path, engine_path: Path) -> List[str]:
+    """Fail-closed check: flags APPROVED DB rules whose AST condition node types are unhandled by rules_engine.py."""
+    if not (db_path.is_file() and engine_path.is_file()):
+        return []
+    src = engine_path.read_text(encoding="utf-8")
+    handled: Set[str] = set(re.findall(r'n_type\s*==\s*"([^"]+)"', src))
+    for grp in re.findall(r"n_type\s+in\s+\(([^)]+)\)", src):
+        handled.update(re.findall(r'"([^"]+)"', grp))
+    if not handled:
+        return [f"AST coverage check: no n_type handlers parsed from {engine_path}"]
+    conn = sqlite3.connect(f"file:{db_path}?mode=ro", uri=True)
+    try:
+        rows = conn.execute(
+            "SELECT id, condition FROM enriched_deterministic_rules WHERE audit_status = 'APPROVED'"
+        ).fetchall()
+    finally:
+        conn.close()
+    unhandled: Dict[str, List[str]] = {}
+
+    def _walk(node: Any, seen: Set[str]) -> None:
+        if isinstance(node, dict):
+            nt = node.get("type")
+            if isinstance(nt, str) and nt and nt not in handled:
+                seen.add(nt)
+            for v in node.values():
+                _walk(v, seen)
+        elif isinstance(node, list):
+            for item in node:
+                _walk(item, seen)
+
+    for rid, raw in rows:
+        if not raw:
+            continue
+        try:
+            doc = json.loads(raw)
+        except json.JSONDecodeError:
+            continue
+        seen: Set[str] = set()
+        _walk(doc, seen)
+        for nt in sorted(seen):
+            unhandled.setdefault(nt, []).append(str(rid))
+    return [
+        f"Unhandled AST node type '{nt}' in {len(rids)} APPROVED rule(s): {', '.join(rids)}"
+        for nt, rids in sorted(unhandled.items())
+    ]
+
+
 class LalKitabAdvisor:
     """Authoring/PR-lint-time advisor with graceful offline fallback when corpus DB is absent."""
 
@@ -107,7 +157,13 @@ class LalKitabAdvisor:
     def check(self, spec: Any, root: Optional[Path] = None) -> List[str]:
         if not _is_lal_kitab_spec(spec):
             return []
-        explicit = Path(root) / "enriched_rules.db" if root is not None and (Path(root) / "enriched_rules.db").is_file() else None
+        root_p = Path(root) if root is not None else None
+        explicit = None
+        if root_p is not None:
+            for cand in (root_p / "enriched_rules.db", root_p / "data" / "enriched_rules.db"):
+                if cand.is_file():
+                    explicit = cand
+                    break
         db_path = resolve_rules_db_path(explicit)
         if db_path is None:
             return []
@@ -122,6 +178,10 @@ class LalKitabAdvisor:
             ok, reason = validate_rule_ref(str(ref), corpus)
             if not ok:
                 findings.append(f"Node '{node.get('id')}' has invalid Lal Kitab rule_id '{ref}' ({reason})")
+        if root_p is not None:
+            eng = root_p / "lalkitab" / "rules" / "rules_engine.py"
+            if eng.is_file():
+                findings.extend(audit_ast_node_coverage(db_path, eng))
         return findings
 
 
@@ -142,6 +202,7 @@ __all__ = [
     "PAKKA_AAYU_AGES",
     "RemedyGuardrailResult",
     "STANDARD_REGISTRY",
+    "audit_ast_node_coverage",
     "build_g_when_epochs",
     "build_lalkitab_scenario_graph",
     "build_scaffold_nodes",

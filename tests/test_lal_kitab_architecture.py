@@ -284,3 +284,39 @@ def test_non_vacuous_oracle_depth_and_reference_dataset_metrics():
     assert cov["oracle_depth_gaps"] == ["Ref_35YrCycle", "Req_StatusOnly"]
     assert cov["reference_dataset_coverage"] == 0.5
     assert cov["reference_dataset_gaps"] == ["Ref_PakkaGhar"]
+
+
+def test_audit_ast_node_coverage_flags_unhandled_approved_rules(tmp_path: Path):
+    """audit_ast_node_coverage fails loudly on APPROVED DB rules using unhandled rules_engine AST types."""
+    import json
+    from lal_kitab_plugin import LalKitabAdvisor, audit_ast_node_coverage
+    from symphony_svts.schema import DomainSpec
+
+    db = tmp_path / "data" / "enriched_rules.db"
+    db.parent.mkdir(parents=True)
+    conn = sqlite3.connect(db)
+    conn.execute(
+        "CREATE TABLE enriched_deterministic_rules (id TEXT PRIMARY KEY, source_rule_id TEXT, source_page INTEGER, audit_status TEXT, duplicate_of TEXT, domain TEXT, description TEXT, condition TEXT, outcome_type TEXT, polarity TEXT, rarity_weight REAL, primary_locus TEXT, confidence_score REAL, vernacular_translation TEXT, sthala_dwelling_vastu TEXT, kaal_era_translation TEXT, patra_lifestyle_karma TEXT, prohibitions_parhez TEXT, remedy_transference_upaya TEXT)"
+    )
+    conn.execute(
+        "INSERT INTO enriched_deterministic_rules VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        ("R_OK", "S_OK", 1, "APPROVED", None, "marriage", "ok", json.dumps({"type": "placement", "planet": "Sun"}), "x", "pos", 1.0, "", 1.0, "", "", "", "", "", ""),
+    )
+    conn.execute(
+        "INSERT INTO enriched_deterministic_rules VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        ("R_BAD", "S_BAD", 2, "APPROVED", None, "career", "bad", json.dumps({"type": "AND", "conditions": [{"type": "trade_sector", "sector": "iron"}]}), "x", "neg", 1.0, "", 1.0, "", "", "", "", "", ""),
+    )
+    conn.commit()
+    conn.close()
+
+    eng = tmp_path / "lalkitab" / "rules" / "rules_engine.py"
+    eng.parent.mkdir(parents=True)
+    eng.write_text('if n_type == "AND": pass\nelif n_type in ("placement", "conjunction"): pass\n', encoding="utf-8")
+
+    errs = audit_ast_node_coverage(db, eng)
+    assert len(errs) == 1
+    assert "trade_sector" in errs[0] and "R_BAD" in errs[0]
+    assert "R_OK" not in errs[0]
+
+    adv_errs = LalKitabAdvisor().check(DomainSpec(domain="lal_kitab_v4", nodes=[], edges=[]), root=tmp_path)
+    assert any("trade_sector" in msg for msg in adv_errs)
