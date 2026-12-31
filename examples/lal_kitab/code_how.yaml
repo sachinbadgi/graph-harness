@@ -104,254 +104,617 @@ params:
     - source_ref: lalkitab_varshphal_matrices.yaml
       how_target: How_ApiAnnualPredictions
 nodes:
-  - id: Arch_Schemas_DataContracts
-    type: ArchModule
-    module: lalkitab.schemas.data_contracts
-    expected_roles: ["should_not_import"]
-    should_not_import: ["lalkitab.rules*", "lalkitab.core*", "lalkitab.api*", "lalkitab.ui*"]
-
-  - id: Arch_Core_SynthesisReporter
-    type: ArchModule
-    module: lalkitab.core.synthesis_reporter
-    expected_roles: ["should_not_import"]
-    should_not_import: ["lalkitab.ui*", "lalkitab.api*", "lalkitab.rules*"]
-
-  - id: Arch_Core_PredictionRunner
-    type: ArchModule
-    module: lalkitab.core.prediction_runner
-    expected_roles: ["should_not_import"]
-    should_not_import: ["lalkitab.ui*", "lalkitab.api*"]
-
-  - id: Arch_Rules_RulesEngine
-    type: ArchModule
-    module: lalkitab.rules.rules_engine
-    expected_roles: ["should_not_import"]
-    should_not_import: ["lalkitab.api*", "lalkitab.ui*"]
-
-  - id: Arch_Schemas_LkConstants
-    type: ArchModule
-    module: lalkitab.schemas.lk_constants
-    expected_roles: ["should_not_import"]
-    should_not_import: ["lalkitab.rules*", "lalkitab.core*", "lalkitab.api*", "lalkitab.ui*"]
-
-  - id: Arch_Trigraph_Engine
-    type: ArchModule
-    module: lalkitab.trigraph.engine
-    expected_roles: ["should_not_import"]
-    should_not_import: ["lalkitab.api*", "lalkitab.ui*"]
-
-  - id: Pat_RulesEngineApprovedOnly
-    type: DesignPatternCheck
-    file: lalkitab/rules/rules_engine.py
-    expected_roles: ["required_calls"]
-    required_calls: ["execute", "connect", "close"]
-
-  - id: Pat_UiGeneratorEscapeHtml
-    type: DesignPatternCheck
-    file: lalkitab/ui/generator.py
-    expected_roles: ["required_calls"]
-    required_calls: ["compile_html_template", "compile_javascript_controller"]
-
-  - id: Pat_ServerHardenedRulesApi
-    type: DesignPatternCheck
-    file: lalkitab/api/server.py
-    expected_roles: ["required_calls"]
-    required_calls: ["CatalogStore", "Query"]
-
-  - id: Arch_Api_Server
-    type: ArchModule
-    module: lalkitab.api.server
-    expected_roles: ["should_not_import"]
-    should_not_import: ["lalkitab.ui*", "sqlite3", "lalkitab.rules.empirical_benchmark_engine*"]
-
-  - id: Arch_Api_CatalogStore
-    type: ArchModule
-    module: lalkitab.api.catalog_store
-    expected_roles: ["should_not_import"]
-    should_not_import: ["lalkitab.ui*", "lalkitab.api.server*"]
-
-  - id: Arch_Api_RequestModels
-    type: ArchModule
-    module: lalkitab.api.request_models
-    expected_roles: ["should_not_import"]
-    should_not_import: ["lalkitab.ui*", "lalkitab.rules*", "lalkitab.core*"]
-
-  - id: Pat_ServerPredictionRunnerUsage
-    type: DesignPatternCheck
-    file: lalkitab/api/server.py
-    expected_roles: ["required_calls"]
-    required_calls: ["PredictionRunner", "load_natal_baseline", "generate_predictions"]
-
-  - id: Pat_ServerUsesCatalogStore
-    type: DesignPatternCheck
-    file: lalkitab/api/server.py
-    expected_roles: ["required_calls"]
-    required_calls: ["list_public_figures", "query_rules", "get_rule"]
-
-  - id: Pat_EngineRunnerPredictionRunner
-    type: DesignPatternCheck
-    file: lalkitab/core/engine_runner.py
-    expected_roles: ["required_calls"]
-    required_calls: ["PredictionRunner"]
-
-  - id: Pat_VarshphalMatrixCanonical
-    type: DesignPatternCheck
-    file: lalkitab/rules/annual_varshphal_engine.py
-    expected_roles: ["required_calls"]
-    required_calls: ["get_varshphal_house", "_load_remedy_catalog", "sorted"]
-
-  - id: Pat_RulesEngineGrammarOperators
-    type: DesignPatternCheck
-    file: lalkitab/rules/rules_engine.py
-    expected_roles: ["required_calls", "required_refs"]
-    required_calls: ["_is_planet_manda"]
-    required_refs: ["HOUSE_ASPECT_TARGETS"]
-
-  - id: Pat_AntiGemstoneRemedyProtocol
-    type: DesignPatternCheck
-    file: lalkitab/rules/authentic_remedy_engine.py
-    expected_roles: ["required_refs"]
-    required_refs: ["def get_chart_execution_protocol"]
-
-  - id: Pat_RemedyEngineSsotImports
-    type: DesignPatternCheck
-    file: lalkitab/rules/remedy_engine.py
-    expected_roles: ["required_refs"]
-    required_refs: ["PUCCA_GHARS_EXTENDED", "LK_MASNUI_TO_STANDARD", "LK_GOSWAMI_PAIR_TARGETS"]
-
-  - id: Pat_LkConstantsMasnuiSsot
-    type: DesignPatternCheck
-    file: lalkitab/schemas/lk_constants.py
-    expected_roles: ["required_refs"]
-    required_refs: ["MASNUI_FORMATION_RULES", "MASNUI_TO_STANDARD"]
-
-  - id: Pat_Canonical3TierEngine
-    type: DesignPatternCheck
-    file: lalkitab/rules/canonical_3tier_engine.py
-    expected_roles: ["required_calls"]
-    required_calls: ["get_kismat_awakening", "compute_kismat_impulse"]
-
-  - id: Pat_VarshphalTimingEngine
-    type: DesignPatternCheck
-    file: lalkitab/rules/varshphal_timing_engine.py
-    expected_roles: ["required_calls", "required_refs"]
-    required_calls: ["get_varshphal_house"]
-    required_refs: ["CHIRAG_HOUSES"]
-
-  - id: Pat_VarshphalUniversalEval
-    type: DesignPatternCheck
-    file: lalkitab/rules/varshphal_timing_engine.py
-    expected_roles: ["required_calls", "required_refs"]
-    required_calls: ["evaluate_annual_chart_state", "filter_natal_rules_for_varshphal", "project_domain_report"]
-    required_refs: ["def evaluate_annual_chart_state", "def filter_natal_rules_for_varshphal", "def project_domain_report"]
-
-  - id: Pat_ChartEnricherTevaMasnui
-    type: DesignPatternCheck
-    file: lalkitab/core/chart_enricher.py
-    expected_roles: ["required_calls", "required_refs"]
-    required_calls: ["classify_teva_types", "evaluate_inverse_aspects", "evaluate_joint_wall", "is_lk_mahadasha_shielded"]
-    required_refs: ["MASNUI_FORMATION_RULES", "dharmi_kundli_status", "mangal_badh_status", "birthday_birthtime_pair"]
-
-  - id: Pat_VarshphalClassicalGrammarWiring
-    type: DesignPatternCheck
-    file: lalkitab/rules/varshphal_timing_engine.py
-    expected_roles: ["required_calls", "required_refs"]
-    required_calls: ["evaluate_inverse_aspects", "evaluate_joint_wall", "is_in_40_day_grace", "is_lk_mahadasha_shielded", "get_conjoined_effective_age"]
-    required_refs: ["longevity", "grace_window", "birthday_birthtime_pair"]
-
-  - id: Pat_ChartTransformerMatrixSsot
-    type: DesignPatternCheck
-    file: lalkitab/core/chart_transformer.py
-    expected_roles: ["required_refs"]
-    required_refs: ["VARSHPHAL_YEAR_MATRIX"]
-
-  - id: Pat_StateLedgerDecay
-    type: DesignPatternCheck
-    file: lalkitab/core/state_ledger.py
-    expected_roles: ["required_refs"]
-    required_refs: ["def apply_annual_decay", "DEFAULT_TRAUMA_DECAY_RATE"]
-
-  - id: Pat_ChartEnricherLedgerWiring
-    type: DesignPatternCheck
-    file: lalkitab/core/chart_enricher.py
-    expected_roles: ["required_refs"]
-    required_refs: ["ledger_summary", "cumulative_strength_summary", "calculate_chart_strengths"]
-
-  - id: Pat_ContextualAssemblerPolarity
-    type: DesignPatternCheck
-    file: lalkitab/core/contextual_assembler.py
-    expected_roles: ["required_refs"]
-    required_refs: ["_is_malefic_hit", "activation_status", "polarity", "rarity_weight", "information_bits"]
-
-  - id: Pat_GocharTransitHelper
-    type: DesignPatternCheck
-    file: lalkitab/rules/gochar_transit_helper.py
-    expected_roles: ["required_refs"]
-    required_refs: ["def compute_gochar_snapshot", "sky_signature", "double_transit_houses"]
-
-  - id: Pat_BenchmarkExactVarshphalAge
-    type: DesignPatternCheck
-    file: lalkitab/rules/empirical_benchmark_engine.py
-    verification_kind: benchmark
-    evidence_schema: ["true_positives", "false_positives", "false_negatives", "true_negatives", "mean_timing_error_years"]
-    expected_roles: ["required_refs"]
-    required_refs: ["def compute_exact_varshphal_age", "def is_placeholder_event_date", "def is_junk_biographical_event"]
-
-  - id: Pat_BenchmarkCohortRunner
-    type: DesignPatternCheck
-    file: scripts/run_full_public_figures_confusion_benchmark.py
-    verification_kind: benchmark
-    evidence_schema: ["total_figures_evaluated", "total_historical_events", "confusion_matrix", "domain_aligned_scorecard"]
-    expected_roles: ["required_refs"]
-    required_refs: ["def select_benchmark_cohort", "def run_full_benchmark", "def _rotate_summary_snapshot"]
-
-  - id: Pat_AblationFuzzer
-    type: DesignPatternCheck
-    file: scripts/run_ablation_fuzzer.py
-    verification_kind: fuzzer
-    evidence_schema: ["seed", "p_values", "benjamini_hochberg", "stage1_results"]
-    expected_roles: ["required_refs"]
-    required_refs: ["def run_fuzzer", "def benjamini_hochberg", "def build_stage1_configs", "def build_stage2_combos"]
-
-  - id: Pat_Staged3DomainFuzzer
-    type: DesignPatternCheck
-    file: scripts/run_staged_3domain_fuzzer.py
-    verification_kind: fuzzer
-    evidence_schema: ["seed", "perms", "frozen_rule_mask"]
-    expected_roles: ["required_refs"]
-    required_refs: ["def run_cohort", "def _eval_bool_matrix", "def _train_frozen_rule_mask"]
-
-  - id: Pat_VarshphalDomainFuzzer
-    type: DesignPatternCheck
-    file: scripts/run_varshphal_domain_fuzzer.py
-    verification_kind: fuzzer
-    evidence_schema: ["seed", "perms", "signals"]
-    expected_roles: ["required_refs"]
-    required_refs: ["def build_or_load_vp_cache", "def _evaluate_binary_signal", "def _evaluate_score_quantile"]
-
-  - id: Pat_LifelineMilestonesEngine
-    type: DesignPatternCheck
-    file: lalkitab/rules/lifeline_milestones_engine.py
-    expected_roles: ["required_calls"]
-    required_calls: ["get_35_year_ruler"]
-
-  - id: Pat_TrigraphEngineGoswamiAlignment
-    type: DesignPatternCheck
-    file: lalkitab/trigraph/engine.py
-    expected_roles: ["required_calls", "required_refs"]
-    required_calls: ["compile_what_graph", "build_when_graph"]
-    required_refs: ["CYCLE_35_YEAR_RANGES"]
-
+- id: Arch_Schemas_DataContracts
+  type: ArchModule
+  module: lalkitab.schemas.data_contracts
+  expected_roles:
+  - should_not_import
+  should_not_import:
+  - lalkitab.rules*
+  - lalkitab.core*
+  - lalkitab.api*
+  - lalkitab.ui*
+- id: Arch_Core_SynthesisReporter
+  type: ArchModule
+  module: lalkitab.core.synthesis_reporter
+  expected_roles:
+  - should_not_import
+  should_not_import:
+  - lalkitab.ui*
+  - lalkitab.api*
+  - lalkitab.rules*
+- id: Arch_Core_PredictionRunner
+  type: ArchModule
+  module: lalkitab.core.prediction_runner
+  expected_roles:
+  - should_not_import
+  should_not_import:
+  - lalkitab.ui*
+  - lalkitab.api*
+- id: Arch_Rules_RulesEngine
+  type: ArchModule
+  module: lalkitab.rules.rules_engine
+  expected_roles:
+  - should_not_import
+  should_not_import:
+  - lalkitab.api*
+  - lalkitab.ui*
+- id: Arch_Schemas_LkConstants
+  type: ArchModule
+  module: lalkitab.schemas.lk_constants
+  expected_roles:
+  - should_not_import
+  should_not_import:
+  - lalkitab.rules*
+  - lalkitab.core*
+  - lalkitab.api*
+  - lalkitab.ui*
+- id: Arch_Trigraph_Engine
+  type: ArchModule
+  module: lalkitab.trigraph.engine
+  expected_roles:
+  - should_not_import
+  should_not_import:
+  - lalkitab.api*
+  - lalkitab.ui*
+- id: Pat_RulesEngineApprovedOnly
+  type: DesignPatternCheck
+  file: lalkitab/rules/rules_engine.py
+  expected_roles:
+  - required_calls
+  required_calls:
+  - execute
+  - connect
+  - close
+- id: Pat_UiGeneratorEscapeHtml
+  type: DesignPatternCheck
+  file: lalkitab/ui/generator.py
+  expected_roles:
+  - required_calls
+  required_calls:
+  - compile_html_template
+  - compile_javascript_controller
+- id: Pat_ServerHardenedRulesApi
+  type: DesignPatternCheck
+  file: lalkitab/api/server.py
+  expected_roles:
+  - required_calls
+  required_calls:
+  - CatalogStore
+  - Query
+- id: Arch_Api_Server
+  type: ArchModule
+  module: lalkitab.api.server
+  expected_roles:
+  - should_not_import
+  should_not_import:
+  - lalkitab.ui*
+  - sqlite3
+  - lalkitab.rules.empirical_benchmark_engine*
+- id: Arch_Api_CatalogStore
+  type: ArchModule
+  module: lalkitab.api.catalog_store
+  expected_roles:
+  - should_not_import
+  should_not_import:
+  - lalkitab.ui*
+  - lalkitab.api.server*
+- id: Arch_Api_RequestModels
+  type: ArchModule
+  module: lalkitab.api.request_models
+  expected_roles:
+  - should_not_import
+  should_not_import:
+  - lalkitab.ui*
+  - lalkitab.rules*
+  - lalkitab.core*
+- id: Pat_ServerPredictionRunnerUsage
+  type: DesignPatternCheck
+  file: lalkitab/api/server.py
+  expected_roles:
+  - required_calls
+  required_calls:
+  - PredictionRunner
+  - load_natal_baseline
+  - generate_predictions
+- id: Pat_ServerUsesCatalogStore
+  type: DesignPatternCheck
+  file: lalkitab/api/server.py
+  expected_roles:
+  - required_calls
+  required_calls:
+  - list_public_figures
+  - query_rules
+  - get_rule
+- id: Pat_EngineRunnerPredictionRunner
+  type: DesignPatternCheck
+  file: lalkitab/core/engine_runner.py
+  expected_roles:
+  - required_calls
+  required_calls:
+  - PredictionRunner
+- id: Pat_VarshphalMatrixCanonical
+  type: DesignPatternCheck
+  file: lalkitab/rules/annual_varshphal_engine.py
+  expected_roles:
+  - required_calls
+  required_calls:
+  - get_varshphal_house
+  - _load_remedy_catalog
+  - sorted
+- id: Pat_RulesEngineGrammarOperators
+  type: DesignPatternCheck
+  file: lalkitab/rules/rules_engine.py
+  expected_roles:
+  - required_calls
+  - required_refs
+  required_calls:
+  - _is_planet_manda
+  required_refs:
+  - HOUSE_ASPECT_TARGETS
+- id: Pat_AntiGemstoneRemedyProtocol
+  type: DesignPatternCheck
+  file: lalkitab/rules/authentic_remedy_engine.py
+  expected_roles:
+  - required_refs
+  required_refs:
+  - def get_chart_execution_protocol
+- id: Pat_RemedyEngineSsotImports
+  type: DesignPatternCheck
+  file: lalkitab/rules/remedy_engine.py
+  expected_roles:
+  - required_refs
+  required_refs:
+  - PUCCA_GHARS_EXTENDED
+  - LK_MASNUI_TO_STANDARD
+  - LK_GOSWAMI_PAIR_TARGETS
+- id: Pat_LkConstantsMasnuiSsot
+  type: DesignPatternCheck
+  file: lalkitab/schemas/lk_constants.py
+  expected_roles:
+  - required_refs
+  required_refs:
+  - MASNUI_FORMATION_RULES
+  - MASNUI_TO_STANDARD
+- id: Pat_Canonical3TierEngine
+  type: DesignPatternCheck
+  file: lalkitab/rules/canonical_3tier_engine.py
+  expected_roles:
+  - required_calls
+  required_calls:
+  - get_kismat_awakening
+  - compute_kismat_impulse
+- id: Pat_VarshphalTimingEngine
+  type: DesignPatternCheck
+  file: lalkitab/rules/varshphal_timing_engine.py
+  expected_roles:
+  - required_calls
+  - required_refs
+  required_calls:
+  - get_varshphal_house
+  required_refs:
+  - CHIRAG_HOUSES
+- id: Pat_VarshphalUniversalEval
+  type: DesignPatternCheck
+  file: lalkitab/rules/varshphal_timing_engine.py
+  expected_roles:
+  - required_calls
+  - required_refs
+  required_calls:
+  - evaluate_annual_chart_state
+  - filter_natal_rules_for_varshphal
+  - project_domain_report
+  required_refs:
+  - def evaluate_annual_chart_state
+  - def filter_natal_rules_for_varshphal
+  - def project_domain_report
+- id: Pat_ChartEnricherTevaMasnui
+  type: DesignPatternCheck
+  file: lalkitab/core/chart_enricher.py
+  expected_roles:
+  - required_calls
+  - required_refs
+  required_calls:
+  - classify_teva_types
+  - evaluate_inverse_aspects
+  - evaluate_joint_wall
+  - is_lk_mahadasha_shielded
+  required_refs:
+  - MASNUI_FORMATION_RULES
+  - dharmi_kundli_status
+  - mangal_badh_status
+  - birthday_birthtime_pair
+- id: Pat_VarshphalClassicalGrammarWiring
+  type: DesignPatternCheck
+  file: lalkitab/rules/varshphal_timing_engine.py
+  expected_roles:
+  - required_calls
+  - required_refs
+  required_calls:
+  - evaluate_inverse_aspects
+  - evaluate_joint_wall
+  - is_in_40_day_grace
+  - is_lk_mahadasha_shielded
+  - get_conjoined_effective_age
+  required_refs:
+  - longevity
+  - grace_window
+  - birthday_birthtime_pair
+- id: Pat_ChartTransformerMatrixSsot
+  type: DesignPatternCheck
+  file: lalkitab/core/chart_transformer.py
+  expected_roles:
+  - required_refs
+  required_refs:
+  - VARSHPHAL_YEAR_MATRIX
+- id: Pat_StateLedgerDecay
+  type: DesignPatternCheck
+  file: lalkitab/core/state_ledger.py
+  expected_roles:
+  - required_refs
+  required_refs:
+  - def apply_annual_decay
+  - DEFAULT_TRAUMA_DECAY_RATE
+- id: Pat_ChartEnricherLedgerWiring
+  type: DesignPatternCheck
+  file: lalkitab/core/chart_enricher.py
+  expected_roles:
+  - required_refs
+  required_refs:
+  - ledger_summary
+  - cumulative_strength_summary
+  - calculate_chart_strengths
+- id: Pat_ContextualAssemblerPolarity
+  type: DesignPatternCheck
+  file: lalkitab/core/contextual_assembler.py
+  expected_roles:
+  - required_refs
+  required_refs:
+  - _is_malefic_hit
+  - activation_status
+  - polarity
+  - rarity_weight
+  - information_bits
+- id: Pat_GocharTransitHelper
+  type: DesignPatternCheck
+  file: lalkitab/rules/gochar_transit_helper.py
+  expected_roles:
+  - required_refs
+  required_refs:
+  - def compute_gochar_snapshot
+  - sky_signature
+  - double_transit_houses
+- id: Pat_BenchmarkExactVarshphalAge
+  type: DesignPatternCheck
+  file: lalkitab/rules/empirical_benchmark_engine.py
+  verification_kind: benchmark
+  evidence_schema:
+  - true_positives
+  - false_positives
+  - false_negatives
+  - true_negatives
+  - mean_timing_error_years
+  expected_roles:
+  - required_refs
+  required_refs:
+  - def compute_exact_varshphal_age
+  - def is_placeholder_event_date
+  - def is_junk_biographical_event
+- id: Pat_BenchmarkCohortRunner
+  type: DesignPatternCheck
+  file: scripts/run_full_public_figures_confusion_benchmark.py
+  verification_kind: benchmark
+  evidence_schema:
+  - total_figures_evaluated
+  - total_historical_events
+  - confusion_matrix
+  - domain_aligned_scorecard
+  expected_roles:
+  - required_refs
+  required_refs:
+  - def select_benchmark_cohort
+  - def run_full_benchmark
+  - def _rotate_summary_snapshot
+- id: Pat_AblationFuzzer
+  type: DesignPatternCheck
+  file: scripts/run_ablation_fuzzer.py
+  verification_kind: fuzzer
+  evidence_schema:
+  - seed
+  - p_values
+  - benjamini_hochberg
+  - stage1_results
+  expected_roles:
+  - required_refs
+  required_refs:
+  - def run_fuzzer
+  - def benjamini_hochberg
+  - def build_stage1_configs
+  - def build_stage2_combos
+- id: Pat_Staged3DomainFuzzer
+  type: DesignPatternCheck
+  file: scripts/run_staged_3domain_fuzzer.py
+  verification_kind: fuzzer
+  evidence_schema:
+  - seed
+  - perms
+  - frozen_rule_mask
+  expected_roles:
+  - required_refs
+  required_refs:
+  - def run_cohort
+  - def _eval_bool_matrix
+  - def _train_frozen_rule_mask
+- id: Pat_VarshphalDomainFuzzer
+  type: DesignPatternCheck
+  file: scripts/run_varshphal_domain_fuzzer.py
+  verification_kind: fuzzer
+  evidence_schema:
+  - seed
+  - perms
+  - signals
+  expected_roles:
+  - required_refs
+  required_refs:
+  - def build_or_load_vp_cache
+  - def _evaluate_binary_signal
+  - def _evaluate_score_quantile
+- id: Pat_LifelineMilestonesEngine
+  type: DesignPatternCheck
+  file: lalkitab/rules/lifeline_milestones_engine.py
+  expected_roles:
+  - required_calls
+  required_calls:
+  - get_35_year_ruler
+- id: Pat_TrigraphEngineGoswamiAlignment
+  type: DesignPatternCheck
+  file: lalkitab/trigraph/engine.py
+  expected_roles:
+  - required_calls
+  - required_refs
+  required_calls:
+  - compile_what_graph
+  - build_when_graph
+  required_refs:
+  - CYCLE_35_YEAR_RANGES
+- id: Arch_Paths_PureLeaf
+  type: ArchModule
+  module: lalkitab.paths
+  should_not_import:
+  - lalkitab*
+- id: Pat_FidelityShield
+  type: DesignPatternCheck
+  file: lalkitab/core/fidelity_shield.py
+  required_classes:
+  - FidelityShield
+  required_refs:
+  - def evaluate_signals
+- id: Pat_DomainHazardEngine
+  type: DesignPatternCheck
+  file: lalkitab/rules/domain_hazard_engine.py
+  required_classes:
+  - DomainHazardAccelerationEngine
+  required_refs:
+  - def compute_annual_domain_acceleration
+- id: Pat_SurvivalHazardEngine
+  type: DesignPatternCheck
+  file: lalkitab/rules/survival_hazard_engine.py
+  required_classes:
+  - SurvivalHazardEngine
+  required_refs:
+  - def evaluate_lifespan_hazard_trajectory
+  - def compute_annual_hazard
+  - def baseline_hazard
+  - def extract_ayur_covariates
+- id: Pat_GrammarAnalyser
+  type: DesignPatternCheck
+  file: lalkitab/rules/grammar_analyser.py
+  required_classes:
+  - GrammarAnalyser
+  - GrammarRegistry
+  required_refs:
+  - def apply_grammar_rules
+  - def detect_sleeping
+  - def detect_kaayam
+  - def detect_dharmi
+  - def detect_sathi
+  - def detect_bilmukabil
+  - def apply_all
+- id: Pat_NatalFateView
+  type: DesignPatternCheck
+  file: lalkitab/rules/natal_fate_view.py
+  required_classes:
+  - NatalFateView
+  required_refs:
+  - def evaluate
+  - def _classify_domain
+- id: Pat_CanonicalDomainTrajectory
+  type: DesignPatternCheck
+  file: lalkitab/rules/canonical_domain_trajectory_engine.py
+  required_classes:
+  - CanonicalDomainTrajectoryEngine
+  required_refs:
+  - def evaluate_domain_trajectory
+  - def evaluate_all_shortlisted_domains
+- id: Pat_RarityMatcher
+  type: DesignPatternCheck
+  file: lalkitab/rules/rarity_matcher.py
+  required_classes:
+  - ProportionalRarityMatcher
+  required_refs:
+  - def get_tier
+  - def get_domain_calibration
+  - def get_domain_maturity_gate
+  - def get_domain_thresholds
+  - def is_rule_event_in_tier
+  - def is_chronos_inflection_in_tier
+- id: Pat_SemanticEventEngine
+  type: DesignPatternCheck
+  file: lalkitab/rules/semantic_event_engine.py
+  required_classes:
+  - SemanticEventSpecificationEngine
+  required_refs:
+  - def specify_event
+  - def _resolve_lifecycle_phase
+  - def _resolve_target_entity
+  - def _synthesize_human_prediction
+- id: Pat_ConditionEvaluator
+  type: DesignPatternCheck
+  file: lalkitab/rules/condition_evaluator.py
+  required_classes:
+  - ConditionEvaluator
+  required_refs:
+  - def evaluate_placement
+  - def evaluate_alone
+  - def evaluate_conjunction
+  - def evaluate_house_occupied
+  - def evaluate_confrontation
+- id: Pat_ExactYearVarshphalTolerance
+  type: DesignPatternCheck
+  file: lalkitab/rules/empirical_benchmark_engine.py
+  required_refs:
+  - 'temporal_tolerance_years: int = 0'
+- id: Arch_Doctrine_aspect_engine
+  type: ArchModule
+  module: lalkitab.rules.aspect_engine
+  should_not_import: &id001
+  - lalkitab.rules.domain_hazard_engine
+  - lalkitab.rules.survival_hazard_engine
+  - lalkitab.rules.energy_based_model
+  - lalkitab.rules.combinatorial_rarity
+  - lalkitab.rules.rarity_matcher
+  - lalkitab.rules.calibration_module
+  - lalkitab.rules.semantic_event_engine
+  - lalkitab.rules.empirical_benchmark_engine
+  - lalkitab.rules.lifeline_milestones_engine
+- id: Arch_Doctrine_classical_structural_grammar
+  type: ArchModule
+  module: lalkitab.rules.classical_structural_grammar
+  should_not_import: *id001
+- id: Arch_Doctrine_dignity_engine
+  type: ArchModule
+  module: lalkitab.rules.dignity_engine
+  should_not_import: *id001
+- id: Arch_Doctrine_dormancy_engine
+  type: ArchModule
+  module: lalkitab.rules.dormancy_engine
+  should_not_import: *id001
+- id: Arch_Doctrine_doubtful_timing_engine
+  type: ArchModule
+  module: lalkitab.rules.doubtful_timing_engine
+  should_not_import: *id001
+- id: Arch_Doctrine_enriched_rules_schema
+  type: ArchModule
+  module: lalkitab.rules.enriched_rules_schema
+  should_not_import: *id001
+- id: Arch_Doctrine_enrichment_validator
+  type: ArchModule
+  module: lalkitab.rules.enrichment_validator
+  should_not_import: *id001
+- id: Arch_Doctrine_kundli_graph_engine
+  type: ArchModule
+  module: lalkitab.rules.kundli_graph_engine
+  should_not_import: *id001
+- id: Arch_Doctrine_lifecycle_engine
+  type: ArchModule
+  module: lalkitab.rules.lifecycle_engine
+  should_not_import: *id001
+- id: Arch_Doctrine_lk_constants
+  type: ArchModule
+  module: lalkitab.rules.lk_constants
+  should_not_import: *id001
+- id: Arch_Doctrine_marriage_timing_engine
+  type: ArchModule
+  module: lalkitab.rules.marriage_timing_engine
+  should_not_import:
+  - lalkitab.rules.domain_hazard_engine
+  - lalkitab.rules.calibration_module
+  - lalkitab.rules.empirical_benchmark_engine
+  - lalkitab.rules.lifeline_milestones_engine
+  legacy_transitive_debt:
+  - survival_hazard_engine
+  - energy_based_model
+  - combinatorial_rarity
+  - rarity_matcher
+  - semantic_event_engine
+- id: Arch_Doctrine_monthly_daily_engine
+  type: ArchModule
+  module: lalkitab.rules.monthly_daily_engine
+  should_not_import:
+  - lalkitab.rules.domain_hazard_engine
+  - lalkitab.rules.calibration_module
+  - lalkitab.rules.empirical_benchmark_engine
+  - lalkitab.rules.lifeline_milestones_engine
+  legacy_transitive_debt:
+  - survival_hazard_engine
+  - energy_based_model
+  - combinatorial_rarity
+  - rarity_matcher
+  - semantic_event_engine
+- id: Arch_Doctrine_narrative_engine
+  type: ArchModule
+  module: lalkitab.rules.narrative_engine
+  should_not_import: *id001
+- id: Arch_Doctrine_pattern_matcher
+  type: ArchModule
+  module: lalkitab.rules.pattern_matcher
+  should_not_import: *id001
+- id: Arch_Doctrine_qa_engine
+  type: ArchModule
+  module: lalkitab.rules.qa_engine
+  should_not_import:
+  - lalkitab.rules.domain_hazard_engine
+  - lalkitab.rules.survival_hazard_engine
+  - lalkitab.rules.rarity_matcher
+  - lalkitab.rules.calibration_module
+  - lalkitab.rules.semantic_event_engine
+  - lalkitab.rules.empirical_benchmark_engine
+  - lalkitab.rules.lifeline_milestones_engine
+  legacy_transitive_debt:
+  - energy_based_model
+  - combinatorial_rarity
+- id: Arch_Doctrine_strength_engine
+  type: ArchModule
+  module: lalkitab.rules.strength_engine
+  should_not_import: *id001
+- id: Arch_Doctrine_timing_engine_protocol
+  type: ArchModule
+  module: lalkitab.rules.timing_engine_protocol
+  should_not_import: *id001
 edges:
-  - {source: Arch_Core_PredictionRunner, target: Arch_Core_SynthesisReporter, relation: IMPORTS}
-  - {source: Arch_Core_SynthesisReporter, target: Arch_Schemas_DataContracts, relation: IMPORTS}
-  - {source: Arch_Rules_RulesEngine, target: Arch_Schemas_DataContracts, relation: IMPORTS}
-  - {source: Arch_Trigraph_Engine, target: Arch_Schemas_LkConstants, relation: IMPORTS}
-  - {source: Arch_Trigraph_Engine, target: Arch_Rules_RulesEngine, relation: IMPORTS}
-  - {source: Arch_Api_Server, target: Arch_Core_PredictionRunner, relation: IMPORTS}
-  - {source: Arch_Api_Server, target: Arch_Api_CatalogStore, relation: IMPORTS}
-  - {source: Arch_Api_Server, target: Arch_Api_RequestModels, relation: IMPORTS}
-  - {source: Pat_BenchmarkCohortRunner, target: Pat_BenchmarkExactVarshphalAge, relation: VERIFIES}
-  - {source: Pat_AblationFuzzer, target: Arch_Rules_RulesEngine, relation: VERIFIES}
-  - {source: Pat_Staged3DomainFuzzer, target: Arch_Rules_RulesEngine, relation: VERIFIES}
-  - {source: Pat_VarshphalDomainFuzzer, target: Arch_Rules_RulesEngine, relation: VERIFIES}
+- source: Arch_Core_PredictionRunner
+  target: Arch_Core_SynthesisReporter
+  relation: IMPORTS
+- source: Arch_Core_SynthesisReporter
+  target: Arch_Schemas_DataContracts
+  relation: IMPORTS
+- source: Arch_Rules_RulesEngine
+  target: Arch_Schemas_DataContracts
+  relation: IMPORTS
+- source: Arch_Trigraph_Engine
+  target: Arch_Schemas_LkConstants
+  relation: IMPORTS
+- source: Arch_Trigraph_Engine
+  target: Arch_Rules_RulesEngine
+  relation: IMPORTS
+- source: Arch_Api_Server
+  target: Arch_Core_PredictionRunner
+  relation: IMPORTS
+- source: Arch_Api_Server
+  target: Arch_Api_CatalogStore
+  relation: IMPORTS
+- source: Arch_Api_Server
+  target: Arch_Api_RequestModels
+  relation: IMPORTS
+- source: Pat_BenchmarkCohortRunner
+  target: Pat_BenchmarkExactVarshphalAge
+  relation: VERIFIES
+- source: Pat_AblationFuzzer
+  target: Arch_Rules_RulesEngine
+  relation: VERIFIES
+- source: Pat_Staged3DomainFuzzer
+  target: Arch_Rules_RulesEngine
+  relation: VERIFIES
+- source: Pat_VarshphalDomainFuzzer
+  target: Arch_Rules_RulesEngine
+  relation: VERIFIES
