@@ -31,6 +31,16 @@ from lal_kitab_plugin.lalkitab_domains import (
     build_lalkitab_scenario_graph,
     load_lalkitab_service_domains,
 )
+from lal_kitab_plugin.reference_data import (
+    CANONICAL_CYCLE_35YR,
+    CANONICAL_DEBILITATION,
+    CANONICAL_EXALTATION,
+    CANONICAL_LAMP_HOUSES,
+    CANONICAL_PAKKA_AAYU,
+    CANONICAL_PAKKA_GHAR,
+    load_reference_tables,
+    validate_reference_data_alignment,
+)
 from lal_kitab_plugin.remedy_guardrails import (
     RemedyGuardrailResult,
     evaluate_remedy_proposal,
@@ -182,6 +192,7 @@ class LalKitabAdvisor:
             eng = root_p / "lalkitab" / "rules" / "rules_engine.py"
             if eng.is_file():
                 findings.extend(audit_ast_node_coverage(db_path, eng))
+            findings.extend(validate_reference_data_alignment(root_p))
         return findings
 
 
@@ -202,6 +213,12 @@ __all__ = [
     "PAKKA_AAYU_AGES",
     "RemedyGuardrailResult",
     "STANDARD_REGISTRY",
+    "CANONICAL_CYCLE_35YR",
+    "CANONICAL_DEBILITATION",
+    "CANONICAL_EXALTATION",
+    "CANONICAL_LAMP_HOUSES",
+    "CANONICAL_PAKKA_AAYU",
+    "CANONICAL_PAKKA_GHAR",
     "audit_ast_node_coverage",
     "build_g_when_epochs",
     "build_lalkitab_scenario_graph",
@@ -213,10 +230,12 @@ __all__ = [
     "extract_lal_kitab_defaults",
     "load_goswami_corpus",
     "load_lalkitab_service_domains",
+    "load_reference_tables",
     "maheena_sun_house",
     "register_lal_kitab_advisor",
     "register_lal_kitab_plugin",
     "register_standard",
     "resolve_rules_db_path",
+    "validate_reference_data_alignment",
     "validate_rule_ref",
 ]

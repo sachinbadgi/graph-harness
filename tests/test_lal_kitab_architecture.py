@@ -320,3 +320,38 @@ def test_audit_ast_node_coverage_flags_unhandled_approved_rules(tmp_path: Path):
 
     adv_errs = LalKitabAdvisor().check(DomainSpec(domain="lal_kitab_v4", nodes=[], edges=[]), root=tmp_path)
     assert any("trade_sector" in msg for msg in adv_errs)
+
+
+def test_reference_data_plugin_validates_ssot_and_detects_drift(tmp_path: Path):
+    """reference_data adapter validates lalkitab_reference_tables.yaml against canonical Goswami 1952 tables."""
+    import yaml
+    from lal_kitab_plugin.reference_data import (
+        CANONICAL_CYCLE_35YR,
+        CANONICAL_DEBILITATION,
+        CANONICAL_EXALTATION,
+        CANONICAL_LAMP_HOUSES,
+        CANONICAL_PAKKA_AAYU,
+        CANONICAL_PAKKA_GHAR,
+        validate_reference_data_alignment,
+    )
+
+    ref_file = tmp_path / "requirements" / "10-reference-dataset" / "lalkitab_reference_tables.yaml"
+    ref_file.parent.mkdir(parents=True)
+    good = {
+        "matrices": {
+            "chirag_houses": list(CANONICAL_LAMP_HOUSES),
+            "planet_effective_ages": dict(CANONICAL_PAKKA_AAYU),
+            "bhagyodaya_ages": dict(CANONICAL_PAKKA_AAYU),
+            "cycle_35_year_ranges": [list(r) for r in CANONICAL_CYCLE_35YR],
+            "planet_pakka_ghar": dict(CANONICAL_PAKKA_GHAR),
+            "exaltation": CANONICAL_EXALTATION,
+            "debilitation": CANONICAL_DEBILITATION,
+        }
+    }
+    ref_file.write_text(yaml.safe_dump(good), encoding="utf-8")
+    assert validate_reference_data_alignment(tmp_path) == []
+
+    good["matrices"]["chirag_houses"] = [1, 4, 7]
+    ref_file.write_text(yaml.safe_dump(good), encoding="utf-8")
+    errs = validate_reference_data_alignment(tmp_path)
+    assert any("chirag_houses" in e for e in errs)
