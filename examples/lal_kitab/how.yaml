@@ -45,44 +45,44 @@ nodes:
   type: ScreenState
   actor: NATIVE
   route: /app/
-  aria_snapshot: "- tabpanel \"Chart Explorer\":\n  - text: /Birth Chart \\(Janam\
-    \ Kundli\\)/\n  - text: /Lamp Houses \\(1, 7, 9\\)/\n"
+  aria_snapshot: "- tabpanel \"Charts & Lifeline\":\n  - article:\n    - heading /Birth Chart \\(Janam Kundli\\)/\n"
   click_tab:
-  - Chart Explorer
+  - Charts & Lifeline
   profile: ifml_detail_tabs_screen
 - id: How_AspectNetwork
   type: ScreenState
   actor: ASTROLOGER
   route: /app/
-  aria_snapshot: "- tabpanel \"Chart Explorer\":\n  - text: /Life Areas & Future Trends\
-    \ Over Time/\n"
-  click:
+  aria_snapshot: "- tabpanel \"Charts & Lifeline\":\n  - region:\n    - heading /Life Areas & Future Trends Over Time/\n"
+  click_tab:
+  - Charts & Lifeline
   - Career & Work
 - id: How_VarshphalView
-  # NOTE: #annual-predictions-panel (index.html:208, generator.py:5883) has no unique visible
-  # interactive element: all 13 #annual-domain-filters buttons duplicate #domain-filters labels,
-  # #toggle-varshphal-mode is display:none, and #age-slider lives in #app-sidebar (no range handler
-  # in default_viewstate_handler). Left active (not deferred) so L2/L3 reports this honest UI gap.
   type: ScreenState
   actor: ASTROLOGER
   route: /app/
-  aria_snapshot: "- tabpanel \"Chart Explorer\":\n  - text: /Annual Varshphal Predictions/\n"
+  aria_snapshot: "- tabpanel \"Forecasts\":\n  - tabpanel \"Annual Varshphal\":\n    - region:\n      - heading /Annual Varshphal Predictions/\n"
+  click_tab:
+  - Forecasts
+  - Annual Varshphal
   profile: ifml_detail_tabs_screen
 - id: How_StateLedger
   type: ScreenState
   actor: ASTROLOGER
   route: /app/
-  deferred: true
-  deferred_reason: "Panel #reactive-kundli-panel is inside #secondary-gadgets-container (style='display: none !important;') in /app/ — unrendered in UI; API endpoints remain actively tested."
-  aria_snapshot: "- banner:\n  - text: /Lal Kitab v4 Engine/\n"
+  aria_snapshot: "- tabpanel \"Rules & 3-Tier Inspector\":\n  - region:\n    - heading /Canonical 3-Tier Reactive Kundli/\n"
+  click_tab:
+  - Rules & 3-Tier Inspector
+  profile: ifml_detail_tabs_screen
 - id: How_RemedyPanel
   type: ScreenState
   actor: NATIVE
   route: /app/
-  aria_snapshot: "- tabpanel \"Chart Explorer\":\n  - text: /Authentic Lal Kitab Remedies\
-    \ & Cautionary Rules/\n"
-  click:
+  aria_snapshot: "- tabpanel \"Remedies & Parhez\":\n  - region:\n    - heading /Authentic Lal Kitab Remedies & Cautionary Rules/\n"
+  click_tab:
+  - Remedies & Parhez
   - Active Upay (Actions)
+  profile: ifml_detail_tabs_screen
 - id: How_ForensicReport
   type: ScreenState
   actor: NATIVE
@@ -96,25 +96,31 @@ nodes:
   type: ScreenState
   actor: ASTROLOGER
   route: /app/
-  aria_snapshot: "- tabpanel \"Chart Explorer\":\n  - text: /Monthly & Daily Precision\
-    \ Forecast/\n"
+  aria_snapshot: "- tabpanel \"Forecasts\":\n  - tabpanel \"Monthly & Daily\":\n    - region:\n      - heading /Monthly & Daily Precision Forecast/\n"
+  click_tab:
+  - Forecasts
+  - Monthly & Daily
   click:
   - Month View (Sun)
+  profile: ifml_detail_tabs_screen
 - id: How_MarriageTimingPanel
   type: ScreenState
   actor: NATIVE
   route: /app/
-  aria_snapshot: "- tabpanel \"Chart Explorer\":\n  - text: /Precision Marriage Timing\
-    \ Predictor/\n"
+  aria_snapshot: "- tabpanel \"Forecasts\":\n  - tabpanel \"Marriage Timing\":\n    - region:\n      - heading /Precision Marriage Timing Predictor/\n"
+  click_tab:
+  - Forecasts
+  - Marriage Timing
   click:
   - Re-calculate
+  profile: ifml_detail_tabs_screen
 - id: How_RulesInspector
   type: ScreenState
   actor: ASTROLOGER
   route: /app/
-  deferred: true
-  deferred_reason: "Rules Engine Inspector table (#rules-tbody) is inside #secondary-gadgets-container (style='display: none !important;') in /app/ — unrendered in UI; /api/rules endpoints remain actively tested."
-  aria_snapshot: "- banner:\n  - text: /Lal Kitab v4 Engine/\n"
+  aria_snapshot: "- tabpanel \"Rules & 3-Tier Inspector\":\n  - region:\n    - heading /Rules Engine Inspector/\n    - table\n"
+  click_tab:
+  - Rules & 3-Tier Inspector
   profile: ifml_worklist_screen
 - id: How_LoginScreen
   type: ScreenState
